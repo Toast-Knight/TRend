@@ -4,6 +4,21 @@ All notable changes to TRend are documented here.
 
 ## Unreleased
 
+### Fixed
+
+- **Windows: no colour and no Unicode through `TerminalCapabilities::detect()`.** Detection
+  read only `TERM` and `COLORTERM`, which the Windows console and Windows Terminal do not set,
+  so every program that trusted it (anything using `trend_term::Session`, including the
+  `starter`, `showcase` and `shapes` examples) drew in monochrome ASCII there. With `TERM`
+  unset on Windows, detection now answers 24-bit colour and Unicode, which every console that
+  understands escape sequences has (`NO_COLOR` still gives monochrome). The rule is
+  `TerminalCapabilities::for_windows`. Found on a real Windows run.
+- **Monochrome: text was replaced by shades.** In monochrome output every coloured cell became
+  a brightness character, including text written with `text::put_str`, so labels were
+  unreadable. Now only picture cells (blanks, half blocks, quadrants, sextants) are shaded;
+  text and Braille are written as themselves. Output in colour modes is unchanged; the four
+  monochrome entries of the partial-update baseline were recorded again.
+
 ### Easier to use
 
 - Core: drawing methods on `PixelViewMut`, so a program can draw without writing pixel loops:

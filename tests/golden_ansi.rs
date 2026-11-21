@@ -197,7 +197,9 @@ fn render_at_bytes_match_recorded_baseline() {
 }
 
 /// (mode, unicode, positioned) => FNV-1a of a sequence of partial updates.
-/// Recorded before the presenter's serialization and diff scan were rewritten.
+/// Recorded before the presenter's serialization and diff scan were rewritten. The four
+/// monochrome entries were recorded again when colored text began to be written as itself
+/// in monochrome instead of as a shade (the frames here contain a colored `x`).
 const PARTIAL_GOLDEN: [((&str, bool, bool), u64); 16] = [
     (("TrueColor", true, false), 0xA3D1BE9BD53B7447),
     (("TrueColor", true, true), 0xC0511FD106EBC22E),
@@ -211,10 +213,10 @@ const PARTIAL_GOLDEN: [((&str, bool, bool), u64); 16] = [
     (("Ansi16", true, true), 0x73619CEA27F2D4C0),
     (("Ansi16", false, false), 0x1C6272E8F95B94DC),
     (("Ansi16", false, true), 0x45C131F6C005EF9D),
-    (("Monochrome", true, false), 0xDF28F7F6FA592520),
-    (("Monochrome", true, true), 0xE04874092CE75894),
-    (("Monochrome", false, false), 0xA9E632998C311B9C),
-    (("Monochrome", false, true), 0x9350A85AFC3C6C68),
+    (("Monochrome", true, false), 0x5E1A765F28CE9262),
+    (("Monochrome", true, true), 0x31A882878181CF32),
+    (("Monochrome", false, false), 0x647BEBAC8FA21742),
+    (("Monochrome", false, true), 0x3130AC1B6606D3C6),
 ];
 
 /// Frames where only some cells change: single cells, runs at the start,

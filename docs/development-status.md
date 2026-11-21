@@ -34,6 +34,16 @@ focused on project facts, recent events, and actionable next work.
 
 ## Recent events
 
+### 2026-11-21: Windows capability detection, and text in monochrome
+
+- A program built on `trend_term::Session` drew in monochrome ASCII on Windows: detection read
+  `TERM` and `COLORTERM`, which Windows consoles do not set. Fixed in
+  `TerminalCapabilities::detect()` (`for_windows`). Nothing had shown it before because the test
+  viewer and the private apps chose their colour mode themselves.
+- In monochrome, coloured text was shaded like a picture and could not be read. Fixed in the
+  presenter; colour output is byte-for-byte unchanged.
+- Not yet confirmed on Windows after the fix.
+
 ### 2026-11-21: easier to use, and a tidy-up
 
 - Drawing methods on `PixelViewMut` (`clear`, `set`, `fill_rect`, `stroke_rect`, `line`,

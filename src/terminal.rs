@@ -72,14 +72,40 @@ impl TerminalCapabilities {
         Self { color, unicode }
     }
 
+    /// What the environment says the terminal can show: `TERM`, `COLORTERM` and `NO_COLOR`.
+    /// On Windows, where consoles do not set `TERM`, see [`Self::for_windows`].
     pub fn detect() -> Self {
         let term = std::env::var("TERM").ok();
         let color_term = std::env::var("COLORTERM").ok();
-        Self::from_env_values(
-            term.as_deref(),
-            color_term.as_deref(),
-            std::env::var_os("NO_COLOR").is_some(),
-        )
+        let no_color = std::env::var_os("NO_COLOR").is_some();
+        let detected = Self::from_env_values(term.as_deref(), color_term.as_deref(), no_color);
+        if cfg!(windows) {
+            Self::for_windows(detected, term.is_some(), no_color)
+        } else {
+            detected
+        }
+    }
+
+    /// What a Windows console can show, given what the environment variables alone said.
+    ///
+    /// The Windows console and Windows Terminal do not set `TERM`, so
+    /// [`Self::from_env_values`] takes them for a terminal that can show nothing. But every
+    /// console that understands escape sequences at all (Windows 10 and newer, which TRend's
+    /// output needs anyway) shows 24-bit colour and Unicode. So with `TERM` unset the answer
+    /// is full colour, or monochrome under `NO_COLOR`, with Unicode. A `TERM` that is set
+    /// (Git Bash, MSYS, SSH into the machine) is believed as it is.
+    pub fn for_windows(detected: Self, term_is_set: bool, no_color: bool) -> Self {
+        if term_is_set {
+            return detected;
+        }
+        Self {
+            color: if no_color {
+                TerminalColorMode::Monochrome
+            } else {
+                TerminalColorMode::TrueColor
+            },
+            unicode: true,
+        }
     }
 }
 
@@ -513,11 +539,13 @@ fn write_cell(
 ) -> usize {
     let mut color_sequences = 0;
     if capabilities.color == TerminalColorMode::Monochrome {
-        // Cells that carry color are shaded by brightness. Cells with no
-        // color at all (such as `Density` output) already encode the
-        // image in their glyph and are written as-is below; before this
-        // rule they always rendered blank.
-        if cell.foreground.kind != 0 || cell.background.kind != 0 {
+        // Cells that carry color in block characters are shaded by
+        // brightness. Cells with no color at all (such as `Density` output)
+        // already encode the image in their glyph, and text is its own
+        // glyph: both are written as-is below.
+        if (cell.foreground.kind != 0 || cell.background.kind != 0)
+            && shaded_in_monochrome(cell.glyph, capabilities.unicode)
+        {
             let glyph = monochrome_glyph(cell, capabilities.unicode);
             let mut encoded = [0; 4];
             bytes.extend_from_slice(glyph.encode_utf8(&mut encoded).as_bytes());
@@ -674,6 +702,17 @@ fn write_attributes(bytes: &mut Vec<u8>, from: u8, to: u8) {
         }
     }
     bytes.push(b'm');
+}
+
+/// Whether a colored cell is a picture's pixels, to be drawn in monochrome as a shade of its
+/// brightness, and not a character that must stay itself (text, or Braille dots, which carry
+/// the picture in their shape). A character the terminal cannot show is shaded too.
+fn shaded_in_monochrome(glyph: u32, unicode: bool) -> bool {
+    match glyph {
+        // A blank, block elements (halves and quadrants), sextants.
+        0x20 | 0x2580..=0x259F | 0x1FB00..=0x1FB3B => true,
+        _ => !unicode && glyph > 0x7F,
+    }
 }
 
 fn monochrome_glyph(cell: Cell, unicode: bool) -> char {
@@ -1060,6 +1099,89 @@ mod tests {
                 .color,
             TerminalColorMode::Monochrome
         );
+    }
+
+    #[test]
+    fn windows_consoles_without_term_get_full_color_and_unicode() {
+        let nothing = TerminalCapabilities::from_env_values(None, None, false);
+        assert_eq!(nothing, TerminalCapabilities::CONSERVATIVE);
+        // The Windows console and Windows Terminal: no TERM at all.
+        assert_eq!(
+            TerminalCapabilities::for_windows(nothing, false, false),
+            TerminalCapabilities {
+                color: TerminalColorMode::TrueColor,
+                unicode: true,
+            }
+        );
+        assert_eq!(
+            TerminalCapabilities::for_windows(nothing, false, true),
+            TerminalCapabilities {
+                color: TerminalColorMode::Monochrome,
+                unicode: true,
+            }
+        );
+        // A TERM that is set (Git Bash, SSH) is believed.
+        let xterm = TerminalCapabilities::from_env_values(Some("xterm-256color"), None, false);
+        assert_eq!(TerminalCapabilities::for_windows(xterm, true, false), xterm);
+        let dumb = TerminalCapabilities::from_env_values(Some("dumb"), None, false);
+        assert_eq!(TerminalCapabilities::for_windows(dumb, true, false), dumb);
+    }
+
+    #[test]
+    fn monochrome_shades_pictures_and_keeps_text() {
+        let coloured = |glyph: char| {
+            let mut cell = Cell::default();
+            cell.glyph = u32::from(glyph);
+            cell.foreground = Color::rgb(255, 255, 255);
+            cell.background = Color::rgb(0, 0, 0);
+            cell
+        };
+        let shown = |cells: &[Cell], unicode: bool| {
+            let mut frame = CellFrame::default();
+            frame.resize(cells.len() as u16, 1).unwrap();
+            frame.cells_mut().copy_from_slice(cells);
+            let mut presenter = AnsiPresenter::with_capabilities(TerminalCapabilities {
+                color: TerminalColorMode::Monochrome,
+                unicode,
+            });
+            let bytes = presenter.present(&frame).to_vec();
+            let text = String::from_utf8(bytes).unwrap();
+            // What is left after the cursor moves and attribute resets.
+            let mut plain = String::new();
+            let mut characters = text.chars();
+            while let Some(character) = characters.next() {
+                if character == '\u{1b}' {
+                    for end in characters.by_ref() {
+                        if end.is_ascii_alphabetic() {
+                            break;
+                        }
+                    }
+                } else {
+                    plain.push(character);
+                }
+            }
+            plain
+        };
+        // Text over a picture stays text; the picture's cells become shades.
+        let cells = [
+            coloured('O'),
+            coloured('k'),
+            coloured('\u{2580}'),
+            coloured(' '),
+            coloured('\u{1FB00}'),
+        ];
+        let unicode = shown(&cells, true);
+        assert!(unicode.starts_with("Ok"), "{unicode:?}");
+        assert!(
+            !unicode.contains('\u{2580}') && !unicode.contains('\u{1FB00}'),
+            "{unicode:?}"
+        );
+        let ascii = shown(&cells, false);
+        assert!(ascii.starts_with("Ok") && ascii.is_ascii(), "{ascii:?}");
+        // Braille carries the picture in its dots; a symbol the terminal lacks is shaded.
+        let dots = [coloured('\u{28FF}'), coloured('\u{2022}')];
+        assert_eq!(shown(&dots, true), "\u{28FF}\u{2022}");
+        assert!(shown(&dots, false).is_ascii());
     }
 
     #[test]
