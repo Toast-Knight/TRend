@@ -14,16 +14,20 @@ terminal cells or ANSI bytes.
 | `trend-animation` | `adapters/animation/` | Bounded GIF and optional animated WebP decoding, compositing, and timeline control |
 | `trend-video` | `adapters/video/` | Bounded Windows MP4 plus experimental WebM/MKV and Linux Matroska decoding |
 | `trend-media` | `adapters/media/` | Unified file opening, metadata, frames, seeking, and preview sessions |
-| `trend-term` | `adapters/term/` | Terminal session: enter and restore, size and resize, keys, mouse, timed frame writes. See its [README](../adapters/term/README.md) |
+| `trend-term` | `adapters/term/` | Terminal session: enter and restore, size and resize, keys, mouse, timed frame writes, a ready-made `Surface`, and a frame clock. See its [README](../adapters/term/README.md) |
 | `trend-3d` | `adapters/3d/` | Dependency-free software 3D: model loading, materials, environments, cameras. See its [README](../adapters/3d/README.md) |
 | `trend-text` | `adapters/text/` | Dependency-free scaled text drawn as pixels. See its [README](../adapters/text/README.md) |
 
 ## Core Rust API
 
 The crate root re-exports the main types. Lower-level helpers remain available
-through the public `cache`, `cell`, `color`, `compose`, `dither`, `encode`,
-`ffi`, `framebuffer`, `geometry`, `pixel_buffer`, `raster`, `renderer`,
-`resize`, `scale`, `surface`, `terminal`, `text`, and `timing` modules.
+through the public `cache`, `cell`, `color`, `compose`, `dither`, `draw`,
+`encode`, `ffi`, `framebuffer`, `geometry`, `pixel_buffer`, `raster`,
+`renderer`, `resize`, `scale`, `surface`, `terminal`, `text`, and `timing`
+modules. `use trend::prelude::*;` imports the names most programs need: the
+five encoders and `CellEncoder`, `Surface`, `PixelBuffer`, `PixelViewMut`,
+`PixelFrameView`, `PixelRect`, `RasterSpec`, `Viewport`, the two aspect types,
+`OutputOptions` and `TerminalCapabilities`.
 
 ### Input and Cells
 
@@ -427,6 +431,33 @@ for mode 2026 support, and cell pixel size queries. They belong in a future
 `examples/procedural_source.rs` uses two surfaces and accepts `--encoder half|quadrant|sextant|braille|density`. `examples/surface_demo.rs` shows capability-based encoder
 choice, damage regions, output options, and click-to-pixel mapping.
 
+### Drawing into pixels
+
+`PixelViewMut` (what `Surface::draw` and `PixelBuffer::view_mut` give) has
+methods for the shapes most programs need, so no pixel loop is required.
+Colours are straight RGBA `[u8; 4]`; a colour with alpha below 255 is blended
+over what is there with the same exact blend as `blend_over`; coordinates are
+`i32` pixels from the top-left and anything outside the view is clipped.
+Nothing allocates and nothing panics, whatever the arguments.
+
+- `clear(color)` replaces every pixel (the only method that does not blend).
+- `get(x, y)` reads a pixel (`None` outside); `set(x, y, color)` draws one.
+- `fill_rect(x, y, width, height, color)` and `stroke_rect(..)` (a one-pixel
+  outline).
+- `line((x0, y0), (x1, y1), color)`, both ends included. A line that is
+  clipped keeps exactly the pixels the whole line would have had.
+- `fill_circle(x, y, radius, color)`, `stroke_circle(..)`,
+  `fill_ellipse(x, y, radius_x, radius_y, color)` and `stroke_ellipse(..)`.
+  Pixels are not square with every encoder (`RasterSpec::pixel_aspect()`
+  gives their shape); scale the upright radius by it where roundness matters.
+- `draw_image(view, x, y)` places a `PixelFrameView` of any layout, blended by
+  its alpha, and returns the touched `PixelRect`;
+  `draw_image_scaled(view, x, y, width, height)` stretches or shrinks it,
+  taking the nearest pixel (crisp for pixel art; use `ImageSource` to scale
+  photographs smoothly).
+
+`adapters/term/examples/shapes.rs` uses all of them.
+
 ### Composition and text overlays
 
 Two small operations let an application put a HUD, labels, or sprites over
@@ -474,13 +505,20 @@ pixel counts, decoded bytes, and decoder buffers.
 
 ### Images: `trend-image`
 
+- `load(path)` reads and decodes an image file with the default limits,
+  recognising PNG, JPEG, BMP and TIFF (and WebP with the feature) from the
+  file's contents; a file that is not an image is an `InvalidData` I/O error.
+- `decode(bytes, DecodeLimits)` does the same for bytes in memory and returns
+  `DecodeError::UnknownFormat` for anything else.
 - `decode_png(bytes, DecodeLimits)` decodes bounded PNG data to RGBA8.
 - `decode_jpeg(bytes, DecodeLimits)` decodes bounded JPEG RGB or grayscale data
-  to RGBA8.
-- `DecodedImage` exposes dimensions, pixel bytes, and a timestamped
-  `PixelFrameView`.
+  to RGBA8. `decode_bmp` and `decode_tiff` do the same for those formats.
+- `DecodedImage` exposes dimensions, pixel bytes, `as_view()` (a
+  `PixelFrameView` to draw or scale) and `view(timestamp)` (the same, carrying
+  a timestamp).
 - `DecodeError` distinguishes codec, dimensions, memory, color type,
-  animation, decoded-length, and framebuffer validation failures.
+  animation, decoded-length, unknown-format, and framebuffer validation
+  failures.
 - `decode_webp` exists only with the default-off `webp` Cargo feature and
   handles static lossy, lossless, and alpha WebP.
 - WebP remains experimental because `image-webp` does not account all internal

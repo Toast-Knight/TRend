@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Current stable Rust with Cargo, rustfmt, and Clippy.
+- Rust 1.88 or newer with Cargo (rustfmt and Clippy to work on TRend itself).
 - Windows 10 or newer for the Media Foundation video backend.
 - On Debian/Ubuntu, `pkg-config` and `libvpx-dev` for VP8/VP9; install the
   distribution OpenH264 runtime for the `linux-h264` feature.
@@ -23,7 +23,8 @@ cargo run --release -p trend-term --example starter
 An animated picture fills the terminal and follows its size; the arrow keys move a square and
 `Esc` quits. [The source](../adapters/term/examples/starter.rs) is about fifty lines: copy it
 into your own project and change its `draw` closure. `cargo run --release -p trend-term --example
-showcase` adds 3D, scaled text and the mouse.
+shapes` draws with ready-made shapes instead of a pixel loop, and `--example showcase` adds 3D,
+scaled text and the mouse.
 
 ## First picture
 

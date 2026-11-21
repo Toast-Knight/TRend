@@ -4,6 +4,32 @@ All notable changes to TRend are documented here.
 
 ## Unreleased
 
+### Easier to use
+
+- Core: drawing methods on `PixelViewMut`, so a program can draw without writing pixel loops:
+  `clear`, `get`, `set`, `fill_rect`, `stroke_rect`, `line`, `fill_circle`, `stroke_circle`,
+  `fill_ellipse`, `stroke_ellipse`, `draw_image` and `draw_image_scaled`. Colours are straight
+  RGBA and blend by their alpha; everything is clipped, nothing allocates. The core still has no
+  dependencies.
+- Core: `trend::prelude` with the names most programs need.
+- `trend-term`: `Session::surface(encoder)` makes a `Surface` set up for the terminal (size,
+  colours, cell shape, output options); `Session::present(&mut surface)` shows it;
+  `Session::poll_now()` reads an event without waiting; `FrameClock` keeps a steady frame rate
+  and gives each frame the seconds that have passed; `trend_term::prelude` includes the core's.
+  The `starter` example uses them and a new `shapes` example shows the drawing methods.
+- `trend-image`: `load(path)` and `decode(bytes, limits)` recognise PNG, JPEG, BMP, TIFF (and
+  WebP with the feature) from the contents; `DecodedImage::as_view()` borrows the picture
+  without a timestamp. `DecodeError` gains `UnknownFormat`.
+- Every package declares `rust-version = "1.88"`.
+
+### Tidied
+
+- `trend-image`: the `webp-spike` feature alias, `decode_webp_spike` and the `webp_spike`
+  example are gone; the `webp` feature and `decode_webp` are what they pointed to.
+- Comments, test headers and the API guide describe behaviour instead of naming internal
+  milestones; the finished roadmap is filed under `docs/history/`.
+- `NOTICE` names the same copyright holder as `LICENSE`.
+
 ### Removed and changed before the first release (breaking)
 
 - Core: removed the `experimental` module (`ExperimentalGlyphRenderer`, `ExperimentalGlyphSet`,

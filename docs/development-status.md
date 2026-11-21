@@ -34,6 +34,22 @@ focused on project facts, recent events, and actionable next work.
 
 ## Recent events
 
+### 2026-11-21: easier to use, and a tidy-up
+
+- Drawing methods on `PixelViewMut` (`clear`, `set`, `fill_rect`, `stroke_rect`, `line`,
+  circles and ellipses, `draw_image`, `draw_image_scaled`) and a core `prelude`. Tested for
+  exact pictures, clipping at every edge, and coordinates at the limits of `i32`.
+- `trend-term`: `Session::surface`, `Session::present`, `Session::poll_now`, `FrameClock`, and a
+  prelude that includes the core's. The `starter` example uses them; a new `shapes` example
+  draws with the new methods and was run in a pseudo-terminal with three encoders and a resize.
+- `trend-image`: `load(path)` and `decode(bytes, limits)` recognise the format from the
+  contents; `DecodedImage::as_view()`.
+- Removed the WebP experiment's alias names from `trend-image`; comments and the API guide no
+  longer name internal milestones; the finished roadmap moved to `docs/history/`.
+- `rust-version = "1.88"` in every package: the workspace, with all targets, was checked with
+  Rust 1.88.0. Older versions cannot build it (the code uses `let` chains).
+- Not checked: a run of these changes on Windows.
+
 ### 2026-11-21: public API review before a first release
 
 - Removed from the core what nothing used: the `experimental` glyph matcher (failed real-viewer
