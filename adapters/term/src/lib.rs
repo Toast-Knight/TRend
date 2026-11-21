@@ -14,30 +14,31 @@
 //! - **Output:** [`Session::write_frame`] writes and flushes a frame's bytes and says how long the
 //!   terminal took, so a program can skip frames when the terminal is behind.
 //!
+//! - **Shortcuts:** [`Session::surface`] makes a [`trend::Surface`] that fits this terminal,
+//!   [`Session::present`] shows it, and [`FrameClock`] keeps a steady frame rate.
+//!
 //! ```no_run
-//! use std::time::Duration;
-//! use trend::{HalfBlock, Surface};
-//! use trend_term::{Event, Key, Session, SessionOptions};
+//! use trend_term::prelude::*;
 //!
 //! let mut session = Session::enter(SessionOptions::new())?;
-//! let info = session.info();
-//! let mut surface = Surface::new(HalfBlock, info.viewport, info.capabilities)?;
-//! surface.set_output_options(info.recommended_output_options());
+//! let mut surface = session.surface(HalfBlock)?;
+//! let mut clock = FrameClock::new(60);
+//! let mut x = 0.0;
 //! 'frames: loop {
-//!     while let Some(event) = session.poll(Duration::ZERO)? {
+//!     while let Some(event) = session.poll_now()? {
 //!         match event {
 //!             Event::Resize(viewport) => surface.resize(viewport)?,
 //!             Event::Key { key: Key::Esc, .. } => break 'frames,
 //!             _ => {}
 //!         }
 //!     }
+//!     // Twenty pixels a second, whatever the frame rate.
+//!     x += 20.0 * clock.tick().as_secs_f32();
 //!     surface.draw(|mut pixels, _spec| {
-//!         for y in 0..pixels.height() {
-//!             pixels.row_mut(y).fill(128);
-//!         }
+//!         pixels.clear([16, 18, 24, 255]);
+//!         pixels.fill_circle(x as i32, 20, 6, [240, 200, 40, 255]);
 //!     })?;
-//!     session.write_frame(surface.present_bytes())?;
-//!     std::thread::sleep(Duration::from_millis(16));
+//!     session.present(&mut surface)?;
 //! }
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
@@ -55,7 +56,19 @@ use std::time::{Duration, Instant};
 
 use crossterm::event::{self as backend, KeyEventKind, KeyModifiers};
 use crossterm::{cursor, execute, style, terminal};
-use trend::{CellAspect, OutputOptions, TerminalCapabilities, Viewport};
+use trend::{
+    CellAspect, CellEncoder, OutputOptions, RenderError, Surface, TerminalCapabilities, Viewport,
+};
+
+/// The names a terminal program needs, the core's included, to import in one line:
+/// `use trend_term::prelude::*;`.
+pub mod prelude {
+    pub use crate::{
+        Event, FrameClock, Key, KeyState, Modifiers, MouseAction, MouseButton, Session,
+        SessionOptions,
+    };
+    pub use trend::prelude::*;
+}
 
 /// What [`Session::enter`] sets up. Everything set up is undone when the session ends.
 ///
@@ -262,6 +275,76 @@ pub struct FrameTiming {
     pub bytes: usize,
     /// Time to write and flush: how long the terminal took to accept the frame.
     pub write: Duration,
+}
+
+/// Keeps a steady frame rate, and tells each frame how much time has passed so that movement
+/// can be measured in seconds instead of frames.
+///
+/// ```
+/// use trend_term::FrameClock;
+///
+/// let mut clock = FrameClock::new(120);
+/// let mut distance = 0.0;
+/// for _ in 0..3 {
+///     // Waits for the next frame, then says how long the last one took.
+///     let seconds = clock.tick().as_secs_f32();
+///     distance += 50.0 * seconds;
+/// }
+/// assert!(distance > 0.0);
+/// ```
+#[derive(Clone, Debug)]
+pub struct FrameClock {
+    interval: Duration,
+    /// When the next frame is due.
+    due: Instant,
+    last: Option<Instant>,
+    rate: f32,
+}
+
+impl FrameClock {
+    /// The longest time one [`Self::tick`] reports: a program that was suspended, or stalled
+    /// on a slow terminal, moves on by this much instead of leaping ahead.
+    pub const LONGEST_STEP: Duration = Duration::from_millis(250);
+
+    /// A clock for `frames_per_second` frames a second (at least 1).
+    pub fn new(frames_per_second: u32) -> Self {
+        let frames = frames_per_second.max(1);
+        Self {
+            interval: Duration::from_secs(1) / frames,
+            due: Instant::now(),
+            last: None,
+            rate: frames as f32,
+        }
+    }
+
+    /// Sleeps until the next frame is due, then returns the time since the previous call: zero
+    /// the first time, and never more than [`Self::LONGEST_STEP`]. Call it once per frame. A
+    /// frame that took too long is not waited for, and the clock does not hurry afterwards to
+    /// catch up.
+    pub fn tick(&mut self) -> Duration {
+        let mut now = Instant::now();
+        if now < self.due {
+            std::thread::sleep(self.due - now);
+            now = Instant::now();
+            // On time: the next frame is one interval after this one was due, so small
+            // differences in waking up do not add up.
+            self.due = (self.due + self.interval).max(now);
+        } else {
+            // Late: the next frame is a full interval from now.
+            self.due = now + self.interval;
+        }
+        let step = self.last.map_or(Duration::ZERO, |last| now - last);
+        self.last = Some(now);
+        if step > Duration::ZERO {
+            self.rate += (1.0 / step.as_secs_f32() - self.rate) * 0.1;
+        }
+        step.min(Self::LONGEST_STEP)
+    }
+
+    /// The frame rate actually reached, smoothed over the last few frames.
+    pub fn frames_per_second(&self) -> f32 {
+        self.rate
+    }
 }
 
 /// What to undo, shared with the panic hook.
@@ -597,6 +680,12 @@ impl Session {
         }
     }
 
+    /// The next event that has already arrived, without waiting: the same as
+    /// `poll(Duration::ZERO)`. A frame loop calls it until it returns `None`.
+    pub fn poll_now(&mut self) -> io::Result<Option<Event>> {
+        self.poll(Duration::ZERO)
+    }
+
     /// Whether `key` is held down now. Exact where the terminal reports key releases
     /// ([`TerminalInfo::key_releases`]); elsewhere a key counts as held while it auto-repeats.
     pub fn is_down(&self, key: Key) -> bool {
@@ -606,6 +695,23 @@ impl Session {
     /// Whether Shift was held with the latest key events.
     pub fn shift_down(&self) -> bool {
         self.held.shift(Instant::now())
+    }
+
+    /// A [`Surface`] that fills this terminal and is set up for it: its size, its colours, the
+    /// shape of its cells where the terminal reports it, and
+    /// [`TerminalInfo::recommended_output_options`]. Resize it on [`Event::Resize`].
+    pub fn surface<E: CellEncoder>(&self, encoder: E) -> Result<Surface<E>, RenderError> {
+        let info = self.info;
+        let mut surface = Surface::new(encoder, info.viewport, info.capabilities)?;
+        surface.set_cell_aspect(info.cell_aspect())?;
+        surface.set_output_options(info.recommended_output_options());
+        Ok(surface)
+    }
+
+    /// Shows what changed on `surface` since it was last presented: the same as
+    /// `write_frame(surface.present_bytes())`.
+    pub fn present<E: CellEncoder>(&mut self, surface: &mut Surface<E>) -> io::Result<FrameTiming> {
+        self.write_frame(surface.present_bytes())
     }
 
     /// Writes a frame's bytes (from `Surface::present_bytes`) and flushes, timing how long the
@@ -720,6 +826,34 @@ mod tests {
         );
         assert!(!held.is_down(Key::Up, start + Duration::from_secs(61)));
         assert!(!held.is_down(Key::Down, start));
+    }
+
+    #[test]
+    fn the_frame_clock_paces_frames_and_measures_them() {
+        let mut clock = FrameClock::new(200);
+        let started = Instant::now();
+        assert_eq!(clock.tick(), Duration::ZERO);
+        let mut total = Duration::ZERO;
+        for _ in 0..10 {
+            let step = clock.tick();
+            assert!(step > Duration::ZERO && step <= FrameClock::LONGEST_STEP);
+            total += step;
+        }
+        // Ten frames at 200 a second take at least 50 ms, and the steps add up to the time.
+        let elapsed = started.elapsed();
+        assert!(elapsed >= Duration::from_millis(49), "{elapsed:?}");
+        assert!(
+            total <= elapsed && total >= Duration::from_millis(45),
+            "{total:?}"
+        );
+        assert!(clock.frames_per_second() > 20.0 && clock.frames_per_second() <= 210.0);
+        // A long pause is reported as one bounded step, with no hurry afterwards.
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(clock.tick(), FrameClock::LONGEST_STEP);
+        let before = Instant::now();
+        clock.tick();
+        assert!(before.elapsed() >= Duration::from_millis(4));
+        assert_eq!(FrameClock::new(0).interval, Duration::from_secs(1));
     }
 
     #[test]

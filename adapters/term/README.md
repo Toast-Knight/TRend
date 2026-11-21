@@ -15,6 +15,11 @@ does the rest, so a program doesn't have to write it again.
   others with the kitty keyboard protocol), estimated from auto-repeat elsewhere.
 - **Output.** `Session::write_frame(bytes)` writes and flushes a frame and reports how long the
   terminal took to accept it.
+- **Shortcuts.** `Session::surface(encoder)` makes a `Surface` that fits this terminal (size,
+  colours, cell shape, output options), `Session::present(&mut surface)` shows it,
+  `FrameClock::new(60)` keeps a steady frame rate and tells each frame how many seconds have
+  passed, and `use trend_term::prelude::*;` imports everything a program needs, the core's
+  names included.
 
 It is not a TUI framework: no widgets, layout or focus. The backend is
 [`crossterm`](https://crates.io/crates/crossterm); none of its types appear in this crate's API,
@@ -29,22 +34,29 @@ cargo run --release -p trend-term --example starter
 [`examples/starter.rs`](examples/starter.rs) is a complete program in about 50 lines: an animated
 picture that follows the terminal's size, a square moved with the arrow keys, and a clean exit.
 Change its `draw` closure to draw anything.
+[`examples/shapes.rs`](examples/shapes.rs) draws with the pixel view's shapes instead of a pixel
+loop (`cargo run --release -p trend-term --example shapes`).
 
 ```rust
+use trend_term::prelude::*;
+
 let mut session = Session::enter(SessionOptions::new())?;
-let info = session.info();
-let mut surface = Surface::new(HalfBlock, info.viewport, info.capabilities)?;
-surface.set_output_options(info.recommended_output_options());
+let mut surface = session.surface(HalfBlock)?;
+let mut clock = FrameClock::new(60);
 loop {
-    while let Some(event) = session.poll(Duration::ZERO)? {
+    while let Some(event) = session.poll_now()? {
         match event {
             Event::Resize(viewport) => surface.resize(viewport)?,
             Event::Key { key: Key::Esc, .. } => return Ok(()),
             _ => {}
         }
     }
-    surface.draw(|pixels, spec| { /* fill the pixels */ })?;
-    session.write_frame(surface.present_bytes())?;
+    let seconds = clock.tick().as_secs_f32(); // waits for the next frame
+    surface.draw(|mut pixels, _spec| {
+        pixels.clear([16, 18, 24, 255]);
+        pixels.fill_circle(40, 20, 8, [240, 200, 40, 255]);
+    })?;
+    session.present(&mut surface)?;
 }
 ```
 
