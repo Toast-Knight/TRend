@@ -455,6 +455,8 @@ Nothing allocates and nothing panics, whatever the arguments.
   `draw_image_scaled(view, x, y, width, height)` stretches or shrinks it,
   taking the nearest pixel (crisp for pixel art; use `ImageSource` to scale
   photographs smoothly).
+  `draw_image_smooth(view, x, y, width, height)` does the same but averages
+  the area each pixel covers when shrinking, for photographs and screenshots.
 
 `adapters/term/examples/shapes.rs` uses all of them.
 
@@ -476,10 +478,15 @@ calls these in whatever order it wants.
   attributes }` has `new`, `with_background`, and `with_attributes`.
   `TextBackground::{Keep, Default, Color(_)}` chooses what is behind each
   character; `Keep` leaves the image's cell background in place.
-- Characters that would shift the rest of the row are written as `?`:
-  controls, tabs, newlines, and characters known to be wide (CJK, most
-  emoji) or zero width (combining marks, joiners). Lay out wide text in the
-  host if you need it.
+- Characters the terminal draws two columns wide (CJK, Hangul, fullwidth
+  forms, most emoji) take two cells: the character and a `Cell::wide_tail`
+  after it (glyph `Cell::WIDE_TAIL`), for which the presenter writes
+  nothing. After each one the presenter places the cursor explicitly, so a
+  terminal whose width table differs shows a gap or an overlap there and
+  nothing after it shifts. Characters with no column of their own
+  (combining marks, joiners, variation selectors) are left out, and
+  controls, tabs and newlines are written as `?`. `text::columns(char)`
+  gives the width (0, 1 or 2) for hosts that lay text out themselves.
 - Draw text into a panel through `CellViewMut::sub`, and clear the panel
   first with `CellViewMut::fill`.
 

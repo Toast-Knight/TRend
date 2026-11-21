@@ -4,6 +4,18 @@ All notable changes to TRend are documented here.
 
 ## Unreleased
 
+### Added
+
+- **Two-column characters in cell text.** `text::put_str` used to write CJK, Hangul, fullwidth
+  forms and emoji as `?`. They now take two cells: the character, then a `Cell::wide_tail`
+  (glyph `Cell::WIDE_TAIL`) for which `AnsiPresenter` writes nothing. The presenter places
+  the cursor after every wide character, so a terminal that measures one differently cannot
+  shift the rest of the row. Combining marks and joiners are left out instead of becoming `?`;
+  controls are still `?`. `text::columns(char)` gives a character's width. `put_str`'s return
+  value counts cells, so it is now 2 for a wide character and 0 for a combining mark.
+- **`PixelViewMut::draw_image_smooth`**: scales a picture like `draw_image_scaled`, but when
+  shrinking each pixel is the average of the area it covers, weighted by alpha.
+
 ### Fixed
 
 - **Windows: no colour and no Unicode through `TerminalCapabilities::detect()`.** Detection

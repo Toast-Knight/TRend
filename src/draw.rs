@@ -239,6 +239,84 @@ impl PixelViewMut<'_> {
         }
     }
 
+    /// Draws `image` stretched or shrunk to `width` × `height` pixels with its
+    /// top-left at `(x, y)`, blending by its alpha. Where the image is made
+    /// smaller, each pixel is the average of the part of the image it covers,
+    /// so photographs, screenshots and text in pictures shrink without the
+    /// speckle of [`Self::draw_image_scaled`]. Where it is made larger, each
+    /// pixel takes the nearest pixel of the image.
+    pub fn draw_image_smooth(
+        &mut self,
+        image: PixelFrameView<'_>,
+        x: i32,
+        y: i32,
+        width: u32,
+        height: u32,
+    ) {
+        if width == 0 || height == 0 || image.width() == 0 || image.height() == 0 {
+            return;
+        }
+        if width >= image.width() && height >= image.height() {
+            return self.draw_image_scaled(image, x, y, width, height);
+        }
+        let (left, top) = (i64::from(x), i64::from(y));
+        let first_row = top.max(0);
+        let last_row = (top + i64::from(height)).min(i64::from(self.height()));
+        let first_column = left.max(0);
+        let last_column = (left + i64::from(width)).min(i64::from(self.width()));
+        if first_column >= last_column {
+            return;
+        }
+        let (source_width, source_height) = (u64::from(image.width()), u64::from(image.height()));
+        let (width, height) = (u64::from(width), u64::from(height));
+        // The image columns each pixel covers: from floor(c·S / D) up to
+        // ceil((c + 1)·S / D), at least one.
+        let spans: Vec<(u32, u32)> = (first_column..last_column)
+            .map(|column| {
+                let at = (column - left) as u64;
+                let from = at * source_width / width;
+                let to = ((at + 1) * source_width)
+                    .div_ceil(width)
+                    .clamp(from + 1, source_width);
+                (from as u32, to as u32)
+            })
+            .collect();
+        for row in first_row..last_row {
+            let at = (row - top) as u64;
+            let from = at * source_height / height;
+            let to = ((at + 1) * source_height)
+                .div_ceil(height)
+                .clamp(from + 1, source_height);
+            for (column, &(span_from, span_to)) in (first_column..).zip(&spans) {
+                // Averaged with color weighted by alpha, so that transparent
+                // pixels do not darken the edge of what is beside them.
+                let (mut red, mut green, mut blue, mut alpha) = (0_u64, 0_u64, 0_u64, 0_u64);
+                for source_y in from as u32..to as u32 {
+                    for source_x in span_from..span_to {
+                        if let Some(pixel) = image.rgba(source_x, source_y) {
+                            let weight = u64::from(pixel[3]);
+                            red += u64::from(pixel[0]) * weight;
+                            green += u64::from(pixel[1]) * weight;
+                            blue += u64::from(pixel[2]) * weight;
+                            alpha += weight;
+                        }
+                    }
+                }
+                if alpha == 0 {
+                    continue;
+                }
+                let count = (to - from) * u64::from(span_to - span_from);
+                let color = [
+                    ((red + alpha / 2) / alpha) as u8,
+                    ((green + alpha / 2) / alpha) as u8,
+                    ((blue + alpha / 2) / alpha) as u8,
+                    ((alpha + count / 2) / count) as u8,
+                ];
+                self.span(row, column, column, color);
+            }
+        }
+    }
+
     /// Draws the pixels of row `y` from `left` to `right`, both included,
     /// clipped to the view.
     fn span(&mut self, y: i64, left: i64, right: i64, color: [u8; 4]) {
@@ -517,5 +595,53 @@ mod tests {
         pixels.draw_image_scaled(stamp.view(), 0, 0, 0, 9);
         pixels.draw_image_scaled(stamp.view(), i32::MAX, 0, u32::MAX, u32::MAX);
         assert_eq!(picture(&pixels), ["#.....", "......", "......", ".....#"]);
+    }
+
+    #[test]
+    fn shrinking_smoothly_averages_what_each_pixel_covers() {
+        // A 4 × 2 picture: black and white stripes one pixel wide, and a
+        // half that is transparent.
+        let mut source = canvas(4, 2);
+        let mut ink = source.view_mut();
+        for x in 0..4 {
+            let shade = if x % 2 == 0 { 0 } else { 255 };
+            ink.set(x, 0, [shade, shade, shade, 255]);
+        }
+        ink.set(0, 1, [200, 0, 0, 255]);
+        ink.set(1, 1, [200, 0, 0, 255]);
+        let mut buffer = canvas(3, 2);
+        let mut pixels = buffer.view_mut();
+        pixels.draw_image_smooth(source.view(), 0, 0, 2, 2);
+        // Nearest would give black or white; the average is mid grey.
+        assert_eq!(pixels.get(0, 0), Some([128, 128, 128, 255]));
+        assert_eq!(pixels.get(1, 0), Some([128, 128, 128, 255]));
+        assert_eq!(pixels.get(0, 1), Some([200, 0, 0, 255]));
+        // Nothing to average: nothing drawn.
+        assert_eq!(pixels.get(1, 1), Some([0, 0, 0, 0]));
+        assert_eq!(pixels.get(2, 0), Some([0, 0, 0, 0]));
+        // Down to one pixel: transparent pixels thin the color, not darken it.
+        let mut buffer = canvas(1, 1);
+        let mut pixels = buffer.view_mut();
+        pixels.clear([0, 0, 0, 255]);
+        pixels.draw_image_smooth(source.view(), 0, 0, 1, 1);
+        let mixed = pixels.get(0, 0).unwrap();
+        assert!(
+            mixed[0] > 100 && mixed[1] < mixed[0] && mixed[3] == 255,
+            "{mixed:?}"
+        );
+        // Larger than the picture, it is the same as the crisp scaling.
+        let (mut smooth, mut crisp) = (canvas(8, 4), canvas(8, 4));
+        smooth
+            .view_mut()
+            .draw_image_smooth(source.view(), 0, 0, 8, 4);
+        crisp
+            .view_mut()
+            .draw_image_scaled(source.view(), 0, 0, 8, 4);
+        assert_eq!(smooth.pixels(), crisp.pixels());
+        // Off the edge or to nothing.
+        let mut pixels = buffer.view_mut();
+        pixels.draw_image_smooth(source.view(), 5, 5, 2, 1);
+        pixels.draw_image_smooth(source.view(), -9, 0, 2, 1);
+        pixels.draw_image_smooth(source.view(), 0, 0, 0, 1);
     }
 }
