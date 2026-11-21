@@ -1,7 +1,7 @@
 //! Recorded baseline of the existing `Renderer` output.
 //!
 //! The constants below were recorded from the renderer as it existed before
-//! the M1 pipeline work. They guard the old path against any behavior change
+//! the pipeline was split into steps. They guard the old path against any behavior change
 //! while the new pipeline is introduced alongside it and, later, while
 //! `Renderer` is reimplemented on top of it.
 //!

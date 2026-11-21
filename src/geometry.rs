@@ -709,7 +709,7 @@ mod tests {
         );
     }
 
-    /// The pre-M2b `calculate_transformed`, kept verbatim as an independent
+    /// The earlier `calculate_transformed`, kept verbatim as an independent
     /// reference now that the public function delegates to
     /// `calculate_for_spec`.
     fn reference_calculate_transformed(

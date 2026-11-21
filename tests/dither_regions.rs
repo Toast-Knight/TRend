@@ -1,4 +1,4 @@
-//! M3 regression tests: dithering regions and row bands with global
+//! Regression tests: dithering regions and row bands with global
 //! coordinates matches dithering the whole surface, so banded or regional
 //! rendering never shows seams where bands meet.
 

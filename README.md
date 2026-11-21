@@ -159,7 +159,7 @@ An encoder decides how many pixels each terminal cell shows and which characters
 - [Benchmarks](docs/benchmarks.md) and [testing](docs/testing.md)
 - [Windows](docs/platforms/windows.md), [Linux](docs/platforms/linux.md) and
   [Android](docs/platforms/android.md) notes
-- [Project status](docs/development-status.md) and [roadmap](docs/architecture-roadmap.md)
+- [Project status and next work](docs/development-status.md)
 
 ## Build and verify
 

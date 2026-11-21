@@ -1,4 +1,4 @@
-//! M4: `Surface` produces exactly what the manual pipeline produces, and the
+//! `Surface` produces exactly what the manual pipeline produces, and the
 //! mapping helpers agree with the sampler.
 
 mod common;

@@ -1,4 +1,4 @@
-//! M5: composition and text overlays.
+//! Composition and text overlays.
 //!
 //! - `compose::blend_over` places pixel overlays before encoding.
 //! - `text::put_str` draws styled text into cells after encoding.

@@ -20,7 +20,6 @@ Each optional crate has its own README: [`trend-term`](../adapters/term/README.m
 - [Testing](testing.md), [benchmarks](benchmarks.md), [packaging](packaging.md) and
   [releasing](releasing.md).
 - [Development status](development-status.md): what is verified, recent changes, next work.
-- [Roadmap](architecture-roadmap.md): milestones done and proposed.
 
 ## Design notes
 
@@ -36,5 +35,5 @@ written and are not kept up to date:
 
 - [Architecture audit](history/architecture-audit.md) and
   [architecture proposal](history/architecture-proposal.md)
-- [Phase 0 plan](history/phase-0-plan.md)
+- [Phase 0 plan](history/phase-0-plan.md) and the [roadmap that followed it](history/architecture-roadmap.md)
 - [Repository audit and cleanup plan](history/repository-audit.md)

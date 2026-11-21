@@ -117,7 +117,7 @@ pub struct OutputOptions {
     /// In 256- and 16-color modes, skip color sequences that select the
     /// palette entry the terminal already has. Many neighboring RGB colors
     /// map to one entry, so this removes most color bytes (1.7–5.4× smaller
-    /// output across the M6 workloads) with the same result on screen, and
+    /// output across the benchmark workloads) with the same result on screen, and
     /// presenting costs no more CPU than the default. Truecolor and
     /// monochrome output are unaffected. Off by default only because it
     /// changes the bytes written; it is planned to become the default at
@@ -611,7 +611,7 @@ fn palette_key(mode: TerminalColorMode, color: Color) -> Color {
 /// since the key depends only on the mode and the color, and presenters
 /// don't change mode. The 16-color search compares against every entry and
 /// neighboring cells often repeat colors; the 256-color index is a little
-/// arithmetic, cheaper than consulting the cache (measured in M6).
+/// arithmetic, cheaper than consulting the cache (measured).
 #[inline]
 fn memo_key(mode: TerminalColorMode, color: Color, memo: &mut Option<(Color, Color)>) -> Color {
     if mode != TerminalColorMode::Ansi16 {

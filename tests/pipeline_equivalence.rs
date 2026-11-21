@@ -1,10 +1,10 @@
-//! M1 differential proof: the new pipeline reproduces the existing renderer.
+//! Differential proof: the pipeline reproduces the existing renderer.
 //!
 //! Old path: `Renderer::render_with_options_into` (sample and encode fused).
 //! New path: `ImageSource` → `PixelBuffer` → ordered dither → `HalfBlock`
 //! → `CellViewMut`, then the unchanged `AnsiPresenter`.
 //!
-//! Every case of the Phase 0 matrix must produce identical cells, and both
+//! Every case of the test matrix must produce identical cells, and both
 //! cell streams must produce identical ANSI bytes in every color mode.
 
 mod common;

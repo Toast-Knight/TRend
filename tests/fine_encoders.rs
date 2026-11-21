@@ -1,4 +1,4 @@
-//! M5: the `Sextant` and `Braille` encoders.
+//! The `Sextant` and `Braille` encoders.
 //!
 //! Glyph tables are checked against tables generated from the Unicode
 //! character names, the geometry against the same physical-area proofs as

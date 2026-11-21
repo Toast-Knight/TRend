@@ -435,7 +435,7 @@ Estimated size: about 600 lines of source and about 500 lines of tests.
 
 ## After M1 (roadmap only)
 
-> Superseded by [architecture-roadmap.md](../architecture-roadmap.md), which
+> Superseded by [architecture-roadmap.md](architecture-roadmap.md), which
 > revises this order based on M1's measurements.
 
 | Milestone | Content |

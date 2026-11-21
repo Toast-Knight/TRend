@@ -173,7 +173,7 @@ pub const DITHERS: [u8; 2] = [0, 16];
 
 pub const MATTES: [Option<Color>; 2] = [None, Some(Color::rgb(20, 40, 60))];
 
-/// One combination of the Phase 0 matrix.
+/// One combination of the test matrix.
 #[derive(Clone, Copy, Debug)]
 pub struct Case {
     pub pattern: usize,
