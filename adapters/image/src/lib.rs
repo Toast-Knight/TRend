@@ -269,11 +269,6 @@ pub fn decode_webp(bytes: &[u8], limits: DecodeLimits) -> Result<DecodedImage, D
     })
 }
 
-#[cfg(feature = "webp")]
-pub fn decode_webp_spike(bytes: &[u8], limits: DecodeLimits) -> Result<DecodedImage, DecodeError> {
-    decode_webp(bytes, limits)
-}
-
 fn validate_dimensions(width: u32, height: u32, limits: DecodeLimits) -> Result<(), DecodeError> {
     if width == 0
         || height == 0
@@ -689,10 +684,10 @@ mod tests {
 
     #[cfg(feature = "webp")]
     #[test]
-    fn webp_spike_decodes_lossless_alpha_to_exact_rgba() {
+    fn webp_decodes_lossless_alpha_to_exact_rgba() {
         let expected = [255, 0, 0, 0, 0, 255, 0, 127, 0, 0, 255, 255, 8, 16, 24, 64];
         let bytes = encode_test_webp(2, 2, &expected);
-        let image = decode_webp_spike(&bytes, DecodeLimits::default()).unwrap();
+        let image = decode_webp(&bytes, DecodeLimits::default()).unwrap();
 
         assert_eq!((image.width(), image.height()), (2, 2));
         assert_eq!(image.pixels(), expected);
@@ -771,7 +766,7 @@ mod tests {
 
     #[cfg(feature = "webp")]
     #[test]
-    fn webp_spike_checks_limits_before_output_allocation() {
+    fn webp_checks_limits_before_output_allocation() {
         let bytes = encode_test_webp(4, 2, &[127; 4 * 2 * 4]);
         let dimension_limits = DecodeLimits {
             max_width: 3,
@@ -787,38 +782,38 @@ mod tests {
         };
 
         assert!(matches!(
-            decode_webp_spike(&bytes, dimension_limits),
+            decode_webp(&bytes, dimension_limits),
             Err(DecodeError::DimensionLimit)
         ));
         assert!(matches!(
-            decode_webp_spike(&bytes, byte_limits),
+            decode_webp(&bytes, byte_limits),
             Err(DecodeError::ByteLimit)
         ));
         assert!(matches!(
-            decode_webp_spike(&bytes, input_limits),
+            decode_webp(&bytes, input_limits),
             Err(DecodeError::ByteLimit)
         ));
     }
 
     #[cfg(feature = "webp")]
     #[test]
-    fn webp_spike_rejects_malformed_and_truncated_data() {
+    fn webp_rejects_malformed_and_truncated_data() {
         assert!(matches!(
-            decode_webp_spike(b"not webp", DecodeLimits::default()),
+            decode_webp(b"not webp", DecodeLimits::default()),
             Err(DecodeError::WebP(_))
         ));
 
         let mut truncated = encode_test_webp(8, 8, &[127; 8 * 8 * 4]);
         truncated.truncate(truncated.len() / 2);
         assert!(matches!(
-            decode_webp_spike(&truncated, DecodeLimits::default()),
+            decode_webp(&truncated, DecodeLimits::default()),
             Err(DecodeError::WebP(_))
         ));
     }
 
     #[cfg(feature = "webp")]
     #[test]
-    fn webp_spike_renders_through_core_without_another_pixel_copy() {
+    fn webp_renders_through_core_without_another_pixel_copy() {
         let bytes = encode_test_webp(
             2,
             2,
@@ -826,7 +821,7 @@ mod tests {
                 255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 64, 255, 255, 255, 0,
             ],
         );
-        let image = decode_webp_spike(&bytes, DecodeLimits::default()).unwrap();
+        let image = decode_webp(&bytes, DecodeLimits::default()).unwrap();
         let view = image.view(Duration::ZERO).unwrap();
         let pixel_address = view.pixels().as_ptr();
         let mut cells = CellFrame::default();

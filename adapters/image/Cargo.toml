@@ -2,6 +2,7 @@
 name = "trend-image"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
 description = "Optional bounded image decoders for TRend"
 license = "Apache-2.0"
 repository = "https://github.com/Toast-Knight/TRend"
@@ -11,7 +12,6 @@ publish = false
 
 [features]
 webp = ["dep:image-webp"]
-webp-spike = ["webp"]
 
 [dependencies]
 image = { version = "0.25.10", default-features = false, features = ["bmp", "tiff"] }
@@ -22,7 +22,3 @@ trend = { path = "../.." }
 
 [dev-dependencies]
 jpeg-encoder = { version = "0.6.1", default-features = false }
-
-[[example]]
-name = "webp_spike"
-required-features = ["webp-spike"]

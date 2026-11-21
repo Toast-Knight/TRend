@@ -2,6 +2,7 @@
 name = "trend-term"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
 description = "Optional terminal session for TRend: raw mode, the alternate screen, size and resize, keyboard and mouse events, and timed frame writes"
 license = "Apache-2.0"
 repository = "https://github.com/Toast-Knight/TRend"

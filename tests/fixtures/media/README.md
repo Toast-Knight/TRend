@@ -4,8 +4,8 @@ This directory contains compact synthetic media used by TRend's automated and
 interactive format tests. The fixtures exercise dimensions, color, alpha,
 timing, audio-stream metadata, seeking, malformed input, and decoder bounds.
 
-JPEG fixtures are regenerated with `../generate_jpeg_fixtures.ps1`. WebP
-fixtures are regenerated with `../generate_webp_spike_fixtures.py`. The
+JPEG fixtures are regenerated with `scripts/fixtures/generate-jpeg.ps1`. WebP
+fixtures are regenerated with `scripts/fixtures/generate-webp.py`. The
 format-specific subdirectories contain small codec/container regression cases.
 Files named `corrupt` are intentionally malformed and must not be used as normal
 sample media.
