@@ -67,7 +67,7 @@ pub fn blend_over(
 
 /// `pixel = source over pixel`, straight alpha, exactly rounded.
 #[inline]
-fn blend_pixel(source: [u8; 4], pixel: &mut [u8]) {
+pub(crate) fn blend_pixel(source: [u8; 4], pixel: &mut [u8]) {
     let source_alpha = u32::from(source[3]);
     match source_alpha {
         0 => {}

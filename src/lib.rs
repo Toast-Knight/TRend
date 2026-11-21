@@ -5,6 +5,7 @@ pub mod cell;
 pub mod color;
 pub mod compose;
 pub mod dither;
+pub mod draw;
 pub mod encode;
 #[allow(unsafe_code)]
 pub mod ffi;
@@ -19,6 +20,15 @@ pub mod surface;
 pub mod terminal;
 pub mod text;
 pub mod timing;
+
+/// The names most programs need, to import in one line: `use trend::prelude::*;`.
+pub mod prelude {
+    pub use crate::{
+        Braille, CellAspect, CellEncoder, Density, HalfBlock, OutputOptions, PixelAspect,
+        PixelBuffer, PixelFrameView, PixelRect, PixelViewMut, Quadrant, RasterSpec, Sextant,
+        Surface, TerminalCapabilities, Viewport,
+    };
+}
 
 pub use cache::{CacheInsert, CellFrameCache};
 pub use cell::{Cell, CellFrame, CellRowBands, CellView, CellViewMut, Color};
