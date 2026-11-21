@@ -7,19 +7,15 @@
 //!
 //! Change the `draw` closure to draw anything: every pixel is yours.
 
-use std::time::{Duration, Instant};
-
-use trend::{HalfBlock, Surface};
-use trend_term::{Event, Key, Session, SessionOptions};
+use trend_term::prelude::*;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut session = Session::enter(SessionOptions::new())?;
-    let info = session.info();
-    let mut surface = Surface::new(HalfBlock, info.viewport, info.capabilities)?;
-    surface.set_output_options(info.recommended_output_options());
-    let (started, mut square) = (Instant::now(), (0.5_f32, 0.5_f32));
+    let mut surface = session.surface(HalfBlock)?;
+    let mut clock = FrameClock::new(60);
+    let (mut time, mut square) = (0.0_f32, (0.5_f32, 0.5_f32));
     loop {
-        while let Some(event) = session.poll(Duration::ZERO)? {
+        while let Some(event) = session.poll_now()? {
             match event {
                 Event::Resize(viewport) => surface.resize(viewport)?,
                 Event::Key {
@@ -29,31 +25,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 _ => {}
             }
         }
-        // Held keys move the square smoothly, whatever the frame rate.
-        let step = |positive: Key, negative: Key| {
-            0.01 * (f32::from(session.is_down(positive)) - f32::from(session.is_down(negative)))
-        };
-        square.0 = (square.0 + step(Key::Right, Key::Left)).clamp(0.0, 1.0);
-        square.1 = (square.1 + step(Key::Down, Key::Up)).clamp(0.0, 1.0);
-        let time = started.elapsed().as_secs_f32();
+        // The clock waits for the next frame and says how long the last one took, so held keys
+        // move the square at the same speed whatever the frame rate.
+        let seconds = clock.tick().as_secs_f32();
+        time += seconds;
+        let held = |key: Key| f32::from(session.is_down(key));
+        let step = 0.6 * seconds;
+        square.0 = (square.0 + step * (held(Key::Right) - held(Key::Left))).clamp(0.0, 1.0);
+        square.1 = (square.1 + step * (held(Key::Down) - held(Key::Up))).clamp(0.0, 1.0);
         surface.draw(|mut pixels, _spec| {
             let (width, height) = (pixels.width() as f32, pixels.height() as f32);
+            // A background made one pixel at a time: each row is plain RGBA bytes.
             for y in 0..pixels.height() {
                 for (x, pixel) in pixels.row_mut(y).chunks_exact_mut(4).enumerate() {
                     let (u, v) = (x as f32 / width, y as f32 / height);
                     let wave = (u * 9.0 + time).sin() + (v * 7.0 - time * 0.7).cos();
-                    let near = (u - square.0).abs() < 0.04 && (v - square.1).abs() < 0.07;
                     let color = |phase: f32| (127.0 + 120.0 * (wave + phase).sin()) as u8;
-                    let rgb = if near {
-                        [255; 3]
-                    } else {
-                        [color(0.0), color(2.1), color(4.2)]
-                    };
-                    pixel.copy_from_slice(&[rgb[0], rgb[1], rgb[2], 255]);
+                    pixel.copy_from_slice(&[color(0.0), color(2.1), color(4.2), 255]);
                 }
             }
+            // And a shape drawn over it.
+            let (side_x, side_y) = ((width * 0.08) as u32, (height * 0.14) as u32);
+            let left = (square.0 * width) as i32 - side_x as i32 / 2;
+            let top = (square.1 * height) as i32 - side_y as i32 / 2;
+            pixels.fill_rect(left, top, side_x, side_y, [255, 255, 255, 255]);
         })?;
-        session.write_frame(surface.present_bytes())?;
-        std::thread::sleep(Duration::from_millis(16));
+        session.present(&mut surface)?;
     }
 }
