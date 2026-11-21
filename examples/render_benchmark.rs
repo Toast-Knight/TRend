@@ -1,7 +1,5 @@
-//! Dependency-free timing of the existing renderer and the M1 pipeline.
-//!
-//! Informational in M1; it becomes a regression gate when `Renderer` is
-//! reimplemented on the pipeline. Run in release mode:
+//! Dependency-free timing of `Renderer` beside the same work done through the
+//! separate pipeline steps. Informational. Run in release mode:
 //!
 //! ```text
 //! cargo run --release --example render_benchmark -- [iterations]

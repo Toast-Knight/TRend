@@ -2,10 +2,10 @@
 
 - Status: **M2–M6 implemented (not committed); M7 proposed**
 - Date: 2026-09-25, updated 2026-09-26 after M6
-- Supersedes the "After M1" table in [phase-0-plan.md](history/phase-0-plan.md)
-- Background: [architecture-audit.md](history/architecture-audit.md),
-  [architecture-proposal.md](history/architecture-proposal.md), M1 results in
-  [development-status.md](development-status.md)
+- Supersedes the "After M1" table in [phase-0-plan.md](phase-0-plan.md)
+- Background: [architecture-audit.md](architecture-audit.md),
+  [architecture-proposal.md](architecture-proposal.md), M1 results in
+  [development-status.md](../development-status.md)
 
 ## 1. Purpose
 
@@ -225,7 +225,7 @@ separately.
 ### M3: real-time throughput and capability policy
 
 > **M3 outcome (implemented).** Measurement changed the plan; see
-> [benchmarks.md](benchmarks.md).
+> [benchmarks.md](../benchmarks.md).
 >
 > - **P5 was replaced.** Formatting, not the protocol, dominated presenter
 >   CPU, so M3 made the existing presenter 3.5–4.6× faster with identical
@@ -350,7 +350,7 @@ noticeably less code, with identical output.
 - Quadrant encoding within a benchmark-set bound.
 
 > **M5 outcome (2026-09-25).** Every exit criterion met; details in
-> [benchmarks.md](benchmarks.md).
+> [benchmarks.md](../benchmarks.md).
 >
 > - **P10, measured first.** Quadrant's time was 85% fitting. An exact
 >   rewrite (subset sums, a closed form for pairs, table popcounts,
@@ -389,7 +389,7 @@ noticeably less code, with identical output.
 - **FFI v2.** The Rust API has settled, so expose it as opaque handles:
   `Surface`, encoder selection, output options, regions, `put_str`, and
   `blend_over`. This also serves the CEF host in
-  [readback-recipes.md](readback-recipes.md), which today has to be Rust.
+  [readback-recipes.md](../readback-recipes.md), which today has to be Rust.
 - **`trend-term`, a separate optional crate:**
   - raw mode, the alternate screen, size queries, and resize signals;
   - mouse reporting (SGR 1006 and 1016) parsed into events that feed
@@ -408,8 +408,8 @@ noticeably less code, with identical output.
 
 > **M6 outcome (2026-09-26).** M6 was re-scoped at its start to measure
 > and validate before adding features; the evidence then decided what to
-> build. Details in [benchmarks.md](benchmarks.md) and
-> [development-status.md](development-status.md).
+> build. Details in [benchmarks.md](../benchmarks.md) and
+> [development-status.md](../development-status.md).
 >
 > - **The 30-FPS budget.** `examples/frame_budget.rs` measures video,
 >   static photos, native 3D-like scenes, and GPU-style readbacks with
@@ -429,13 +429,13 @@ noticeably less code, with identical output.
 > - **Output defaults.** A 16-color overhead in `compact_indexed_colors`
 >   was found and fixed; compact output is now cheaper than the default
 >   everywhere and 1.7–5.4× smaller. Decision: opt-in now, default at the
->   next output-compatibility boundary (see [api.md](api.md)).
-> - **FFI v2: designed, not built.** [ffi-v2-design.md](design/ffi-v2-design.md)
+>   next output-compatibility boundary (see [api.md](../api.md)).
+> - **FFI v2: designed, not built.** [ffi-v2-design.md](../design/ffi-v2-design.md)
 >   proposes about 16 functions over an opaque `Surface` handle. Freezing
 >   it before a real C host exercises it would lock in guesses; v1 is
 >   unchanged and now has a strict C11 consumer test.
 > - **`trend-term`: designed, not built.**
->   [trend-term-design.md](design/trend-term-design.md) draws the line: the core
+>   [trend-term-design.md](../design/trend-term-design.md) draws the line: the core
 >   keeps capability policy and all output; raw mode, size, resize, input,
 >   and probing go to an optional crate. The test viewer's hand-rolled
 >   session layer is the evidence.
@@ -456,7 +456,7 @@ M6 showed TRend's own cost fits the budget; what remains unknown is the
 terminal. M7 builds the piece that makes TRend usable in a real terminal
 and, with it, measures the terminal.
 
-- **`trend-term`, stages 1–2** of [trend-term-design.md](design/trend-term-design.md):
+- **`trend-term`, stages 1–2** of [trend-term-design.md](../design/trend-term-design.md):
   session enter/restore (including after a panic), size and resize, keys;
   then DECRQM 2026 and cell-pixel-size probing. Port the test viewer and
   the external-renderer example onto it.
@@ -568,6 +568,6 @@ before cell views exist, and its region entry points added afterwards.
 5. **Default output options:** resolved in M6. `compact_indexed_colors`
    stays opt-in and becomes the default at the next output-compatibility
    boundary; the evidence (same screen, fewer bytes, less CPU) is in
-   [benchmarks.md](benchmarks.md).
+   [benchmarks.md](../benchmarks.md).
 6. **How fast are real terminals?** Open. It decides whether TRend needs a
    frame-drop policy or lossy output. M7 measures it.

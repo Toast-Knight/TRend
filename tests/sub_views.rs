@@ -1,4 +1,4 @@
-//! M2a contracts for sub-views: pixel and cell regions, row bands, multiple
+//! Contracts for sub-views: pixel and cell regions, row bands, multiple
 //! regions on one terminal, row-band and parallel encoding, dirty
 //! rectangles, and banded source work with cancellation.
 

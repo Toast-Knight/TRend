@@ -52,7 +52,7 @@ mod tests {
     use crate::cell::{Cell, CellFrame, Color};
     use crate::pixel_buffer::PixelBuffer;
 
-    /// The M1–M4 implementation, kept as the reference the fast path must
+    /// The original implementation, kept as the reference the fast path must
     /// match exactly.
     fn encode_cell(samples: [Option<Color>; 4]) -> Cell {
         let visible_mask = samples

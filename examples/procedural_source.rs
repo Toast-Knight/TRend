@@ -11,7 +11,7 @@
 //!
 //! Each mode is a `Surface`, which keeps the spec, pixel buffer, cells, and
 //! presenter consistent. `Surface` only bundles public steps; it produces
-//! the same bytes as calling them by hand (this example did so until M4).
+//! the same bytes as calling them by hand.
 //!
 //! ```text
 //! cargo run --example procedural_source -- [--encoder half|quadrant|sextant|braille|density]

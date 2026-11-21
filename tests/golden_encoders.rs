@@ -1,9 +1,8 @@
 //! Recorded baselines of the cell encoders' output.
 //!
-//! `Quadrant` and `Density` were recorded from M4, before the M5 fitting
-//! work, so encoder optimizations must keep their cells identical.
-//! `Sextant` and `Braille` were recorded when introduced in M5, to guard
-//! them from then on.
+//! `Quadrant` and `Density` were recorded before their fitting was optimized,
+//! so encoder optimizations must keep their cells identical. `Sextant` and
+//! `Braille` were recorded when introduced, to guard them from then on.
 //!
 //! To record an intentional change, run with `TREND_RECORD_GOLDEN=1` and
 //! `--nocapture`, review the diff, and paste the printed table.

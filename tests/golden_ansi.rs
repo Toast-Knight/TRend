@@ -1,6 +1,6 @@
 //! Recorded baseline of the existing `AnsiPresenter` byte output.
 //!
-//! Recorded before the M1 pipeline work. Presentation must stay
+//! Recorded before the pipeline was split into steps. Presentation must stay
 //! byte-identical for every color mode, Unicode setting, and placement.
 //!
 //! To record an intentional change, run with `TREND_RECORD_GOLDEN=1` and
@@ -197,8 +197,7 @@ fn render_at_bytes_match_recorded_baseline() {
 }
 
 /// (mode, unicode, positioned) => FNV-1a of a sequence of partial updates.
-/// Recorded from the M2b presenter, before M3 rewrote its serialization and
-/// diff scan.
+/// Recorded before the presenter's serialization and diff scan were rewritten.
 const PARTIAL_GOLDEN: [((&str, bool, bool), u64); 16] = [
     (("TrueColor", true, false), 0xA3D1BE9BD53B7447),
     (("TrueColor", true, true), 0xC0511FD106EBC22E),

@@ -95,23 +95,23 @@ and cancellation points are unchanged.
   blank.
 - Once its buffers have grown to a frame's size, presenting further frames of
   that size allocates nothing.
-- **Output options (M4, opt-in).** `AnsiPresenter::with_options(capabilities,
+- **Output options (opt-in).** `AnsiPresenter::with_options(capabilities,
   OutputOptions)`, `set_options`, and `options` choose per presenter:
   - `synchronized_updates`: wraps each non-empty frame in DEC mode 2026
     (`CSI ? 2026 h` … `CSI ? 2026 l`) so supporting terminals show it at once;
     others ignore it. An unchanged frame still writes nothing.
   - `combined_colors`: one SGR sequence when a cell changes both colors
     (`CSI 38;2;r;g;b;48;2;r;g;b m`).
-  - `compact_indexed_colors` (M5): in 256- and 16-color modes, skip color
+  - `compact_indexed_colors`: in 256- and 16-color modes, skip color
     sequences that select the palette entry the terminal already has. The
-    screen is identical. In M6 measurements it writes 2.1–5.4× fewer bytes
+    screen is identical. In measurements it writes 2.1–5.4× fewer bytes
     in 256 colors and 1.7–3.4× fewer in 16, and presents 9–57% and 3–15%
     faster respectively (see [benchmarks.md](benchmarks.md)).
 
   `OutputOptions::default()` reproduces the original bytes exactly; the golden
   ANSI tests pin it.
 
-  **Decision (M6): `compact_indexed_colors` stays opt-in for now and is
+  **Decision: `compact_indexed_colors` stays opt-in for now and is
   planned to become the default at the next output-compatibility boundary**
   (the next minor version before 1.0, or 1.0 itself). The evidence supports
   it — same screen, fewer bytes, less CPU, no allocation — but turning it on
@@ -125,11 +125,10 @@ and cancellation points are unchanged.
 - `AnsiPresenter::last_stats()` returns `PresentStats { bytes, cells, runs,
   color_sequences, attribute_sequences }` for the most recent presentation,
   and `capabilities()` reports the presenter's capabilities.
-- **Attributes (M5).** `Cell::attributes` bits `Cell::BOLD`, `DIM`, `ITALIC`,
+- **Attributes.** `Cell::attributes` bits `Cell::BOLD`, `DIM`, `ITALIC`,
   `UNDERLINE`, `BLINK`, `REVERSE`, and `STRIKETHROUGH` are written as SGR
   attributes. Only changes are emitted, and positioned output resets them.
-  Encoders always produce 0, so image output is byte-identical. Before M5
-  the byte was ignored.
+  Encoders always produce 0, so image output is byte-identical.
 - `AnsiPresenter::present_view_at(view, row, column)` presents any `CellView`
   (such as a sub-view) like `present_at`.
 - `AnsiPresenter::present_region_at(frame, region, row, column)` diffs and
@@ -209,14 +208,13 @@ app renderer or ImageSource -> PixelBuffer -> CellEncoder -> CellFrame/CellViewM
   `supported_by(TerminalCapabilities)` tells a host whether a terminal shows
   that output faithfully. Choosing an encoder remains host policy.
 - `HalfBlock` reproduces the existing renderer's cells exactly. `Quadrant`
-  uses U+2596-U+259F quadrant glyphs with two colors per cell; since M5 it
-  computes the same cells about 3-4x faster.
-- `Sextant` (M5) uses the Unicode 13 sextant mosaics (U+1FB00-U+1FB3B, plus
+  uses U+2596-U+259F quadrant glyphs with two colors per cell.
+- `Sextant` uses the Unicode 13 sextant mosaics (U+1FB00-U+1FB3B, plus
   `▌`, `▐`, `█`) for 2x3 pixels per cell with two colors: 1.5x Quadrant's
   vertical detail. Most current terminals draw sextants natively; older
   fonts may not, which `TerminalCapabilities` can't detect, so offer it as a
   host option.
-- `Braille` (M5) uses Braille patterns (U+2800-U+28FF) for 2x4 pixels per
+- `Braille` uses Braille patterns (U+2800-U+28FF) for 2x4 pixels per
   cell: dots in the foreground color over the background. The smaller part
   of each cell's two-color split becomes the dots. Its dots cover little of
   the cell, so it suits line art, plots, and wireframes more than
@@ -257,7 +255,7 @@ app renderer or ImageSource -> PixelBuffer -> CellEncoder -> CellFrame/CellViewM
 - **Exact-size frames are zero-copy:** when `RasterSpec::matches(&frame)` is
   true, pass the borrowed frame straight to `CellEncoder::encode`. Nothing is
   copied or allocated. Otherwise resample it with `ImageSource`.
-- Since M6, encoders and `blend_over` read borrowed rows through a decoder
+- Encoders and `blend_over` read borrowed rows through a decoder
   specialized for the frame's layout, chosen once per frame. A BGRA,
   bottom-up, premultiplied, padded frame costs 3–5% more to encode with the
   block encoders than TRend's own straight RGBA buffer. A sub-view
@@ -299,8 +297,8 @@ encoder.encode(frame.sub(spec.pixel_rect(dirty)?)?, cells.view_mut().sub(dirty)?
 
 `PixelFormat`, `AlphaMode`, `PixelLayout`, and the core error enums
 (`FrameError`, `GeometryError`, `RenderError`, `EncodeError`, `RegionError`)
-are `#[non_exhaustive]`, so later milestones can extend them without breaking
-callers. M4 added `RenderError::Encode(EncodeError)`.
+are `#[non_exhaustive]`, so later versions can extend them without breaking
+callers.
 
 ```rust
 let spec = RasterSpec::new(viewport, Quadrant.grid(), CellAspect::default())?;
@@ -313,12 +311,12 @@ stdout.write_all(presenter.present(&cells))?;
 ```
 
 `examples/procedural_source.rs` shows native and scaled application
-rendering (`--encoder half|quadrant|density`), built on `Surface` since M4. `examples/render_benchmark.rs`
+rendering (`--encoder half|quadrant|density`), built on `Surface`. `examples/render_benchmark.rs`
 times the legacy renderer against the pipeline, and
 `examples/workload_benchmark.rs` times realistic workloads stage by stage (see
 [benchmarks.md](benchmarks.md)).
 
-### Surface and input mapping (M4)
+### Surface and input mapping
 
 `Surface<E: CellEncoder>` owns one render target: the encoder, the
 `RasterSpec`, a `PixelBuffer`, a `CellFrame`, and an `AnsiPresenter`, and keeps
@@ -362,12 +360,12 @@ if let Some(cells) = surface.encode_region(damage)? {
     `encode_region` clips the damage and returns the covering `CellRect`.
   - `encode_from(frame)` accepts only frames of the spec's exact size and
     reads them in place. Any other size is `EncodeError::SizeMismatch`.
-  - `encode_from_region(frame, damage)` (M5) re-encodes only the cells
+  - `encode_from_region(frame, damage)` re-encodes only the cells
     covering a dirty rectangle of such a frame, again in place.
   - `encode_image(&source)` and `encode_image_region(&source, damage)` fit
     and resample.
   - `encode_image_parallel(&source, threads)` and
-    `encode_from_parallel(frame, threads)` (after M6) do the same as
+    `encode_from_parallel(frame, threads)` do the same as
     `encode_image` and `encode_from`, split into bands of cell rows on up to
     `threads` scoped threads. The cells, pixels, and mapping are identical
     (`tests/parallel.rs`). They need `E: Sync` (use
@@ -426,11 +424,10 @@ screen, size queries and resize signals, mouse reporting and parsing, probing
 for mode 2026 support, and cell pixel size queries. They belong in a future
 `trend-term` crate.
 
-`examples/procedural_source.rs` uses two surfaces (the same bytes it produced
-before M4) and accepts `--encoder half|quadrant|sextant|braille|density`. `examples/surface_demo.rs` shows capability-based encoder
+`examples/procedural_source.rs` uses two surfaces and accepts `--encoder half|quadrant|sextant|braille|density`. `examples/surface_demo.rs` shows capability-based encoder
 choice, damage regions, output options, and click-to-pixel mapping.
 
-### Composition and text overlays (M5)
+### Composition and text overlays
 
 Two small operations let an application put a HUD, labels, or sprites over
 rendered or decoded frames. TRend still holds no layers or scene: the host
@@ -485,8 +482,7 @@ pixel counts, decoded bytes, and decoder buffers.
 - `DecodeError` distinguishes codec, dimensions, memory, color type,
   animation, decoded-length, and framebuffer validation failures.
 - `decode_webp` exists only with the default-off `webp` Cargo feature and
-  handles static lossy, lossless, and alpha WebP. `decode_webp_spike` remains a
-  compatibility alias.
+  handles static lossy, lossless, and alpha WebP.
 - WebP remains experimental because `image-webp` does not account all internal
   codec workspace against its memory limit. TRend still checks encoded input,
   dimensions, pixels, and final RGBA storage before output allocation.
@@ -588,7 +584,7 @@ viewport_height` `TrendCell` values and compare `trend_cell_size()` with the
 host layout before rendering. New C behavior should remain additive and
 size-versioned.
 
-`scripts/c-consumer-smoke.sh` (M6) builds the library and compiles
+`scripts/c-consumer-smoke.sh` builds the library and compiles
 `tests/c/consumer_smoke.c` as strict C11 against the header. It checks the
 struct sizes and field offsets at compile time, then calls every export and
 checks results, error codes, and buffer-length rules at run time.

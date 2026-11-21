@@ -1,4 +1,4 @@
-//! M2a contract: a borrowed frame that already has the encoder's exact size
+//! Contract: a borrowed frame that already has the encoder's exact size
 //! is encoded in place. No pixel copy, no allocation, whatever its layout.
 //!
 //! A counting global allocator records allocations per thread, so tests in
@@ -258,7 +258,7 @@ fn presenting_same_size_frames_does_not_allocate() {
     }
 }
 
-/// M4: once warmed up, a `Surface` draws, encodes (every way), and presents
+/// Once warmed up, a `Surface` draws, encodes (every way), and presents
 /// (whole or by region, with every output option) without allocating.
 #[test]
 fn surface_steady_state_does_not_allocate() {
@@ -345,7 +345,7 @@ fn surface_steady_state_does_not_allocate() {
     }
 }
 
-/// M5: overlays allocate nothing: pixel blending, text, panel fills, and
+/// Overlays allocate nothing: pixel blending, text, panel fills, and
 /// presenting attributes.
 #[test]
 fn overlays_do_not_allocate() {

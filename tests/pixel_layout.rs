@@ -1,4 +1,4 @@
-//! M2a contracts for borrowed frames: layout validation, explicit alpha
+//! Contracts for borrowed frames: layout validation, explicit alpha
 //! semantics, BGRA, bottom-up rows, padded strides, and the rule that every
 //! consumer (encoders and `ImageSource`) reads any layout identically.
 

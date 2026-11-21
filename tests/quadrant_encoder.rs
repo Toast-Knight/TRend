@@ -1,4 +1,4 @@
-//! M1 proof that the pipeline is not built around 1×2 half-block pixels.
+//! Proof that the pipeline is not built around 1×2 half-block pixels.
 //!
 //! `Quadrant` resolves 2×2 pixels per cell, so its pixels are half as wide as
 //! they are tall on a 1:2 cell. Nothing in these tests special-cases either

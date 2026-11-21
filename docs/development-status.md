@@ -147,7 +147,7 @@ focused on project facts, recent events, and actionable next work.
 - 12 injected bugs in the M6 changes were all caught.
 - Not measured here: real terminal throughput (no terminal in the
   container), and other CPUs.
-- Next: review, then M7 (see [architecture-roadmap.md](architecture-roadmap.md)).
+- Next: review, then M7 (see [architecture-roadmap.md](history/architecture-roadmap.md)).
 
 ### 2026-09-25: M5 encoders, composition, and text (checkpoint)
 
@@ -167,7 +167,7 @@ focused on project facts, recent events, and actionable next work.
   - allocation tests for every new path.
 
   18 injected bugs were all caught. The core suite is 225 tests.
-- Next: review, then M6 (see [architecture-roadmap.md](architecture-roadmap.md)).
+- Next: review, then M6 (see [architecture-roadmap.md](history/architecture-roadmap.md)).
 
 ### 2026-09-25: M4 integration ergonomics (checkpoint)
 
@@ -190,7 +190,7 @@ focused on project facts, recent events, and actionable next work.
   model), `tests/surface.rs` (manual-pipeline equivalence, damage, and a
   randomized `source_damage` proof), and a `Surface` zero-allocation test.
   The core suite is 192 tests.
-- Next: review, then M5 (see [architecture-roadmap.md](architecture-roadmap.md)).
+- Next: review, then M5 (see [architecture-roadmap.md](history/architecture-roadmap.md)).
 
 ### 2026-09-25: M3 performance, dithering, and Density (checkpoint)
 
@@ -209,7 +209,7 @@ focused on project facts, recent events, and actionable next work.
   partial-update ANSI golden recorded from M2b, presenter and Density
   allocation tests, and exactness tests for each sampling shortcut. The core
   suite is 166 tests.
-- Next: review, then M4 (see [architecture-roadmap.md](architecture-roadmap.md)).
+- Next: review, then M4 (see [architecture-roadmap.md](history/architecture-roadmap.md)).
 
 ### 2026-09-25: M2b Renderer switch-over (checkpoint)
 
@@ -260,7 +260,7 @@ focused on project facts, recent events, and actionable next work.
   and tool crates were not rebuilt in that environment because crates.io was
   unreachable; they do not reference the new APIs.
 - Measured M1 per-stage costs and revised the M2–M5 order in
-  [architecture-roadmap.md](architecture-roadmap.md). Next: M2 (views, input
+  [architecture-roadmap.md](history/architecture-roadmap.md). Next: M2 (views, input
   layout, and the `Renderer` switch-over).
 
 ### 2026-09-06: repository and release hardening

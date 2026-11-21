@@ -1,4 +1,4 @@
-//! M2b contracts for `ImageSource::render_region`: any rectangle of the
+//! Contracts for `ImageSource::render_region`: any rectangle of the
 //! spec's surface, rendered into any writable view, is identical to the same
 //! pixels of a whole-surface `render_into`. That makes row bands, cancellation
 //! between bands, host threads, dirty rectangles, and rendering straight into

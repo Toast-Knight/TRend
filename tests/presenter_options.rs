@@ -1,4 +1,4 @@
-//! M4: opt-in presenter output (combined colors, synchronized updates),
+//! Opt-in presenter output (combined colors, synchronized updates),
 //! statistics, invalidation, and region presentation.
 //!
 //! Default output is pinned byte for byte by the golden ANSI tests. These

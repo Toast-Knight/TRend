@@ -444,7 +444,7 @@ const TRUECOLOR: TerminalCapabilities = TerminalCapabilities {
     unicode: true,
 };
 
-/// M4: output options, `Surface` overhead, and damage-driven regions.
+/// Output options, `Surface` overhead, and damage-driven regions.
 fn output_and_surface(size: (u16, u16), frames: u32) {
     let viewport = Viewport {
         width: size.0,

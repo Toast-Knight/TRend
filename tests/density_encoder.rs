@@ -1,4 +1,4 @@
-//! M3: encoder requirements and the `Density` encoder.
+//! Encoder requirements and the `Density` encoder.
 //!
 //! Density is the first encoder that works without color. It's a real
 //! `CellEncoder`: one pixel per cell, brightness mapped to glyph density, so
@@ -208,7 +208,7 @@ fn monochrome_presenter_writes_colorless_glyphs_as_is() {
     let cells = encode(&Density::ASCII, &pixels);
     let mut presenter = AnsiPresenter::with_capabilities(MONO_ASCII);
     let output = String::from_utf8(presenter.present(&cells).to_vec()).unwrap();
-    // Before M3, every colorless cell presented as a blank in monochrome.
+    // Every colorless cell once presented as a blank in monochrome.
     assert!(output.ends_with(" :=*@"), "{output:?}");
 
     // Colored cells are still shaded by brightness, exactly as before.
