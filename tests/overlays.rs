@@ -89,7 +89,7 @@ fn text_backgrounds_and_attributes() {
 }
 
 #[test]
-fn characters_that_would_shift_the_row_become_question_marks() {
+fn every_character_takes_the_columns_the_terminal_gives_it() {
     let mut cells = frame(12, 1, Cell::default());
     let written = put_str(
         &mut cells.view_mut(),
@@ -98,8 +98,11 @@ fn characters_that_would_shift_the_row_become_question_marks() {
         "a\tb漢c🙂e\u{301}f",
         TextStyle::default(),
     );
-    assert_eq!(written, 9);
-    assert_eq!(text(&cells, 0), "a?b?c?e?f   ");
+    // A tab is a question mark, wide characters take two cells (the second is
+    // their tail, glyph 0), and the combining accent takes none.
+    assert_eq!(written, 10);
+    assert_eq!(text(&cells, 0), "a?b漢\0c🙂\0ef  ");
+    assert_eq!(cells.cells()[4].glyph, Cell::WIDE_TAIL);
 }
 
 #[test]

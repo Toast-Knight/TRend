@@ -6,6 +6,7 @@ use crate::color::{ASCII_RAMP, SHADE_RAMP, ansi16_index, ansi256_index, luminanc
 use crate::framebuffer::PixelFrameView;
 use crate::geometry::{CellRect, RegionError};
 use crate::renderer::{RenderError, RenderOptions, RenderRequest, Renderer};
+use crate::text;
 
 /// ANSI color encoding emitted by [`AnsiPresenter`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -464,8 +465,28 @@ impl AnsiPresenter {
                 self.bytes.push(b'H');
                 runs += 1;
                 let run_start = column;
+                // After a two-column character the cursor is put where the
+                // next cell is, whatever width the terminal gave it.
+                let mut astray = false;
                 while column < width && current_row[column] != previous_row[column] {
                     let cell = current_row[column];
+                    if capabilities.unicode && cell.glyph == Cell::WIDE_TAIL {
+                        // Drawn by the character before it.
+                        astray = true;
+                        column += 1;
+                        continue;
+                    }
+                    if astray {
+                        self.bytes.extend_from_slice(b"\x1b[");
+                        push_decimal(&mut self.bytes, origin.0 + row);
+                        self.bytes.push(b';');
+                        push_decimal(&mut self.bytes, origin.1 + first + column);
+                        self.bytes.push(b'H');
+                    }
+                    astray = capabilities.unicode
+                        && cell.glyph >= 0x1100
+                        && char::from_u32(cell.glyph)
+                            .is_some_and(|glyph| text::columns(glyph) == 2);
                     if cell.attributes != pen_attributes {
                         write_attributes(&mut self.bytes, pen_attributes, cell.attributes);
                         pen_attributes = cell.attributes;
@@ -604,7 +625,11 @@ fn write_cell(
     }
     let mut encoded = [0; 4];
     let glyph = char::from_u32(cell.glyph).unwrap_or(' ');
-    let glyph = if capabilities.unicode || glyph.is_ascii() {
+    let glyph = if cell.glyph == Cell::WIDE_TAIL {
+        // Only reached where wide characters are not drawn: the second
+        // column of the `#` that stands for one.
+        ' '
+    } else if capabilities.unicode || glyph.is_ascii() {
         glyph
     } else if glyph == ' ' {
         ' '
@@ -1182,6 +1207,38 @@ mod tests {
         let dots = [coloured('\u{28FF}'), coloured('\u{2022}')];
         assert_eq!(shown(&dots, true), "\u{28FF}\u{2022}");
         assert!(shown(&dots, false).is_ascii());
+    }
+
+    #[test]
+    fn wide_characters_are_written_once_and_the_cursor_put_after_them() {
+        use crate::text::{TextStyle, put_str};
+        let mut frame = CellFrame::default();
+        frame.resize(6, 1).unwrap();
+        put_str(&mut frame.view_mut(), 0, 0, "a漢b", TextStyle::default());
+        let mut presenter = AnsiPresenter::with_capabilities(TerminalCapabilities {
+            color: TerminalColorMode::TrueColor,
+            unicode: true,
+        });
+        let output = String::from_utf8(presenter.present(&frame).to_vec()).unwrap();
+        // The character, then the cursor to the fourth column (1-based) for "b".
+        assert!(output.contains("a漢\u{1b}[1;4Hb"), "{output:?}");
+        assert_eq!(output.matches('漢').count(), 1);
+        // Nothing changed: nothing is written, the tail included.
+        assert!(presenter.present(&frame).is_empty());
+        // Replaced by narrow text, both of its cells are written again.
+        put_str(&mut frame.view_mut(), 0, 0, "axyb", TextStyle::default());
+        let output = String::from_utf8(presenter.present(&frame).to_vec()).unwrap();
+        assert!(output.contains("xy"), "{output:?}");
+        // Where wide characters cannot be drawn, the pair is a mark and a space.
+        let mut frame = CellFrame::default();
+        frame.resize(4, 1).unwrap();
+        put_str(&mut frame.view_mut(), 0, 0, "漢b", TextStyle::default());
+        let mut plain = AnsiPresenter::with_capabilities(TerminalCapabilities {
+            color: TerminalColorMode::TrueColor,
+            unicode: false,
+        });
+        let output = String::from_utf8(plain.present(&frame).to_vec()).unwrap();
+        assert!(output.contains("# b"), "{output:?}");
     }
 
     #[test]

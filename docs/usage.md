@@ -42,6 +42,7 @@ surface.draw(|mut pixels, _spec| {
 | Draw a line | `line((x0, y0), (x1, y1), color)` |
 | Fill or outline a circle or ellipse | `fill_circle(x, y, radius, color)`, `stroke_circle(..)`, `fill_ellipse(x, y, radius_x, radius_y, color)`, `stroke_ellipse(..)` |
 | Place a picture, or stretch one | `draw_image(view, x, y)`, `draw_image_scaled(view, x, y, width, height)` |
+| Shrink a photograph or a screenshot | `draw_image_smooth(view, x, y, width, height)` |
 | Load a picture to place | `trend_image::load("sprite.png")?`, then `.as_view()` |
 | Write text in pixels | `trend_text::draw_text(..)` |
 

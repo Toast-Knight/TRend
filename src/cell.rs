@@ -87,6 +87,24 @@ impl Cell {
         }
     }
 
+    /// The glyph of a cell that is the right half of a two-column character:
+    /// see [`Cell::wide_tail`].
+    pub const WIDE_TAIL: u32 = 0;
+
+    /// The cell after a character that takes two terminal columns (CJK, most
+    /// emoji). The terminal draws that character over both cells, so nothing
+    /// is written for this one; it gives the colors the pair is drawn in.
+    /// [`crate::text::put_str`] writes these itself.
+    pub const fn wide_tail(foreground: Color, background: Color) -> Self {
+        Self {
+            glyph: Self::WIDE_TAIL,
+            foreground,
+            background,
+            attributes: 0,
+            reserved: [0; 3],
+        }
+    }
+
     pub const fn half_block(foreground: Color, background: Color) -> Self {
         Self::with_glyph('▀', foreground, background)
     }
