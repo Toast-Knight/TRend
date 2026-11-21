@@ -1,19 +1,18 @@
+//! The shortest way to a picture: decode an image file and print it, fitted into 40 × 12 cells.
+
 use std::env;
-use std::fs;
 use std::io::{self, Write};
-use std::time::Duration;
 
 use trend::{
     AnsiPresenter, CellFrame, FitMode, RenderRequest, Renderer, TerminalColorMode, Viewport,
 };
-use trend_image::{DecodeLimits, decode_png};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let path = env::args_os()
         .nth(1)
-        .ok_or("usage: cargo run -p trend-first-render -- <image.png>")?;
-    let image = decode_png(&fs::read(path)?, DecodeLimits::default())?;
-    let pixels = image.view(Duration::ZERO)?;
+        .ok_or("usage: cargo run -p trend-first-render -- <image file>")?;
+    let image = trend_image::load(path)?;
+    let pixels = image.as_view();
 
     let mut cells = CellFrame::default();
     Renderer::new().render_into(

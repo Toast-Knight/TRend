@@ -1,8 +1,26 @@
+//! Bounded image decoding for TRend: PNG, JPEG, BMP and TIFF (and WebP behind the `webp`
+//! feature) to straight RGBA pixels, with limits on size and memory checked before anything
+//! large is allocated.
+//!
+//! ```no_run
+//! let image = trend_image::load("picture.png")?;
+//! println!("{} x {}", image.width(), image.height());
+//! // Draw it into a surface's pixels, or hand it to `trend::ImageSource` to fit a viewport.
+//! let view = image.as_view();
+//! # let _ = view;
+//! # Ok::<(), std::io::Error>(())
+//! ```
+//!
+//! [`load`] and [`decode`] recognise the format from the file's first bytes; the `decode_*`
+//! functions decode one known format.
+
 use core::fmt;
 use core::time::Duration;
+use std::io;
 #[cfg(feature = "webp")]
 use std::io::BufReader;
 use std::io::Cursor;
+use std::path::Path;
 
 use image::ImageDecoder;
 use trend::{FrameError, PixelFormat, PixelFrameView};
@@ -43,6 +61,8 @@ pub enum DecodeError {
     UnsupportedAnimation,
     InvalidDecodedLength,
     Frame(FrameError),
+    /// [`decode`] did not recognise the data as a format this build can decode.
+    UnknownFormat,
 }
 
 impl fmt::Display for DecodeError {
@@ -67,6 +87,7 @@ impl fmt::Display for DecodeError {
                 formatter.write_str("image decoder returned an invalid length")
             }
             Self::Frame(error) => error.fmt(formatter),
+            Self::UnknownFormat => formatter.write_str("not an image format this build decodes"),
         }
     }
 }
@@ -118,6 +139,14 @@ impl DecodedImage {
         self.height
     }
 
+    /// The picture as a borrowed frame, to draw with `PixelViewMut::draw_image` or to scale
+    /// with `trend::ImageSource`.
+    pub fn as_view(&self) -> PixelFrameView<'_> {
+        self.view(Duration::ZERO)
+            .expect("a decoded image always describes its own pixels")
+    }
+
+    /// The picture as a borrowed frame carrying `timestamp`.
     pub fn view(&self, timestamp: Duration) -> Result<PixelFrameView<'_>, FrameError> {
         let stride = usize::try_from(self.width)
             .ok()
@@ -131,6 +160,34 @@ impl DecodedImage {
             PixelFormat::Rgba8,
             timestamp,
         )
+    }
+}
+
+/// Reads and decodes an image file, recognising its format from its contents, with the
+/// default [`DecodeLimits`]. A file that is not an image is an `InvalidData` error.
+pub fn load(path: impl AsRef<Path>) -> io::Result<DecodedImage> {
+    let bytes = std::fs::read(path)?;
+    decode(&bytes, DecodeLimits::default())
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+}
+
+/// Decodes an image, recognising its format from its first bytes: PNG, JPEG, BMP or TIFF, and
+/// WebP when the `webp` feature is on.
+pub fn decode(bytes: &[u8], limits: DecodeLimits) -> Result<DecodedImage, DecodeError> {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        decode_png(bytes, limits)
+    } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        decode_jpeg(bytes, limits)
+    } else if bytes.starts_with(b"BM") {
+        decode_bmp(bytes, limits)
+    } else if bytes.starts_with(b"II*\0") || bytes.starts_with(b"MM\0*") {
+        decode_tiff(bytes, limits)
+    } else {
+        #[cfg(feature = "webp")]
+        if bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP" {
+            return decode_webp(bytes, limits);
+        }
+        Err(DecodeError::UnknownFormat)
     }
 }
 
@@ -620,6 +677,44 @@ mod tests {
         assert_eq!(pixel_address, image.pixels().as_ptr());
         assert_eq!((cells.width(), cells.height()), (1, 1));
         assert_ne!(cells.cells()[0].glyph, ' ' as u32);
+    }
+
+    #[test]
+    fn decode_and_load_recognise_the_format_from_the_contents() {
+        let rgba = [255, 0, 0, 255, 0, 0, 255, 128];
+        let limits = DecodeLimits::default();
+        let png = super::decode(&encode_test_png(2, 1, &rgba), limits).unwrap();
+        assert_eq!(png.pixels(), rgba);
+        for format in [image::ImageFormat::Bmp, image::ImageFormat::Tiff] {
+            let image = super::decode(&encode_portable(format, &rgba), limits).unwrap();
+            assert_eq!(image.pixels(), rgba);
+        }
+        // Files: whatever their names say, the contents decide.
+        let media =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/media");
+        let jpeg = load(media.join("ColorTest.jpg")).unwrap();
+        let same = decode_jpeg(&std::fs::read(media.join("ColorTest.jpg")).unwrap(), limits);
+        assert_eq!(jpeg, same.unwrap());
+        let view = jpeg.as_view();
+        assert_eq!((view.width(), view.height()), (jpeg.width(), jpeg.height()));
+        assert!(load(media.join("ColorTest.png")).is_ok());
+        // Not an image, and not there.
+        assert!(matches!(
+            super::decode(b"plain text", limits),
+            Err(DecodeError::UnknownFormat)
+        ));
+        assert!(matches!(
+            super::decode(b"", limits),
+            Err(DecodeError::UnknownFormat)
+        ));
+        let not_image = load(media.join("README.md")).unwrap_err();
+        assert_eq!(not_image.kind(), io::ErrorKind::InvalidData);
+        let missing = load(media.join("no-such-file.png")).unwrap_err();
+        assert_eq!(missing.kind(), io::ErrorKind::NotFound);
+        #[cfg(feature = "webp")]
+        assert!(load(webp_fixture("WebPAlpha.webp")).is_ok());
+        #[cfg(not(feature = "webp"))]
+        assert!(load(media.join("ColorTest.webp")).is_err());
     }
 
     #[test]

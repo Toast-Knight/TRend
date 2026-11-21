@@ -1,9 +1,10 @@
 # First render
 
-This is the smallest complete PNG-to-terminal pipeline in the repository:
+This is the smallest complete image-to-terminal pipeline in the repository. It takes a PNG,
+JPEG, BMP or TIFF file:
 
 ```text
-PNG bytes -> decode_png -> PixelFrameView -> Renderer -> CellFrame -> AnsiPresenter -> stdout
+file -> trend_image::load -> PixelFrameView -> Renderer -> CellFrame -> AnsiPresenter -> stdout
 ```
 
 From the repository root:
