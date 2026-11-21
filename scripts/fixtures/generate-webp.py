@@ -60,4 +60,4 @@ animated_frames[0].save(
     lossless=True,
 )
 
-print(f"Generated WebP spike fixtures in {OUTPUT}")
+print(f"Generated WebP fixtures in {OUTPUT}")

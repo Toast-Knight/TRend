@@ -96,8 +96,7 @@ in `Cargo.lock`.
 ## Experimental WebP
 
 The disabled-by-default `webp` feature is experimental and is not production
-format support. The earlier `webp-spike` feature remains an alias. Builds that
-explicitly enable either name add these packages:
+format support. Builds that explicitly enable it add these packages:
 
 | Package | Version | Declared license |
 | --- | --- | --- |

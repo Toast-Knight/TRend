@@ -2,6 +2,7 @@
 name = "trend-test-viewer"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
 description = "Developer console viewer for TRend media fixtures"
 license = "Apache-2.0"
 repository = "https://github.com/Toast-Knight/TRend"
@@ -9,7 +10,6 @@ publish = false
 
 [features]
 webp = ["trend-animation/webp", "trend-image/webp", "trend-media/webp"]
-webp-spike = ["webp"]
 webm = ["trend-video/webm", "trend-media/webm"]
 linux-webm = ["webm", "trend-video/linux-webm", "trend-media/linux-webm"]
 mkv = ["trend-video/mkv", "trend-media/mkv"]
