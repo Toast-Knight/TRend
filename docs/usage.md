@@ -18,17 +18,49 @@ surface.draw(|mut pixels, spec| {
 stdout.write_all(surface.present_bytes())?;
 ```
 
+Inside `draw` you can write the bytes of each row yourself (`pixels.row_mut(y)`), or use the
+shapes the pixel view provides. Colours are straight RGBA; anything with alpha below 255 is
+blended over what is there; coordinates may run off the edges and are clipped:
+
+```rust
+surface.draw(|mut pixels, _spec| {
+    pixels.clear([16, 18, 24, 255]);
+    pixels.fill_rect(4, 4, 30, 12, [200, 60, 60, 255]);
+    pixels.stroke_rect(2, 2, 34, 16, [255, 255, 255, 255]);
+    pixels.line((0, 40), (79, 0), [255, 255, 255, 128]);
+    pixels.fill_circle(60, 24, 10, [240, 200, 40, 255]);
+    pixels.draw_image(sprite.as_view(), 10, 20);            // blended by its alpha
+    pixels.draw_image_scaled(sprite.as_view(), 40, 20, 32, 32);
+})?;
+```
+
+| To | Call |
+| --- | --- |
+| Replace every pixel | `clear(color)` |
+| Read or draw one pixel | `get(x, y)`, `set(x, y, color)` |
+| Fill or outline a rectangle | `fill_rect(x, y, width, height, color)`, `stroke_rect(..)` |
+| Draw a line | `line((x0, y0), (x1, y1), color)` |
+| Fill or outline a circle or ellipse | `fill_circle(x, y, radius, color)`, `stroke_circle(..)`, `fill_ellipse(x, y, radius_x, radius_y, color)`, `stroke_ellipse(..)` |
+| Place a picture, or stretch one | `draw_image(view, x, y)`, `draw_image_scaled(view, x, y, width, height)` |
+| Load a picture to place | `trend_image::load("sprite.png")?`, then `.as_view()` |
+| Write text in pixels | `trend_text::draw_text(..)` |
+
+Pixels are close to square with `HalfBlock` and taller than wide with `Quadrant` and
+`Sextant`; where roundness matters, give `fill_ellipse` an upright radius scaled by
+`spec.pixel_aspect()` (the `shapes` example does).
+
 The optional [`trend-term`](../adapters/term/README.md) crate supplies the terminal's size,
-resize, keys and mouse, and restores the terminal when your program ends; its `starter` example
-is the complete loop. [`trend-3d`](../adapters/3d/README.md) and
+resize, keys and mouse, a frame clock, and restores the terminal when your program ends; its
+`starter` example is the complete loop, and `Session::surface(HalfBlock)` makes the surface
+above in one call. [`trend-3d`](../adapters/3d/README.md) and
 [`trend-text`](../adapters/text/README.md) draw into the same pixels. To show frames from wgpu,
 OpenGL or another engine without copying them, see
 [readback-recipes.md](readback-recipes.md) and `examples/external-renderer`.
 
 ## Render a static image
 
-The smallest complete Rust example decodes a PNG, borrows its RGBA frame,
-renders a 40x12 `CellFrame`, and writes TrueColor ANSI:
+The smallest complete Rust example loads an image file (PNG, JPEG, BMP or TIFF),
+borrows its RGBA frame, renders a 40x12 `CellFrame`, and writes TrueColor ANSI:
 
 ```powershell
 cargo run -p trend-first-render -- tests/fixtures/media/ColorTest.png
@@ -37,8 +69,8 @@ cargo run -p trend-first-render -- tests/fixtures/media/ColorTest.png
 Its source is [examples/first-render/src/main.rs](../examples/first-render/src/main.rs).
 The core sequence is:
 
-1. Construct or decode RGBA8 pixels.
-2. Validate them with `PixelFrameView`.
+1. Construct or decode RGBA8 pixels (`trend_image::load(path)` for a file).
+2. Borrow them as a `PixelFrameView` (`image.as_view()`).
 3. Render into a reusable `CellFrame` with `Renderer` and `RenderRequest`.
 4. Reuse an `AnsiPresenter` to emit full then incremental terminal updates.
 

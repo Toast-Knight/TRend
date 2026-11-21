@@ -12,7 +12,7 @@ The core is a small Rust library with **no dependencies**. Everything else (term
 *The `showcase` example in a 120 × 36 terminal: `trend-3d` draws the ring, `trend-text` the
 title, `trend-term` runs the terminal, and the core turns the pixels into cells.*
 
-## Start in fifty lines
+## Start in a few lines
 
 ```text
 cargo run --release -p trend-term --example starter
@@ -24,23 +24,28 @@ cargo run --release -p trend-term --example showcase
 [`adapters/term/examples/starter.rs`](adapters/term/examples/starter.rs) is a complete program:
 it opens the terminal, draws an animated picture that follows the window's size, moves a square
 with the arrow keys, and exits cleanly. Its heart is this loop; change the `draw` closure to draw
-anything:
+anything, one pixel at a time or with the built-in shapes:
 
 ```rust
+use trend_term::prelude::*;
+
 let mut session = Session::enter(SessionOptions::new())?;
-let info = session.info();
-let mut surface = Surface::new(HalfBlock, info.viewport, info.capabilities)?;
-surface.set_output_options(info.recommended_output_options());
+let mut surface = session.surface(HalfBlock)?;
+let mut clock = FrameClock::new(60);
 loop {
-    while let Some(event) = session.poll(Duration::ZERO)? {
+    while let Some(event) = session.poll_now()? {
         match event {
             Event::Resize(viewport) => surface.resize(viewport)?,
             Event::Key { key: Key::Esc, .. } => return Ok(()),
             _ => {}
         }
     }
-    surface.draw(|pixels, spec| { /* fill the pixels */ })?;
-    session.write_frame(surface.present_bytes())?;
+    let seconds = clock.tick().as_secs_f32(); // waits for the next frame
+    surface.draw(|mut pixels, _spec| {
+        pixels.clear([16, 18, 24, 255]);
+        pixels.fill_circle(40, 20, 8, [240, 200, 40, 255]);
+    })?;
+    session.present(&mut surface)?;
 }
 ```
 
@@ -56,11 +61,11 @@ trend-term = { git = "https://github.com/Toast-Knight/TRend" }
 
 | Crate | What it gives you | Depends on |
 | --- | --- | --- |
-| `trend` (`src/`) | Pixels to cells to ANSI bytes: five cell encoders, a `Surface` that presents only what changed, layers and cell text, colour depths from truecolor to monochrome, and a C ABI | nothing |
-| [`trend-term`](adapters/term/) | The terminal itself: raw mode, the alternate screen, size and resize, keyboard with held keys, mouse, restore on exit and on panic | `crossterm` |
+| `trend` (`src/`) | Pixels to cells to ANSI bytes: five cell encoders, a `Surface` that presents only what changed, shapes and images drawn into its pixels, layers and cell text, colour depths from truecolor to monochrome, and a C ABI | nothing |
+| [`trend-term`](adapters/term/) | The terminal itself: raw mode, the alternate screen, size and resize, keyboard with held keys, mouse, a frame clock, restore on exit and on panic | `crossterm` |
 | [`trend-3d`](adapters/3d/) | Software 3D: glTF/GLB, OBJ, STL and PLY loading, physically based materials, sky boxes, fog, orbit and first-person cameras | `trend` only |
 | [`trend-text`](adapters/text/) | Scaled text drawn as pixels: a built-in pixel font and a TrueType rasterizer | `trend` only |
-| `trend-image` | Bounded PNG, JPEG, BMP and TIFF decoding (WebP behind a feature) | `png`, `jpeg-decoder`, `image` |
+| `trend-image` | Bounded PNG, JPEG, BMP and TIFF decoding (WebP behind a feature); `load(path)` reads any of them | `png`, `jpeg-decoder`, `image` |
 | `trend-animation` | Bounded GIF decoding (animated WebP behind a feature) and timelines | `gif` |
 | [`trend-video`](adapters/video/) | Video frames: MP4 on Windows through Media Foundation; WebM and MKV behind features | platform decoders |
 | [`trend-media`](adapters/media/) | One way to open any of the above, with seeking and preview sessions | the three decoders |
@@ -71,8 +76,9 @@ core.
 ## Ways to use it
 
 **Draw your own pixels.** Create a `Surface` for the terminal's size, draw RGBA pixels into it
-(by hand, with `trend-3d` and `trend-text`, or by handing it a frame from your own renderer or a
-GPU read-back), and write `surface.present_bytes()` to the terminal. The surface encodes and
+(by hand, with the pixel view's `fill_rect`, `line`, `fill_circle` and `draw_image`, with
+`trend-3d` and `trend-text`, or by handing it a frame from your own renderer or a GPU
+read-back), and write `surface.present_bytes()` to the terminal. The surface encodes and
 sends only what changed. Start from the `starter` example; [docs/usage.md](docs/usage.md) and
 [docs/readback-recipes.md](docs/readback-recipes.md) go further.
 
@@ -118,7 +124,7 @@ An encoder decides how many pixels each terminal cell shows and which characters
 
 ## Requirements
 
-- A current stable Rust toolchain.
+- Rust 1.88 or newer.
 - A terminal that understands ANSI escape sequences, such as Windows Terminal or any modern
   Unix terminal. Truecolor looks best; 256, 16 and monochrome output are supported.
 - For video on Windows: Windows 10 or newer. On Linux, the optional video features need
@@ -130,6 +136,7 @@ An encoder decides how many pixels each terminal cell shows and which characters
 | Run | Shows |
 | --- | --- |
 | `cargo run --release -p trend-term --example starter` | The smallest complete interactive program |
+| `cargo run --release -p trend-term --example shapes` | Rectangles, lines, circles and stamped pictures without a pixel loop |
 | `cargo run --release -p trend-term --example showcase` | 3D, scaled text, keyboard and mouse together |
 | `cargo run --release -p trend-3d --example model_view -- model.glb` | A 3D model turning in the terminal |
 | `cargo run --release -p trend-text --example text_view` | Scaled text at growing sizes |
