@@ -211,12 +211,14 @@ fn monochrome_presenter_writes_colorless_glyphs_as_is() {
     // Every colorless cell once presented as a blank in monochrome.
     assert!(output.ends_with(" :=*@"), "{output:?}");
 
-    // Colored cells are still shaded by brightness, exactly as before.
+    // Colored picture cells (blanks and block characters) are shaded by brightness, and
+    // colored text stays the text it is.
     let mut colored = CellFrame::default();
-    colored.resize(1, 1).unwrap();
-    colored.cells_mut()[0] = Cell::with_glyph('x', Color::rgb(255, 255, 255), Color::DEFAULT);
+    colored.resize(2, 1).unwrap();
+    colored.cells_mut()[0] = Cell::with_glyph(' ', Color::DEFAULT, Color::rgb(255, 255, 255));
+    colored.cells_mut()[1] = Cell::with_glyph('x', Color::rgb(255, 255, 255), Color::DEFAULT);
     let mut presenter = AnsiPresenter::with_capabilities(MONO_ASCII);
-    assert!(presenter.present(&colored).ends_with(b"@"));
+    assert!(presenter.present(&colored).ends_with(b"@x"));
 
     // Non-ASCII glyphs keep the presenter's existing ASCII fallback.
     let shades = encode(&Density::new(DensityRamp::Shades, false), &gray_row(&[255]));
