@@ -153,6 +153,10 @@ pub struct RenderStyle {
     pub environment_rotation: f32,
     /// Distance fog, off by default.
     pub fog: Option<Fog>,
+    /// Multiplies the mesh's own baked light ([`Mesh::vertex_lights`]): 1 as given, 0 off. A
+    /// world with a day and a night can turn its lamps down by day with this, without building
+    /// the mesh again.
+    pub baked_light: f32,
 }
 
 impl Default for RenderStyle {
@@ -175,6 +179,7 @@ impl Default for RenderStyle {
             environment_strength: 1.0,
             environment_rotation: 0.0,
             fog: None,
+            baked_light: 1.0,
         }
     }
 }
@@ -202,6 +207,8 @@ struct Corner {
     uv: [f32; 2],
     /// Linear RGB and alpha.
     color: [f32; 4],
+    /// Baked light reaching the corner, linear RGB.
+    light: [f32; 3],
 }
 
 impl Corner {
@@ -216,6 +223,7 @@ impl Corner {
                 self.uv[1] + (other.uv[1] - self.uv[1]) * t,
             ],
             color: mix4(self.color, other.color),
+            light: lerp(self.light, other.light, t),
         }
     }
 }
@@ -232,6 +240,9 @@ struct Prepared {
     material: u32,
     min_y: u32,
     max_y: u32,
+    /// For materials that read smaller copies of their textures far away: how `u / z`, `v / z`
+    /// and `1 / z` change per pixel to the right and per pixel down (all zero otherwise).
+    uv_slope: [[f32; 2]; 3],
 }
 
 const NO_MATERIAL: u32 = u32::MAX;
@@ -315,6 +326,7 @@ struct Frame<'a> {
     has_uvs: bool,
     triangle_colors: bool,
     vertex_colors: bool,
+    vertex_lights: bool,
     /// Some material is translucent, so bands keep a second, see-through layer.
     layered: bool,
 }
@@ -380,6 +392,8 @@ impl Renderer {
             has_uvs: mesh.uvs.len() == mesh.positions.len(),
             triangle_colors: mesh.triangle_colors.len() == mesh.triangles.len(),
             vertex_colors: mesh.vertex_colors.len() == mesh.positions.len(),
+            vertex_lights: style.baked_light > 0.0
+                && mesh.vertex_lights.len() == mesh.positions.len(),
             layered: mesh.materials.iter().any(|material| material.translucent),
         };
         let setup_threads = if mesh.triangles.len() >= 20_000 {
@@ -575,6 +589,11 @@ fn prepare_chunk(
                     [0.0; 2]
                 },
                 color,
+                light: if frame.vertex_lights && !wire {
+                    mesh.vertex_lights[vertex]
+                } else {
+                    [0.0; 3]
+                },
             };
         }
 
@@ -586,6 +605,11 @@ fn prepare_chunk(
             let min_y = screen[0][1].min(screen[1][1]).min(screen[2][1]);
             let max_y = screen[0][1].max(screen[1][1]).max(screen[2][1]);
             out.push(Prepared {
+                uv_slope: if material.is_some_and(|material| material.mipmaps) && frame.has_uvs {
+                    uv_slope(&screen, &clipped)
+                } else {
+                    [[0.0; 2]; 3]
+                },
                 screen,
                 corners: clipped,
                 face_normal,
@@ -865,6 +889,38 @@ fn draw_band(
     }
 }
 
+/// How `u / z`, `v / z` and `1 / z` change across the screen for a projected triangle: each is
+/// linear in screen space, so three pairs of numbers describe the whole triangle.
+fn uv_slope(screen: &[[f32; 3]; 3], corners: &[Corner; 3]) -> [[f32; 2]; 3] {
+    let [a, b, c] = *screen;
+    let area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    if area.abs() < 1e-12 {
+        return [[0.0; 2]; 3];
+    }
+    // How each corner's weight changes per pixel right and per pixel down.
+    let weight = [
+        [-(c[1] - b[1]) / area, (c[0] - b[0]) / area],
+        [-(a[1] - c[1]) / area, (a[0] - c[0]) / area],
+        [-(b[1] - a[1]) / area, (b[0] - a[0]) / area],
+    ];
+    let slope = |value: &dyn Fn(usize) -> f32| -> [f32; 2] {
+        std::array::from_fn(|axis| {
+            (0..3)
+                .map(|corner| weight[corner][axis] * value(corner))
+                .sum()
+        })
+    };
+    [
+        slope(&|corner| corners[corner].uv[0] * screen[corner][2]),
+        slope(&|corner| corners[corner].uv[1] * screen[corner][2]),
+        slope(&|corner| screen[corner][2]),
+    ]
+}
+
+/// Read textures this many levels sharper than one texel a pixel would ask for: a little
+/// flicker is better than a blur that starts at arm's length.
+const MIP_BIAS: f32 = -0.5;
+
 fn interpolate(weights: [f32; 3], value: impl Fn(usize) -> f32) -> f32 {
     weights[0] * value(0) + weights[1] * value(1) + weights[2] * value(2)
 }
@@ -978,6 +1034,33 @@ impl<'a> Shader<'a> {
         let material: Option<&Material> = (triangle.material != NO_MATERIAL)
             .then(|| &self.frame.mesh.materials[triangle.material as usize]);
         let style = self.frame.style;
+        // How far the texture coordinates move from this pixel to the next: one pixel right,
+        // then one pixel down. Only worked out for materials that use it.
+        let spread: Option<[[f32; 2]; 2]> =
+            material.filter(|material| material.mipmaps).map(|_| {
+                let depth: f32 = (0..3)
+                    .map(|corner| weights[corner] / triangle.screen[corner][2])
+                    .sum();
+                let [u_slope, v_slope, z_slope] = triangle.uv_slope;
+                std::array::from_fn(|axis| {
+                    [
+                        (u_slope[axis] - uv[0] * z_slope[axis]) * depth,
+                        (v_slope[axis] - uv[1] * z_slope[axis]) * depth,
+                    ]
+                })
+            });
+        // A texture's colour here: from a smaller copy where a pixel covers many texels.
+        let sample = |material: &Material, texture: &crate::mesh::Texture| -> [f32; 4] {
+            let Some(spread) = spread else {
+                return material.sample(texture, uv[0], uv[1]);
+            };
+            let (width, height) = (texture.width() as f32, texture.height() as f32);
+            let texels = spread
+                .iter()
+                .map(|step| (step[0] * width).hypot(step[1] * height))
+                .fold(0.0_f32, f32::max);
+            material.sample_level(texture, uv[0], uv[1], texels.max(1e-6).log2() + MIP_BIAS)
+        };
 
         let mut metallic = 0.0;
         let mut roughness = 0.6;
@@ -985,7 +1068,7 @@ impl<'a> Shader<'a> {
         let mut emissive = [0.0; 3];
         if let Some(material) = material {
             if let Some(texture) = &material.texture {
-                let texel = material.sample(texture, uv[0], uv[1]);
+                let texel = sample(material, texture);
                 for (channel, value) in base.iter_mut().enumerate() {
                     *value *= srgb_float_to_linear(texel[channel]);
                 }
@@ -996,17 +1079,17 @@ impl<'a> Shader<'a> {
             metallic = material.metallic;
             roughness = material.roughness;
             if let Some(texture) = &material.metallic_roughness_texture {
-                let texel = material.sample(texture, uv[0], uv[1]);
+                let texel = sample(material, texture);
                 roughness *= texel[1] / 255.0;
                 metallic *= texel[2] / 255.0;
             }
             if let Some(texture) = &material.occlusion_texture {
-                let ambient = material.sample(texture, uv[0], uv[1])[0] / 255.0;
+                let ambient = sample(material, texture)[0] / 255.0;
                 occlusion = 1.0 + material.occlusion_strength * (ambient - 1.0);
             }
             emissive = material.emissive;
             if let Some(texture) = &material.emissive_texture {
-                let texel = material.sample(texture, uv[0], uv[1]);
+                let texel = sample(material, texture);
                 for (channel, value) in emissive.iter_mut().enumerate() {
                     *value *= srgb_float_to_linear(texel[channel]);
                 }
@@ -1048,7 +1131,7 @@ impl<'a> Shader<'a> {
             if tangent != [0.0; 3] {
                 // View space is left-handed, so the bitangent's cross product is reversed.
                 let bitangent = scale(cross(tangent, normal), handedness);
-                let texel = material.sample(texture, uv[0], uv[1]);
+                let texel = sample(material, texture);
                 let mut x = texel[0] / 127.5 - 1.0;
                 let mut y = texel[1] / 127.5 - 1.0;
                 let z = texel[2] / 127.5 - 1.0;
@@ -1105,6 +1188,13 @@ impl<'a> Shader<'a> {
                 + fresnel * reflection[channel])
                 * occlusion
                 + emissive[channel];
+        }
+        // Light the application baked into the mesh: it falls on the surface's colour from every
+        // side, whatever the sun is doing.
+        if self.frame.vertex_lights {
+            for (channel, value) in color.iter_mut().enumerate() {
+                *value += base[channel] * at(&|c| c.light[channel]) * style.baked_light * occlusion;
+            }
         }
         self.output(color)
     }
@@ -1528,6 +1618,132 @@ mod tests {
             .filter(|&(x, y)| pixel(&buffer, x, y) != [0, 0, 0, 255])
             .count();
         assert!((96..=160).contains(&covered), "about half drawn: {covered}");
+    }
+
+    #[test]
+    fn baked_light_shows_in_the_dark_and_fades_across_a_surface() {
+        // A white quad with no key light and a black environment: only baked light shows.
+        let mut lit = quad(Material::new("wall"));
+        let dark = RenderStyle {
+            background: Background::Solid([0, 0, 0]),
+            light: Light {
+                intensity: 0.0,
+                ..Light::default()
+            },
+            environment_strength: 0.0,
+            ..RenderStyle::default()
+        };
+        let view = head_on(&lit);
+        let (buffer, _) = draw(&lit, &view, &dark, (32, 32), SQUARE, 1);
+        let unlit = pixel(&buffer, 16, 16)[0];
+        // Warm light on the left-hand vertices, none on the right.
+        let left = lit
+            .positions
+            .iter()
+            .map(|point| point[0])
+            .fold(f32::MAX, f32::min);
+        lit.vertex_lights = lit
+            .positions
+            .iter()
+            .map(|point| {
+                if point[0] == left {
+                    [1.0, 0.6, 0.2]
+                } else {
+                    [0.0; 3]
+                }
+            })
+            .collect();
+        let (buffer, _) = draw(&lit, &view, &dark, (32, 32), SQUARE, 1);
+        let (near, far) = (pixel(&buffer, 10, 16), pixel(&buffer, 22, 16));
+        assert!(
+            near[0] > unlit + 60,
+            "lit in the dark: {near:?} over {unlit}"
+        );
+        assert!(
+            near[0] > far[0] + 20,
+            "fades toward the unlit side: {near:?} {far:?}"
+        );
+        assert!(near[0] > near[2] + 20, "in the light's colour: {near:?}");
+        // The style turns it down, and off.
+        let half = RenderStyle {
+            baked_light: 0.3,
+            ..dark.clone()
+        };
+        let (dimmer, _) = draw(&lit, &view, &half, (32, 32), SQUARE, 1);
+        assert!(pixel(&dimmer, 10, 16)[0] < near[0]);
+        let off = RenderStyle {
+            baked_light: 0.0,
+            ..dark.clone()
+        };
+        let (none, _) = draw(&lit, &view, &off, (32, 32), SQUARE, 1);
+        assert_eq!(pixel(&none, 16, 16)[0], unlit);
+        // A list of the wrong length is ignored.
+        lit.vertex_lights.pop();
+        let (ignored, _) = draw(&lit, &view, &dark, (32, 32), SQUARE, 1);
+        assert_eq!(pixel(&ignored, 16, 16)[0], unlit);
+    }
+
+    #[test]
+    fn far_textures_are_read_from_smaller_copies_when_asked() {
+        // A fine black and white checker, repeated eight times across the quad: far more texels
+        // than pixels.
+        let checker = |size: u32| {
+            let mut pixels = Vec::new();
+            for y in 0..size {
+                for x in 0..size {
+                    let value = if (x + y) % 2 == 0 { 255 } else { 0 };
+                    pixels.extend_from_slice(&[value, value, value, 255]);
+                }
+            }
+            Arc::new(crate::mesh::Texture::new(size, size, pixels).unwrap())
+        };
+        let wall = |texture: &Arc<crate::mesh::Texture>, repeats: f32, mipmaps: bool| {
+            let mut mesh = quad(Material {
+                texture: Some(Arc::clone(texture)),
+                pixelated: true,
+                unlit: true,
+                mipmaps,
+                ..Material::new("checker")
+            });
+            for uv in &mut mesh.uvs {
+                *uv = uv.map(|value| value * repeats);
+            }
+            mesh
+        };
+        let style = RenderStyle {
+            background: Background::Solid([0, 0, 0]),
+            ..RenderStyle::default()
+        };
+        let middle = |mesh: &Mesh| -> Vec<u8> {
+            let (buffer, _) = draw(mesh, &head_on(mesh), &style, (48, 48), SQUARE, 1);
+            (18..30)
+                .flat_map(|y| (18..30).map(move |x| (x, y)))
+                .map(|(x, y)| pixel(&buffer, x, y)[0])
+                .collect()
+        };
+        let fine = checker(64);
+        let plain = middle(&wall(&fine, 8.0, false));
+        let (darkest, lightest) = (plain.iter().min().unwrap(), plain.iter().max().unwrap());
+        assert!(
+            lightest - darkest > 150,
+            "single texels flicker: {darkest}..{lightest}"
+        );
+        let smoothed = middle(&wall(&fine, 8.0, true));
+        let (darkest, lightest) = (
+            smoothed.iter().min().unwrap(),
+            smoothed.iter().max().unwrap(),
+        );
+        assert!(
+            lightest - darkest < 12,
+            "an even grey: {darkest}..{lightest}"
+        );
+        assert!(*darkest > 60 && *lightest < 200, "{darkest}..{lightest}");
+        // Up close (texels larger than pixels) it makes no difference at all.
+        let coarse = checker(4);
+        assert_eq!(
+            middle(&wall(&coarse, 1.0, true)),
+            middle(&wall(&coarse, 1.0, false))
+        );
     }
 
     #[test]

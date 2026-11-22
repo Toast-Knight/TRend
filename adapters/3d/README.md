@@ -32,7 +32,9 @@ any other picture.
   metallic-roughness texture), tangent-space normal maps (OpenGL or DirectX green), emissive colour
   and texture (may exceed 1), ambient occlusion, alpha test cut-outs, dithered alpha blending (no
   sorting needed), smooth translucency for the nearest see-through surface
-  (`Material::translucent`, for water and tinted glass), and unlit surfaces. Textures are perspective-correct and repeating, bilinear
+  (`Material::translucent`, for water and tinted glass), and unlit surfaces. A mesh can carry
+  light the application worked out itself (`Mesh::vertex_lights`: lamps, light maps), and
+  `Material::mipmaps` reads distant textures from smaller averaged copies so they do not flicker. Textures are perspective-correct and repeating, bilinear
   or crisp (`Material::pixelated`, for pixel-art and block games).
 - **Environments:** `Environment` is an image-based light and sky box: built-in presets (Studio,
   Sky, Sunset, Night, Neon, Overcast), Radiance `.hdr` panoramas (`from_hdr`), or any decoded
