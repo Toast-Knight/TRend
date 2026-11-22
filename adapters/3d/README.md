@@ -31,7 +31,8 @@ any other picture.
 - **Materials:** physically based: base colour and texture, metallic, roughness (with a glTF
   metallic-roughness texture), tangent-space normal maps (OpenGL or DirectX green), emissive colour
   and texture (may exceed 1), ambient occlusion, alpha test cut-outs, dithered alpha blending (no
-  sorting needed), and unlit surfaces. Textures are perspective-correct and repeating, bilinear
+  sorting needed), smooth translucency for the nearest see-through surface
+  (`Material::translucent`, for water and tinted glass), and unlit surfaces. Textures are perspective-correct and repeating, bilinear
   or crisp (`Material::pixelated`, for pixel-art and block games).
 - **Environments:** `Environment` is an image-based light and sky box: built-in presets (Studio,
   Sky, Sunset, Night, Neon, Overcast), Radiance `.hdr` panoramas (`from_hdr`), or any decoded

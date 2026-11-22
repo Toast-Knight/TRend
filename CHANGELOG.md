@@ -15,6 +15,14 @@ All notable changes to TRend are documented here.
   value counts cells, so it is now 2 for a wide character and 0 for a combining mark.
 - **`PixelViewMut::draw_image_smooth`**: scales a picture like `draw_image_scaled`, but when
   shrinking each pixel is the average of the area it covers, weighted by alpha.
+- **trend-3d: `Material::translucent`**, for water and tinted glass. `alpha_blend` draws a
+  see-through surface as a pattern of dots, which needs no sorting but shows as dots at
+  terminal sizes. A translucent surface is instead mixed smoothly over what is behind it: the
+  renderer keeps the nearest translucent surface of each pixel beside the nearest solid one
+  and shades both. Only that nearest one is drawn (one behind another is hidden), and texels
+  that are entirely solid are drawn solid. Over `Background::Transparent` the pixel's alpha is
+  the surface's. Frames without a translucent material cost nothing extra. `Material` gains a
+  public field, so code that builds one without `..Material::new(..)` needs it added.
 
 ### Fixed
 
