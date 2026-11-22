@@ -18,6 +18,14 @@ All notable changes to TRend are documented here.
 
 ### Fixed
 
+- **256-colour output was too bright and never used the grey ramp.** `ansi256_index` treated the
+  palette's 6 × 6 × 6 cube as evenly spaced (0, 51, 102, ...), but its levels are 0, 95, 135,
+  175, 215 and 255, and it ignored the 24 greys at 232 to 255. Dark colours came out a step too
+  bright (a dark grey background of 30, 32, 36 became the mid grey 95, 95, 95), and greys were
+  coarser than the palette allows. It now takes the nearest of the cube's real colours and the
+  grey ramp. 256-colour output changes; the recorded baselines for that mode were re-recorded.
+  Found while recording the colour modes side by side.
+
 - **Windows: no colour and no Unicode through `TerminalCapabilities::detect()`.** Detection
   read only `TERM` and `COLORTERM`, which the Windows console and Windows Terminal do not set,
   so every program that trusted it (anything using `trend_term::Session`, including the

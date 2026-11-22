@@ -43,10 +43,33 @@ pub(crate) fn ramp_glyph(ramp: &[char], value: u8) -> char {
 }
 
 pub const fn ansi256_index(color: Color) -> u8 {
-    let red = quantize_six(color.red);
-    let green = quantize_six(color.green);
-    let blue = quantize_six(color.blue);
-    16 + 36 * red + 6 * green + blue
+    let (red, green, blue) = (
+        cube_step(color.red),
+        cube_step(color.green),
+        cube_step(color.blue),
+    );
+    // The grey ramp (232 to 255: 8, 18, ... 238) has finer steps than the cube's diagonal,
+    // and reaches the dark greys the cube skips between 0 and 95.
+    let average = (color.red as u16 + color.green as u16 + color.blue as u16) / 3;
+    let step = if average < 8 {
+        0
+    } else if average > 238 {
+        23
+    } else {
+        ((average - 3) / 10) as u8
+    };
+    let grey = 8 + 10 * step;
+    let from_cube = distance(
+        color,
+        CUBE_LEVELS[red as usize],
+        CUBE_LEVELS[green as usize],
+        CUBE_LEVELS[blue as usize],
+    );
+    if distance(color, grey, grey, grey) < from_cube {
+        232 + step
+    } else {
+        16 + 36 * red + 6 * green + blue
+    }
 }
 
 pub fn ansi16_index(color: Color) -> u8 {
@@ -66,13 +89,80 @@ pub fn ansi16_index(color: Color) -> u8 {
     best_index
 }
 
-const fn quantize_six(value: u8) -> u8 {
-    ((value as u16 * 5 + 127) / 255) as u8
+/// The levels each channel takes in the 6 × 6 × 6 colour cube of the 256-colour palette
+/// (indices 16 to 231). They are not evenly spaced: the first step is 95.
+const CUBE_LEVELS: [u8; 6] = [0, 95, 135, 175, 215, 255];
+
+/// The cube level nearest to `value`: the boundaries are half way between the levels.
+const fn cube_step(value: u8) -> u8 {
+    if value < 48 {
+        0
+    } else if value < 115 {
+        1
+    } else {
+        (value - 35) / 40
+    }
+}
+
+const fn distance(color: Color, red: u8, green: u8, blue: u8) -> u32 {
+    let (r, g, b) = (
+        color.red as i32 - red as i32,
+        color.green as i32 - green as i32,
+        color.blue as i32 - blue as i32,
+    );
+    (r * r + g * g + b * b) as u32
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ansi256_takes_the_nearest_palette_colour() {
+        // The cube's own colours are themselves: its levels are 0, 95, 135, 175, 215, 255.
+        assert_eq!(ansi256_index(Color::rgb(95, 95, 95)), 59);
+        assert_eq!(ansi256_index(Color::rgb(95, 135, 255)), 16 + 36 + 6 * 2 + 5);
+        assert_eq!(ansi256_index(Color::rgb(215, 0, 175)), 16 + 36 * 4 + 3);
+        // Half way between two levels goes to the nearer one, not to an even sixth.
+        assert_eq!(ansi256_index(Color::rgb(60, 0, 0)), 16 + 36);
+        assert_eq!(ansi256_index(Color::rgb(0, 120, 0)), 16 + 6 * 2);
+        assert_eq!(ansi256_index(Color::rgb(200, 0, 0)), 16 + 36 * 4);
+        // Greys use the ramp, which has the dark greys the cube lacks.
+        assert_eq!(ansi256_index(Color::rgb(30, 32, 36)), 234);
+        assert_eq!(ansi256_index(Color::rgb(128, 128, 128)), 244);
+        assert_eq!(ansi256_index(Color::rgb(8, 8, 8)), 232);
+        assert_eq!(ansi256_index(Color::rgb(238, 238, 238)), 255);
+        // Every index is the nearest of all 240 colours it could have been.
+        let palette = |index: u8| -> (i32, i32, i32) {
+            if index >= 232 {
+                let grey = 8 + 10 * i32::from(index - 232);
+                (grey, grey, grey)
+            } else {
+                let cube = index - 16;
+                let level = |step: u8| i32::from(CUBE_LEVELS[usize::from(step)]);
+                (level(cube / 36), level(cube / 6 % 6), level(cube % 6))
+            }
+        };
+        for (red, green, blue) in [
+            (33, 37, 43),
+            (200, 120, 40),
+            (12, 240, 130),
+            (90, 90, 110),
+            (250, 250, 240),
+        ] {
+            let chosen = palette(ansi256_index(Color::rgb(red, green, blue)));
+            let off = |(r, g, b): (i32, i32, i32)| {
+                (r - i32::from(red)).pow(2)
+                    + (g - i32::from(green)).pow(2)
+                    + (b - i32::from(blue)).pow(2)
+            };
+            let best = (16..=255_u8)
+                .map(|index| off(palette(index)))
+                .min()
+                .unwrap();
+            assert_eq!(off(chosen), best, "{red} {green} {blue}");
+        }
+    }
 
     #[test]
     fn converts_rgb_cube_extremes_to_ansi256() {
