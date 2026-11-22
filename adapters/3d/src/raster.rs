@@ -245,10 +245,25 @@ struct Visibility {
     weights: Vec<[f32; 2]>,
     /// Edge line coverage 0..255.
     edge: Vec<u8>,
+    /// The nearest translucent surface in front of the solid one, where the frame has any:
+    /// its depth, triangle, weights and how solid it is there.
+    layer_depth: Vec<f32>,
+    layer_triangle: Vec<u32>,
+    layer_weights: Vec<[f32; 2]>,
+    layer_alpha: Vec<f32>,
 }
 
 impl Visibility {
-    fn reset(&mut self, pixels: usize) {
+    fn reset(&mut self, pixels: usize, layered: bool) {
+        let layer = if layered { pixels } else { 0 };
+        self.layer_depth.clear();
+        self.layer_depth.resize(layer, 0.0);
+        self.layer_triangle.clear();
+        self.layer_triangle.resize(layer, NO_TRIANGLE);
+        self.layer_weights.clear();
+        self.layer_weights.resize(layer, [0.0; 2]);
+        self.layer_alpha.clear();
+        self.layer_alpha.resize(layer, 0.0);
         self.depth.clear();
         self.depth.resize(pixels, 0.0);
         self.triangle.clear();
@@ -300,6 +315,8 @@ struct Frame<'a> {
     has_uvs: bool,
     triangle_colors: bool,
     vertex_colors: bool,
+    /// Some material is translucent, so bands keep a second, see-through layer.
+    layered: bool,
 }
 
 impl Renderer {
@@ -363,6 +380,7 @@ impl Renderer {
             has_uvs: mesh.uvs.len() == mesh.positions.len(),
             triangle_colors: mesh.triangle_colors.len() == mesh.triangles.len(),
             vertex_colors: mesh.vertex_colors.len() == mesh.positions.len(),
+            layered: mesh.materials.iter().any(|material| material.translucent),
         };
         let setup_threads = if mesh.triangles.len() >= 20_000 {
             self.threads
@@ -418,6 +436,10 @@ impl Renderer {
             triangle: Vec::new(),
             weights: Vec::new(),
             edge: Vec::new(),
+            layer_depth: Vec::new(),
+            layer_triangle: Vec::new(),
+            layer_weights: Vec::new(),
+            layer_alpha: Vec::new(),
         });
         let prepared = &self.prepared;
         let frame = &frame;
@@ -656,7 +678,7 @@ fn draw_band(
 ) {
     let width = band.width();
     let rows = band.height();
-    visibility.reset(width as usize * rows as usize);
+    visibility.reset(width as usize * rows as usize, frame.layered);
     let style = frame.style;
     let materials = &frame.mesh.materials;
     let last_row = first_row + rows - 1;
@@ -722,13 +744,27 @@ fn draw_band(
                             let v = interpolate(weights, |corner| corners[corner].uv[1]);
                             alpha *= material.sample(texture, u, v)[3] / 255.0;
                         }
-                        let threshold = if material.alpha_blend {
-                            BAYER[((y & 3) * 4 + (x & 3)) as usize]
+                        if material.translucent {
+                            // Kept apart from the solid surface and mixed over it when shading.
+                            // Texels that are entirely solid are simply solid.
+                            if alpha < 0.996 {
+                                if alpha > 0.004 && inverse_z > visibility.layer_depth[slot] {
+                                    visibility.layer_depth[slot] = inverse_z;
+                                    visibility.layer_triangle[slot] = id;
+                                    visibility.layer_weights[slot] = [p1, p2];
+                                    visibility.layer_alpha[slot] = alpha;
+                                }
+                                continue;
+                            }
                         } else {
-                            f32::from(material.alpha_test.unwrap_or(128)) / 255.0
-                        };
-                        if alpha < threshold {
-                            continue;
+                            let threshold = if material.alpha_blend {
+                                BAYER[((y & 3) * 4 + (x & 3)) as usize]
+                            } else {
+                                f32::from(material.alpha_test.unwrap_or(128)) / 255.0
+                            };
+                            if alpha < threshold {
+                                continue;
+                            }
                         }
                     }
                     visibility.depth[slot] = inverse_z;
@@ -757,49 +793,74 @@ fn draw_band(
         style.edge_color
     }
     .map(f32::from);
+    // A surface's lit colour with the fog between it and the eye.
+    let lit = |triangle: &Prepared, weights: [f32; 3], x: u32, y: u32| -> [f32; 3] {
+        let mut color = shader.shade(triangle, weights).map(f32::from);
+        if let Some(fog) = style.fog {
+            let corners = &triangle.corners;
+            let at = |axis: usize| interpolate(weights, |corner| corners[corner].view[axis]);
+            let distance = (at(0).powi(2) + at(1).powi(2) + at(2).powi(2)).sqrt();
+            let amount = ((distance - fog.start) / (fog.end - fog.start).max(1e-6)).clamp(0.0, 1.0);
+            let amount = amount * amount * (3.0 - 2.0 * amount);
+            if amount > 0.0 {
+                let target = if fog.into_background {
+                    let [r, g, b, _] = shader.background(x, first_row + y, image_height);
+                    [r, g, b]
+                } else {
+                    fog.color
+                };
+                for (value, target) in color.iter_mut().zip(target) {
+                    *value += (f32::from(target) - *value) * amount;
+                }
+            }
+        }
+        color
+    };
     for y in 0..rows {
         let row = band.row_mut(y);
         for x in 0..width {
             let slot = (y * width + x) as usize;
             let pixel = &mut row[x as usize * 4..x as usize * 4 + 4];
             let id = visibility.triangle[slot];
-            if id == NO_TRIANGLE {
-                pixel.copy_from_slice(&shader.background(x, first_row + y, image_height));
-                continue;
-            }
-            let triangle = flat[id as usize];
-            let [p1, p2] = visibility.weights[slot];
-            let weights = [1.0 - p1 - p2, p1, p2];
-            let mut color = shader.shade(triangle, weights).map(f32::from);
-            if let Some(fog) = style.fog {
-                let corners = &triangle.corners;
-                let at = |axis: usize| interpolate(weights, |corner| corners[corner].view[axis]);
-                let distance = (at(0).powi(2) + at(1).powi(2) + at(2).powi(2)).sqrt();
-                let amount =
-                    ((distance - fog.start) / (fog.end - fog.start).max(1e-6)).clamp(0.0, 1.0);
-                let amount = amount * amount * (3.0 - 2.0 * amount);
-                if amount > 0.0 {
-                    let target = if fog.into_background {
-                        let [r, g, b, _] = shader.background(x, first_row + y, image_height);
-                        [r, g, b]
-                    } else {
-                        fog.color
-                    };
-                    for (value, target) in color.iter_mut().zip(target) {
-                        *value += (f32::from(target) - *value) * amount;
+            // What is solid here: a surface, or the background.
+            let (mut color, mut solid) = if id == NO_TRIANGLE {
+                let [r, g, b, a] = shader.background(x, first_row + y, image_height);
+                ([r, g, b].map(f32::from), f32::from(a) / 255.0)
+            } else {
+                let [p1, p2] = visibility.weights[slot];
+                let mut color = lit(flat[id as usize], [1.0 - p1 - p2, p1, p2], x, y);
+                let coverage = f32::from(visibility.edge[slot]) / 255.0;
+                if coverage > 0.0 {
+                    for (value, edge) in color.iter_mut().zip(edge_color) {
+                        *value += (edge - *value) * coverage;
                     }
                 }
-            }
-            let coverage = f32::from(visibility.edge[slot]) / 255.0;
-            if coverage > 0.0 {
-                for (value, edge) in color.iter_mut().zip(edge_color) {
-                    *value += (edge - *value) * coverage;
+                (color, 1.0)
+            };
+            // The translucent surface in front of it, mixed over.
+            if frame.layered
+                && visibility.layer_triangle[slot] != NO_TRIANGLE
+                && visibility.layer_depth[slot] > visibility.depth[slot]
+            {
+                let [p1, p2] = visibility.layer_weights[slot];
+                let over = lit(
+                    flat[visibility.layer_triangle[slot] as usize],
+                    [1.0 - p1 - p2, p1, p2],
+                    x,
+                    y,
+                );
+                let alpha = visibility.layer_alpha[slot];
+                // Over a see-through background the surface keeps its own colour.
+                let mix = if solid > 0.0 { alpha } else { 1.0 };
+                for (value, over) in color.iter_mut().zip(over) {
+                    *value += (over - *value) * mix;
                 }
+                solid = solid + (1.0 - solid) * alpha;
             }
             pixel[0] = color[0] as u8;
             pixel[1] = color[1] as u8;
             pixel[2] = color[2] as u8;
-            pixel[3] = 255;
+            pixel[3] = (solid * 255.0).round() as u8;
         }
     }
 }
@@ -1467,5 +1528,75 @@ mod tests {
             .filter(|&(x, y)| pixel(&buffer, x, y) != [0, 0, 0, 255])
             .count();
         assert!((96..=160).contains(&covered), "about half drawn: {covered}");
+    }
+
+    #[test]
+    fn translucent_materials_mix_smoothly_over_what_is_behind() {
+        let glass = |alpha: u8| {
+            quad(Material {
+                color: [255, 255, 255, alpha],
+                translucent: true,
+                unlit: true,
+                ..Material::new("glass")
+            })
+        };
+        let style = |background| RenderStyle {
+            background,
+            ..RenderStyle::default()
+        };
+        // Entirely solid, it is an ordinary surface.
+        let solid = glass(255);
+        let (buffer, _) = draw(
+            &solid,
+            &head_on(&solid),
+            &style(Background::Solid([0, 0, 0])),
+            (32, 32),
+            SQUARE,
+            1,
+        );
+        let full = pixel(&buffer, 16, 16);
+        assert!(full[0] > 200 && full[3] == 255, "{full:?}");
+        let half = glass(128);
+        // Every pixel of the quad is the same mix of white and the black behind: no dots.
+        let (buffer, _) = draw(
+            &half,
+            &head_on(&half),
+            &style(Background::Solid([0, 0, 0])),
+            (32, 32),
+            SQUARE,
+            1,
+        );
+        let middle = pixel(&buffer, 16, 16);
+        assert!(
+            middle[0].abs_diff(full[0] / 2) <= 2,
+            "half of {full:?}: {middle:?}"
+        );
+        assert_eq!(middle[3], 255);
+        for y in 10..22 {
+            for x in 10..22 {
+                assert_eq!(pixel(&buffer, x, y), middle, "{x},{y}");
+            }
+        }
+        // With several threads too.
+        let (threaded, _) = draw(
+            &half,
+            &head_on(&half),
+            &style(Background::Solid([0, 0, 0])),
+            (160, 160),
+            SQUARE,
+            4,
+        );
+        assert_eq!(pixel(&threaded, 80, 80), middle);
+        // Over a see-through background it keeps its colour and says how solid it is.
+        let (clear, _) = draw(
+            &half,
+            &head_on(&half),
+            &style(Background::Transparent),
+            (32, 32),
+            SQUARE,
+            1,
+        );
+        assert_eq!(pixel(&clear, 16, 16), [full[0], full[1], full[2], 128]);
+        assert_eq!(pixel(&clear, 0, 0), [0, 0, 0, 0]);
     }
 }

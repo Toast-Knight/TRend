@@ -42,6 +42,11 @@ pub struct Material {
     pub alpha_test: Option<u8>,
     /// See-through by alpha: drawn as a fine dither pattern, which needs no sorting.
     pub alpha_blend: bool,
+    /// See-through by alpha, mixed smoothly over what is behind it (water, tinted glass): no
+    /// dither dots. Only the nearest translucent surface at each pixel is drawn, so one behind
+    /// another is hidden; texels that are entirely solid are drawn solid. Takes the place of
+    /// `alpha_blend` when both are set.
+    pub translucent: bool,
     /// Tangent-space normal map (linear; X right, Y up unless `normal_green_down`).
     pub normal_texture: Option<Arc<Texture>>,
     pub normal_scale: f32,
@@ -74,6 +79,7 @@ impl Material {
             texture: None,
             alpha_test: None,
             alpha_blend: false,
+            translucent: false,
             normal_texture: None,
             normal_scale: 1.0,
             normal_green_down: false,
@@ -100,7 +106,7 @@ impl Material {
 
     /// True when the renderer must look at texture alpha while drawing.
     pub fn uses_alpha(&self) -> bool {
-        self.alpha_test.is_some() || self.alpha_blend
+        self.alpha_test.is_some() || self.alpha_blend || self.translucent
     }
 }
 
