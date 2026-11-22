@@ -23,6 +23,22 @@ All notable changes to TRend are documented here.
   that are entirely solid are drawn solid. Over `Background::Transparent` the pixel's alpha is
   the surface's. Frames without a translucent material cost nothing extra. `Material` gains a
   public field, so code that builds one without `..Material::new(..)` needs it added.
+- **trend-3d: light baked by the application.** `Mesh::vertex_lights` is linear RGB light per
+  vertex from sources the renderer knows nothing about (lamps in a block world, light maps).
+  It lights the surface's own colour on top of the key light and the environment, so it shows
+  in the dark. `RenderStyle::baked_light` scales it without building the mesh again (a world
+  with a day and a night turns its lamps down by day). `Mesh::weld` and `sanitize` keep it.
+  `Mesh` and `RenderStyle` each gain a public field.
+- **trend-3d: `Material::mipmaps`.** Far away, where many texels fall into one pixel, textures
+  are read from smaller, averaged copies of themselves (made the first time they are needed),
+  chosen per pixel from how far the texture coordinates move to the next pixel. A distant
+  surface shows its average colour instead of a flicker of single texels; up close nothing
+  changes, and cut-outs keep their exact shape. Off by default, so existing pictures are the
+  same. `Texture::sample_level`, `Texture::levels`, `Material::sample_level`, and
+  `Texture::with_smaller` for textures that bring their own copies (or should look different
+  from afar than their plain average). Colour is averaged weighted by alpha, so see-through
+  texels do not darken their neighbours. `Texture` no longer derives `PartialEq`: it compares
+  the picture only.
 
 ### Fixed
 

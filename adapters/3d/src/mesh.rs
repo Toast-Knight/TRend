@@ -1,7 +1,7 @@
 //! Triangle meshes.
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use crate::math::{Vec3, add, cross, dot, length, normalize_or, scale, sub};
 
@@ -21,6 +21,13 @@ pub struct Mesh {
     pub corner_tangents: Vec<[f32; 4]>,
     /// One RGBA colour per vertex, or empty.
     pub vertex_colors: Vec<[u8; 4]>,
+    /// Light that reaches each vertex from sources the renderer knows nothing about, worked out
+    /// by the application (lamps in a block world, light maps): linear RGB, may exceed 1, or
+    /// empty. It lights the surface's own colour from every side, on top of the key light and
+    /// the environment, so it shows in the dark. [`RenderStyle::baked_light`] scales it.
+    ///
+    /// [`RenderStyle::baked_light`]: crate::RenderStyle::baked_light
+    pub vertex_lights: Vec<[f32; 3]>,
     /// One RGBA colour per triangle, or empty.
     pub triangle_colors: Vec<[u8; 4]>,
     /// One texture coordinate per vertex (`u` right, `v` down, repeating), or empty.
@@ -69,6 +76,11 @@ pub struct Material {
     pub unlit: bool,
     /// Textures are sampled without smoothing: crisp texels, as in pixel-art and block games.
     pub pixelated: bool,
+    /// Far away, where many texels fall into one pixel, the textures are read from smaller,
+    /// averaged copies of themselves, so a distant surface shows its average colour instead of
+    /// a flicker of whichever texels the pixels happen to land on. Cut-outs keep their exact
+    /// shape. Up close nothing changes.
+    pub mipmaps: bool,
 }
 
 impl Material {
@@ -92,7 +104,14 @@ impl Material {
             occlusion_strength: 1.0,
             unlit: false,
             pixelated: false,
+            mipmaps: false,
         }
+    }
+
+    /// Like [`Self::sample`], from the copy of the texture `level` halvings down (0 = the texture
+    /// itself; fractions mix two copies).
+    pub fn sample_level(&self, texture: &Texture, u: f32, v: f32, level: f32) -> [f32; 4] {
+        texture.sample_level(u, v, level, self.pixelated)
     }
 
     /// Samples one of this material's textures, smoothly or pixelated as the material asks.
@@ -111,16 +130,104 @@ impl Material {
 }
 
 /// An RGBA8 image, sampled with wrapping and bilinear filtering.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct Texture {
+    width: u32,
+    height: u32,
+    pixels: Vec<u8>,
+    /// Smaller copies, each half the size of the one before, made when first asked for.
+    smaller: OnceLock<Vec<Level>>,
+}
+
+/// One smaller copy of a texture.
+#[derive(Clone)]
+struct Level {
     width: u32,
     height: u32,
     pixels: Vec<u8>,
 }
 
+impl PartialEq for Texture {
+    fn eq(&self, other: &Self) -> bool {
+        self.width == other.width && self.height == other.height && self.pixels == other.pixels
+    }
+}
+
+impl Eq for Texture {}
+
 impl std::fmt::Debug for Texture {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(formatter, "Texture({}x{})", self.width, self.height)
+    }
+}
+
+/// The texel under `(u, v)` of an image, without smoothing (repeating).
+fn nearest(pixels: &[u8], width: u32, height: u32, u: f32, v: f32) -> [f32; 4] {
+    let x = (((u - u.floor()) * width as f32) as usize).min(width as usize - 1);
+    let y = (((v - v.floor()) * height as f32) as usize).min(height as usize - 1);
+    let offset = (y * width as usize + x) * 4;
+    std::array::from_fn(|channel| f32::from(pixels[offset + channel]))
+}
+
+/// The colour at `(u, v)` of an image, mixed from the four texels around it (repeating).
+fn bilinear(pixels: &[u8], width: u32, height: u32, u: f32, v: f32) -> [f32; 4] {
+    let x = (u - u.floor()) * width as f32 - 0.5;
+    let y = (v - v.floor()) * height as f32 - 0.5;
+    let (x0, y0) = (x.floor(), y.floor());
+    let (fx, fy) = (x - x0, y - y0);
+    let wrap = |value: f32, size: u32| (value as i64).rem_euclid(i64::from(size)) as usize;
+    let (left, right) = (wrap(x0, width), wrap(x0 + 1.0, width));
+    let (top, bottom) = (wrap(y0, height), wrap(y0 + 1.0, height));
+    let texel = |x: usize, y: usize| {
+        let offset = (y * width as usize + x) * 4;
+        &pixels[offset..offset + 4]
+    };
+    let (a, b, c, d) = (
+        texel(left, top),
+        texel(right, top),
+        texel(left, bottom),
+        texel(right, bottom),
+    );
+    std::array::from_fn(|channel| {
+        let upper = f32::from(a[channel]) + (f32::from(b[channel]) - f32::from(a[channel])) * fx;
+        let lower = f32::from(c[channel]) + (f32::from(d[channel]) - f32::from(c[channel])) * fx;
+        upper + (lower - upper) * fy
+    })
+}
+
+/// An image at half the size: each texel is the average of the (up to) four it covers. Colour is
+/// weighted by alpha, so see-through texels do not darken the ones beside them.
+fn halved(pixels: &[u8], width: u32, height: u32) -> Level {
+    let (half_width, half_height) = ((width / 2).max(1), (height / 2).max(1));
+    let mut out = Vec::with_capacity(half_width as usize * half_height as usize * 4);
+    for y in 0..half_height {
+        for x in 0..half_width {
+            let (mut colour, mut alpha, mut plain, mut count) = ([0_u32; 3], 0_u32, [0_u32; 3], 0);
+            for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                let (sx, sy) = ((x * 2 + dx).min(width - 1), (y * 2 + dy).min(height - 1));
+                let offset = (sy as usize * width as usize + sx as usize) * 4;
+                let texel_alpha = u32::from(pixels[offset + 3]);
+                for channel in 0..3 {
+                    colour[channel] += u32::from(pixels[offset + channel]) * texel_alpha;
+                    plain[channel] += u32::from(pixels[offset + channel]);
+                }
+                alpha += texel_alpha;
+                count += 1;
+            }
+            for channel in 0..3 {
+                out.push(
+                    (colour[channel] + alpha / 2)
+                        .checked_div(alpha)
+                        .unwrap_or(plain[channel] / count) as u8,
+                );
+            }
+            out.push(((alpha + count / 2) / count) as u8);
+        }
+    }
+    Level {
+        width: half_width,
+        height: half_height,
+        pixels: out,
     }
 }
 
@@ -132,8 +239,49 @@ impl Texture {
                 width,
                 height,
                 pixels,
+                smaller: OnceLock::new(),
             },
         )
+    }
+
+    /// A texture whose smaller copies are given instead of worked out: `smaller[0]` is half the
+    /// size (each side halved, rounded down, at least 1), `smaller[1]` half of that, and so on.
+    /// Copies left out at the end are worked out from the last one given. Use it for textures
+    /// that should look different from afar than their plain average, or that come with their
+    /// own copies. `None` if any size is wrong.
+    pub fn with_smaller(
+        width: u32,
+        height: u32,
+        pixels: Vec<u8>,
+        smaller: Vec<Vec<u8>>,
+    ) -> Option<Self> {
+        let texture = Self::new(width, height, pixels)?;
+        let mut levels: Vec<Level> = Vec::new();
+        let (mut width, mut height) = (width, height);
+        for pixels in smaller {
+            if width == 1 && height == 1 {
+                return None;
+            }
+            (width, height) = ((width / 2).max(1), (height / 2).max(1));
+            if pixels.len() != width as usize * height as usize * 4 {
+                return None;
+            }
+            levels.push(Level {
+                width,
+                height,
+                pixels,
+            });
+        }
+        while width > 1 || height > 1 {
+            let next = match levels.last() {
+                Some(level) => halved(&level.pixels, width, height),
+                None => halved(&texture.pixels, width, height),
+            };
+            (width, height) = (next.width, next.height);
+            levels.push(next);
+        }
+        let _ = texture.smaller.set(levels);
+        Some(texture)
     }
 
     pub const fn width(&self) -> u32 {
@@ -148,46 +296,78 @@ impl Texture {
         &self.pixels
     }
 
-    /// The texel colour at `(u, v)` (0..1 across the image, repeating), bilinear, as 0..255 floats.
     /// The texel under `(u, v)`, without smoothing (repeating).
     pub fn sample_nearest(&self, u: f32, v: f32) -> [f32; 4] {
         if !(u.is_finite() && v.is_finite()) {
             return [255.0; 4];
         }
-        let x = (((u - u.floor()) * self.width as f32) as usize).min(self.width as usize - 1);
-        let y = (((v - v.floor()) * self.height as f32) as usize).min(self.height as usize - 1);
-        let offset = (y * self.width as usize + x) * 4;
-        std::array::from_fn(|channel| f32::from(self.pixels[offset + channel]))
+        nearest(&self.pixels, self.width, self.height, u, v)
     }
 
+    /// The texel colour at `(u, v)` (0..1 across the image, repeating), bilinear, as 0..255 floats.
     pub fn sample(&self, u: f32, v: f32) -> [f32; 4] {
         if !(u.is_finite() && v.is_finite()) {
             return [255.0; 4];
         }
-        let x = (u - u.floor()) * self.width as f32 - 0.5;
-        let y = (v - v.floor()) * self.height as f32 - 0.5;
-        let (x0, y0) = (x.floor(), y.floor());
-        let (fx, fy) = (x - x0, y - y0);
-        let wrap = |value: f32, size: u32| (value as i64).rem_euclid(i64::from(size)) as usize;
-        let (left, right) = (wrap(x0, self.width), wrap(x0 + 1.0, self.width));
-        let (top, bottom) = (wrap(y0, self.height), wrap(y0 + 1.0, self.height));
-        let texel = |x: usize, y: usize| {
-            let offset = (y * self.width as usize + x) * 4;
-            &self.pixels[offset..offset + 4]
-        };
-        let (a, b, c, d) = (
-            texel(left, top),
-            texel(right, top),
-            texel(left, bottom),
-            texel(right, bottom),
-        );
-        std::array::from_fn(|channel| {
-            let upper =
-                f32::from(a[channel]) + (f32::from(b[channel]) - f32::from(a[channel])) * fx;
-            let lower =
-                f32::from(c[channel]) + (f32::from(d[channel]) - f32::from(c[channel])) * fx;
-            upper + (lower - upper) * fy
+        bilinear(&self.pixels, self.width, self.height, u, v)
+    }
+
+    /// The smaller copies, down to one texel: made once, the first time they are needed.
+    fn smaller(&self) -> &[Level] {
+        self.smaller.get_or_init(|| {
+            let mut levels: Vec<Level> = Vec::new();
+            let (mut width, mut height) = (self.width, self.height);
+            while width > 1 || height > 1 {
+                let next = match levels.last() {
+                    Some(level) => halved(&level.pixels, width, height),
+                    None => halved(&self.pixels, width, height),
+                };
+                (width, height) = (next.width, next.height);
+                levels.push(next);
+            }
+            levels
         })
+    }
+
+    /// How many times the texture can be halved: the highest level [`Self::sample_level`] has.
+    pub fn levels(&self) -> u32 {
+        self.smaller().len() as u32
+    }
+
+    /// The colour at `(u, v)` read from the copy of the texture `level` halvings down: 0 is the
+    /// texture itself, 1 is half its size, and so on; a fraction mixes the two copies around
+    /// it. `crisp` reads single texels instead of mixing neighbours within a copy.
+    pub fn sample_level(&self, u: f32, v: f32, level: f32, crisp: bool) -> [f32; 4] {
+        if !(u.is_finite() && v.is_finite()) {
+            return [255.0; 4];
+        }
+        let read = |index: usize| -> [f32; 4] {
+            let (pixels, width, height) = match index.checked_sub(1) {
+                None => (&self.pixels, self.width, self.height),
+                Some(smaller) => {
+                    let level = &self.smaller()[smaller];
+                    (&level.pixels, level.width, level.height)
+                }
+            };
+            if crisp {
+                nearest(pixels, width, height, u, v)
+            } else {
+                bilinear(pixels, width, height, u, v)
+            }
+        };
+        // NaN counts as no level at all.
+        if level.is_nan() || level <= 0.0 {
+            return read(0);
+        }
+        let level = level.min(self.levels() as f32);
+        let lower = level.floor() as usize;
+        let mix = level - lower as f32;
+        let near = read(lower);
+        if mix < 0.02 {
+            return near;
+        }
+        let far = read(lower + 1);
+        std::array::from_fn(|channel| near[channel] + (far[channel] - near[channel]) * mix)
     }
 }
 
@@ -332,6 +512,9 @@ impl Mesh {
         if self.vertex_colors.len() != vertex_count {
             self.vertex_colors.clear();
         }
+        if self.vertex_lights.len() != vertex_count {
+            self.vertex_lights.clear();
+        }
         if self.uvs.len() != vertex_count {
             self.uvs.clear();
         }
@@ -346,6 +529,8 @@ impl Mesh {
         let mut positions = Vec::new();
         let mut colors = Vec::new();
         let keep_colors = self.vertex_colors.len() == self.positions.len();
+        let keep_lights = self.vertex_lights.len() == self.positions.len();
+        let mut lights = Vec::new();
         let keep_uvs = self.uvs.len() == self.positions.len();
         let mut uvs = Vec::new();
         let mut unique_uv: HashMap<[u32; 5], u32> = HashMap::new();
@@ -357,6 +542,9 @@ impl Mesh {
                 positions.push(*point);
                 if keep_colors {
                     colors.push(self.vertex_colors[index]);
+                }
+                if keep_lights {
+                    lights.push(self.vertex_lights[index]);
                 }
                 if keep_uvs {
                     uvs.push(self.uvs[index]);
@@ -379,6 +567,7 @@ impl Mesh {
         }
         self.positions = positions;
         self.vertex_colors = colors;
+        self.vertex_lights = lights;
         self.uvs = uvs;
         self.sanitize();
     }
@@ -555,6 +744,73 @@ pub(crate) mod tests {
             triangles,
             ..Mesh::default()
         }
+    }
+
+    #[test]
+    fn smaller_copies_average_the_texture_and_ignore_see_through_texels() {
+        // A 4 x 4 checker of black and white, with one see-through red texel.
+        let mut pixels = Vec::new();
+        for y in 0..4 {
+            for x in 0..4 {
+                let value = if (x + y) % 2 == 0 { 255 } else { 0 };
+                pixels.extend_from_slice(&[value, value, value, 255]);
+            }
+        }
+        pixels[..4].copy_from_slice(&[255, 0, 0, 0]);
+        let texture = Texture::new(4, 4, pixels).unwrap();
+        assert_eq!(texture.levels(), 2);
+        // Level 0 is the texture itself.
+        assert_eq!(
+            texture.sample_level(0.4, 0.1, 0.0, true),
+            [0.0, 0.0, 0.0, 255.0]
+        );
+        assert_eq!(texture.sample_level(0.4, 0.1, f32::NAN, true)[3], 255.0);
+        // One halving: every 2 x 2 block is half grey. The see-through red does not tint its
+        // block, and makes it a quarter less solid.
+        let corner = texture.sample_level(0.1, 0.1, 1.0, true);
+        assert!(
+            corner[0] < 100.0 && corner[0] == corner[1],
+            "no red: {corner:?}"
+        );
+        assert_eq!(corner[3], 191.0);
+        let other = texture.sample_level(0.9, 0.9, 1.0, true);
+        assert!(
+            (other[0] - 127.5).abs() <= 1.0 && other[3] == 255.0,
+            "{other:?}"
+        );
+        // Past the last level is the last level; between levels is a mix.
+        let last = texture.sample_level(0.6, 0.6, 9.0, true);
+        assert!((last[0] - 119.0).abs() < 12.0, "{last:?}");
+        let between = texture.sample_level(0.4, 0.1, 0.5, true);
+        assert!(between[0] > 40.0 && between[0] < 90.0, "{between:?}");
+        // A texture that is one texel already has no smaller copy.
+        let dot = Texture::new(1, 1, vec![9, 8, 7, 255]).unwrap();
+        assert_eq!(dot.levels(), 0);
+        assert_eq!(
+            dot.sample_level(0.5, 0.5, 3.0, false),
+            [9.0, 8.0, 7.0, 255.0]
+        );
+        // Equality is about the picture, not about what has been worked out from it.
+        let fresh = Texture::new(1, 1, vec![9, 8, 7, 255]).unwrap();
+        assert_eq!(dot, fresh);
+
+        // Copies can be given: here a white 4 x 4 whose half-size copy is red. The 1 x 1 copy
+        // that was left out is worked out from the red one.
+        let white = vec![255; 4 * 4 * 4];
+        let red: Vec<u8> = [255, 0, 0, 255].repeat(4);
+        let own = Texture::with_smaller(4, 4, white.clone(), vec![red.clone()]).unwrap();
+        assert_eq!(own.levels(), 2);
+        assert_eq!(own.sample_level(0.5, 0.5, 0.0, true), [255.0; 4]);
+        assert_eq!(
+            own.sample_level(0.5, 0.5, 1.0, true),
+            [255.0, 0.0, 0.0, 255.0]
+        );
+        assert_eq!(
+            own.sample_level(0.5, 0.5, 2.0, true),
+            [255.0, 0.0, 0.0, 255.0]
+        );
+        assert!(Texture::with_smaller(4, 4, white.clone(), vec![white.clone()]).is_none());
+        assert!(Texture::with_smaller(1, 1, vec![0; 4], vec![vec![0; 4]]).is_none());
     }
 
     #[test]
