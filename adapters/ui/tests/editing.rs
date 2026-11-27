@@ -267,3 +267,33 @@ fn a_long_line_in_a_text_area_scrolls_sideways() {
     assert!(row(&surface, 0).contains("0123"));
     assert!(!row(&surface, 0).contains("ghij"));
 }
+
+#[test]
+fn a_field_scrolls_back_when_its_text_gets_shorter() {
+    let mut surface = surface(20, 1);
+    let mut state = UiState::new();
+    // Longer than the field, so its start is scrolled out of view.
+    let mut text = TextState::new("a long address that does not fit");
+    field(&mut surface, &mut state, &mut text);
+    state.handle(&key(Key::Tab));
+    field(&mut surface, &mut state, &mut text);
+    assert_eq!(row(&surface, 0), " that does not fit  ");
+    // Everything is replaced by a few letters: they are all shown, from the first.
+    state.handle(&with(Key::Char('a'), false, true));
+    typed(&mut state, "hi");
+    field(&mut surface, &mut state, &mut text);
+    assert_eq!(row(&surface, 0).trim_end(), " hi");
+    // Deleting from the end brings what was hidden back in, as far as there is room.
+    let mut text = TextState::new("a long address that does not fit");
+    field(&mut surface, &mut state, &mut text);
+    for _ in 0..8 {
+        state.handle(&key(Key::Backspace));
+    }
+    field(&mut surface, &mut state, &mut text);
+    assert_eq!(row(&surface, 0), " address that does  ");
+    for _ in 0..10 {
+        state.handle(&key(Key::Backspace));
+    }
+    field(&mut surface, &mut state, &mut text);
+    assert_eq!(row(&surface, 0).trim_end(), " a long address");
+}

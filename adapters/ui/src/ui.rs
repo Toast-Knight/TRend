@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use trend::text::{TextStyle, put_str};
 use trend::{Cell, CellEncoder, CellRect, Color, RasterSpec, RenderError, Surface};
-use trend_term::Key;
+use trend_term::{Key, Modifiers, MouseAction};
 
 use crate::text::{Align, clipped, fitted, width_of};
 use crate::{KeyPress, Rect, Theme, UiState};
@@ -61,12 +61,27 @@ impl Response {
     }
 }
 
+/// Something the mouse did over an area of the program's own, from [`Ui::mouse`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MouseInput {
+    pub action: MouseAction,
+    /// Where, in cells from the area's top left. Fractions say where inside a cell; during a
+    /// drag that has left the area these lie outside it.
+    pub x: f32,
+    pub y: f32,
+    pub modifiers: Modifiers,
+    /// Whether the pointer was over the area (false only during a drag that has left it).
+    pub inside: bool,
+}
+
 /// One frame of an interface, from [`UiState::frame`]. Make widgets, then call
 /// [`Self::finish`].
 pub struct Ui<'a, E: CellEncoder> {
     pub(crate) state: &'a mut UiState,
     pub(crate) surface: &'a mut Surface<E>,
-    pub(crate) theme: &'a Theme,
+    pub(crate) theme: Theme,
+    /// How many terminal cells each cell of the interface takes.
+    pub(crate) scale: u32,
     pub(crate) area: Rect,
     /// What to paint, one list per layer, the lowest first.
     layers: Vec<Vec<Op>>,
@@ -104,13 +119,21 @@ impl<'a, E: CellEncoder> Ui<'a, E> {
     pub(crate) fn begin(
         state: &'a mut UiState,
         surface: &'a mut Surface<E>,
-        theme: &'a Theme,
+        theme: &Theme,
     ) -> Self {
-        let area = Rect::new(0, 0, surface.cells().width(), surface.cells().height());
+        let scale = state.scale.max(1);
+        let area = Rect::new(
+            0,
+            0,
+            (u32::from(surface.cells().width()) / scale) as u16,
+            (u32::from(surface.cells().height()) / scale) as u16,
+        );
+        let theme = *theme;
         Self {
             state,
             surface,
             theme,
+            scale,
             area,
             layers: vec![vec![Op::Fill(area, theme.background)]],
             layer: 0,
@@ -135,7 +158,36 @@ impl<E: CellEncoder> Ui<'_, E> {
     }
 
     pub const fn theme(&self) -> &Theme {
-        self.theme
+        &self.theme
+    }
+
+    /// Runs `body` with another theme: for a part of the screen that is coloured differently,
+    /// such as a toolbar.
+    pub fn with_theme<R>(&mut self, theme: &Theme, body: impl FnOnce(&mut Self) -> R) -> R {
+        let before = std::mem::replace(&mut self.theme, *theme);
+        let result = body(self);
+        self.theme = before;
+        result
+    }
+
+    /// How many terminal cells each cell of the interface takes; see [`UiState::set_scale`].
+    pub const fn scale(&self) -> u32 {
+        self.scale
+    }
+
+    /// Asks for another scale from the next frame on.
+    pub fn set_scale(&mut self, scale: u32) {
+        self.state.ask_for_scale(scale);
+    }
+
+    /// How many pixels one cell of the interface has, across and down: what a picture gets
+    /// for each cell of its rectangle.
+    pub fn cell_pixels(&self) -> (u32, u32) {
+        let grid = self.surface.spec().grid();
+        (
+            u32::from(grid.columns) * self.scale,
+            u32::from(grid.rows) * self.scale,
+        )
     }
 
     /// Asks for another theme from the next frame on: [`crate::App`] switches to it, and a
@@ -286,7 +338,66 @@ impl<E: CellEncoder> Ui<'_, E> {
         0
     }
 
-    pub(crate) fn take_key(&mut self, wanted: impl Fn(&KeyPress) -> bool) -> Option<KeyPress> {
+    /// Whether the left button went down inside `rect` since the last frame: for something
+    /// that should act at once, on the press, rather than on the release as
+    /// [`Self::clicked`] does.
+    pub fn pressed_in(&self, rect: Rect) -> bool {
+        self.pressed_at()
+            .is_some_and(|(column, row)| rect.contains(column, row))
+    }
+
+    /// Whether the middle button went down inside `rect` since the last frame.
+    pub fn middle_clicked(&self, rect: Rect) -> bool {
+        self.local(self.state.middle_pressed)
+            .is_some_and(|(column, row)| rect.contains(column, row))
+    }
+
+    /// Everything the mouse did over `rect` since the last frame, in order, for a part of the
+    /// screen that handles the mouse itself: a page, a map, a 3D view. Places are measured
+    /// from the top left of `rect` in cells, with fractions.
+    ///
+    /// Once a button goes down in `rect` it hears the mouse until the button comes up,
+    /// wherever the pointer goes, so a drag can leave it. What lies over `rect` (a menu, a
+    /// dialog) takes its own. `name` tells this area from any other.
+    pub fn mouse(&mut self, rect: Rect, name: &str) -> Vec<MouseInput> {
+        let id = self.id("mouse", name);
+        let mut out = Vec::new();
+        if !self.hears_keys() {
+            return out;
+        }
+        for index in 0..self.state.mouse.len() {
+            let raw = self.state.mouse[index];
+            let inside = self
+                .local(Some(raw.cell))
+                .is_some_and(|(column, row)| rect.contains(column, row));
+            let captured = self.state.captured == Some(id);
+            if !(inside || captured) {
+                continue;
+            }
+            match raw.action {
+                MouseAction::Down(_) => {
+                    self.state.captured = Some(id);
+                    self.state.active = Some(id);
+                }
+                MouseAction::Up(_) if captured => self.state.captured = None,
+                MouseAction::ScrollUp | MouseAction::ScrollDown => self.state.wheel = 0,
+                _ => {}
+            }
+            out.push(MouseInput {
+                action: raw.action,
+                x: raw.fine.0 - self.shift.0 as f32 - f32::from(rect.x),
+                y: raw.fine.1 - self.shift.1 as f32 - f32::from(rect.y),
+                modifiers: raw.modifiers,
+                inside,
+            });
+        }
+        out
+    }
+
+    /// Takes the first unused key press that `wanted` says yes to, so nothing else acts on
+    /// it: for shortcuts with Alt or Shift, or anything [`Self::pressed`] and
+    /// [`Self::shortcut`] do not cover.
+    pub fn take_key(&mut self, wanted: impl Fn(&KeyPress) -> bool) -> Option<KeyPress> {
         if !self.hears_keys() {
             return None;
         }
@@ -340,6 +451,16 @@ impl<E: CellEncoder> Ui<'_, E> {
             clicked,
             double: clicked && self.state.double,
         }
+    }
+
+    /// Takes the keyboard away from whichever widget has it.
+    pub fn clear_focus(&mut self) {
+        self.state.focus = None;
+    }
+
+    /// Whether any widget has the keyboard.
+    pub const fn has_focus(&self) -> bool {
+        self.state.focus.is_some()
     }
 
     /// Gives the keyboard to the next widget made.
@@ -447,13 +568,20 @@ impl<E: CellEncoder> Ui<'_, E> {
 
     /// Text at a cell, moved and cut like everything else but not shortened to any rectangle.
     pub(crate) fn raw_text(&mut self, x: u16, y: u16, text: &str, style: TextStyle) {
-        let row = i32::from(y) + self.shift.1;
+        self.text_at(i32::from(x), i32::from(y), text, style);
+    }
+
+    /// Writes one line of text starting at a cell, which may be off the screen to the left or
+    /// above: only what falls inside the screen (and any clipping) shows, and nothing is
+    /// shortened with an ellipsis. For text that has its own layout, such as a page's.
+    pub fn text_at(&mut self, x: i32, y: i32, text: &str, style: TextStyle) {
+        let row = y + self.shift.1;
         if row < i32::from(self.clip.y) || row >= i32::from(self.clip.bottom()) {
             return;
         }
         if let Some((x, text)) = clipped(
             text,
-            i32::from(x) + self.shift.0,
+            x + self.shift.0,
             i32::from(self.clip.x),
             i32::from(self.clip.right()),
         ) {
@@ -565,8 +693,19 @@ impl<E: CellEncoder> Ui<'_, E> {
             covers,
             modal,
             open_seen,
+            scale,
+            area,
+            theme,
             ..
         } = self;
+        if scale > 1 {
+            crate::scaled::paint(surface, &layers, area, scale, theme.background)?;
+            if !open_seen {
+                state.open = None;
+            }
+            state.end_frame(order, covers, modal);
+            return Ok(());
+        }
         // The encoder turns each picture's pixels into cells. Those are set aside, so that what
         // was made before a picture (the background, a panel) does not wipe them out and what
         // was made after it lands on top.
@@ -635,7 +774,7 @@ impl<E: CellEncoder> Ui<'_, E> {
             .map(|(message, _)| message.clone())
             .collect();
         let area = self.area;
-        let theme = *self.theme;
+        let theme = self.theme;
         self.layers.push(Vec::new());
         self.layer = self.layers.len() - 1;
         self.clip = area;

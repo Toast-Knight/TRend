@@ -133,6 +133,17 @@ fn edit(
                 state.cursor = letters.len();
                 Edit::Moved
             }
+            // As in a shell: everything before the cursor on this line goes.
+            'u' => {
+                let from = line_start(letters, state.cursor);
+                if from == state.cursor {
+                    return Edit::Nothing;
+                }
+                letters.drain(from..state.cursor);
+                state.cursor = from;
+                state.anchor = None;
+                Edit::Changed
+            }
             'c' | 'x' => {
                 let Some((from, to)) = state.selection() else {
                     // With nothing selected, Ctrl+C is left for whoever wants it.
@@ -387,6 +398,10 @@ impl<E: CellEncoder> Ui<'_, E> {
         state.scroll = state.scroll.min(state.cursor);
         while wide(&letters[state.scroll..state.cursor]) >= room {
             state.scroll += 1;
+        }
+        // Nothing stays hidden at the start while there is room for it at the end.
+        while state.scroll > 0 && wide(&letters[state.scroll - 1..]) < room {
+            state.scroll -= 1;
         }
 
         let theme = self.theme;

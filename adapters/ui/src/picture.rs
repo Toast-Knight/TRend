@@ -4,6 +4,8 @@ use trend::text::TextStyle;
 use trend::{CellEncoder, CellRect, Color, PixelFrameView, PixelViewMut};
 
 use crate::Rect;
+#[allow(unused_imports)]
+use crate::UiState;
 use crate::text::Align;
 use crate::ui::{Op, Ui, rgba};
 
@@ -95,7 +97,9 @@ impl<E: CellEncoder> Ui<'_, E> {
             return None;
         }
         let spec = *self.surface.spec();
-        let (across, down) = (i32::from(spec.grid().columns), i32::from(spec.grid().rows));
+        let scale = self.scale as u16;
+        let (across, down) = self.cell_pixels();
+        let (across, down) = (across as i32, down as i32);
         let whole = Whole {
             x: (i32::from(rect.x) + self.shift.0 - i32::from(shown.x)) * across,
             y: (i32::from(rect.y) + self.shift.1 - i32::from(shown.y)) * down,
@@ -103,7 +107,12 @@ impl<E: CellEncoder> Ui<'_, E> {
             height: u32::from(rect.height) * down as u32,
         };
         let pixels = spec
-            .pixel_rect(CellRect::new(shown.x, shown.y, shown.width, shown.height))
+            .pixel_rect(CellRect::new(
+                shown.x * scale,
+                shown.y * scale,
+                shown.width * scale,
+                shown.height * scale,
+            ))
             .ok()?;
         let mut all = self.surface.pixels_mut();
         let result = draw(all.sub(pixels).ok()?, whole);
@@ -115,8 +124,10 @@ impl<E: CellEncoder> Ui<'_, E> {
     /// view. The pixels keep what was drawn last frame. Text and widgets made after this can
     /// go on top of it. Returns what `draw` returns, or `None` if `rect` is off the screen.
     ///
-    /// How many pixels a cell has depends on the surface's encoder; [`Self::spec`] gives the
-    /// shape of a pixel. Inside a scrolled area the pixels are those of the part that shows;
+    /// How many pixels a cell has depends on the surface's encoder and the interface's scale
+    /// ([`Self::cell_pixels`]); [`Self::spec`] gives the shape of a pixel. In a scaled
+    /// interface ([`UiState::set_scale`]) whatever is made over a picture is drawn into these
+    /// pixels, so draw the picture again every frame there. Inside a scrolled area the pixels are those of the part that shows;
     /// see [`Self::canvas`].
     pub fn picture<R>(
         &mut self,
@@ -199,7 +210,7 @@ impl<E: CellEncoder> Ui<'_, E> {
         if rect.is_empty() {
             return;
         }
-        let theme = *self.theme;
+        let theme = self.theme;
         let (low, high) = range(series.iter().flat_map(|line| line.values.iter().copied()));
         let (top, bottom) = (short(high), short(low));
         let mut plot = rect;
@@ -289,7 +300,7 @@ impl<E: CellEncoder> Ui<'_, E> {
         if rect.is_empty() || bars.is_empty() {
             return None;
         }
-        let theme = *self.theme;
+        let theme = self.theme;
         let mut plot = rect;
         // A row for the names, unless there is no room or there are none.
         let named = rect.height >= 3 && bars.iter().any(|(name, _)| !name.is_empty());
@@ -336,7 +347,7 @@ impl<E: CellEncoder> Ui<'_, E> {
         }
         let (low, high) = range(bars.iter().map(|(_, value)| *value));
         let (background, ink, lit) = (rgba(self.behind(plot)), rgba(color), rgba(theme.text));
-        let columns = u32::from(self.surface.spec().grid().columns);
+        let columns = self.cell_pixels().0;
         self.canvas(plot, |mut pixels, whole| {
             pixels.clear(background);
             if whole.height == 0 {
@@ -366,16 +377,15 @@ impl<E: CellEncoder> Ui<'_, E> {
     /// Text drawn in pixels with the built-in pixel font, as large as fits `rect` in whole
     /// steps: for a clock, a score or a title. One line; printable ASCII and a few symbols.
     /// Where even the smallest size does not fit, it is written as ordinary bold text.
-    #[cfg(feature = "big-text")]
     pub fn big_text(&mut self, rect: Rect, text: &str, color: Color, align: Align) {
         use trend_text::{Font, TextStyle as PixelStyle, draw_text};
         if rect.is_empty() {
             return;
         }
-        let grid = self.surface.spec().grid();
+        let grid = self.cell_pixels();
         let room = (
-            f32::from(rect.width) * f32::from(grid.columns),
-            f32::from(rect.height) * f32::from(grid.rows),
+            f32::from(rect.width) * grid.0 as f32,
+            f32::from(rect.height) * grid.1 as f32,
         );
         let font = Font::pixel();
         let smallest = font.measure(

@@ -14,14 +14,5 @@ publish = false
 trend = { path = "../.." }
 # For the event types the widgets read, and for `App`, which runs the terminal for you.
 trend-term = { path = "../term" }
-# For `Ui::big_text`.
-trend-text = { path = "../text", optional = true }
-
-[features]
-default = ["big-text"]
-# `Ui::big_text`: large text drawn in pixels with the built-in font.
-big-text = ["dep:trend-text"]
-
-[[example]]
-name = "gallery"
-required-features = ["big-text"]
+# The built-in pixel font: for `Ui::big_text`, and for a scaled interface, whose text is drawn.
+trend-text = { path = "../text" }

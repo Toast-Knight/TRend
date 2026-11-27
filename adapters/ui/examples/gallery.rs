@@ -172,6 +172,8 @@ struct Gallery {
     accent: GridState,
     locked: bool,
     volume: f32,
+    /// 0 for an interface of ordinary size, 1 for one drawn larger.
+    large: usize,
     // On top
     about_open: bool,
     quitting: bool,
@@ -271,6 +273,7 @@ impl Gallery {
             light_theme: 0,
             accent: GridState::default(),
             locked: false,
+            large: 0,
             volume: 0.6,
             about_open: false,
             quitting: false,
@@ -678,6 +681,22 @@ impl Gallery {
         );
         if before != (self.light_theme, self.accent.selected) {
             ui.set_theme(self.theme());
+        }
+        left.take_top(1);
+        // For a terminal zoomed far out: each cell of the interface takes several of the
+        // terminal's, and its text is drawn as pixels.
+        ui.heading(left.take_top(1), "Size");
+        let before = self.large;
+        let [normal, large] = left.take_top(1).columns([Size::Cells(12), Size::Cells(12)]);
+        ui.radio(normal, "Normal", &mut self.large, 0);
+        ui.radio(large, "Large", &mut self.large, 1);
+        if before != self.large {
+            let scale = if self.large == 1 {
+                trend_ui::readable_scale(ui.spec())
+            } else {
+                1
+            };
+            ui.set_scale(scale);
         }
 
         ui.heading(right.take_top(1), "Switching things off");

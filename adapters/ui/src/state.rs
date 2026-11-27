@@ -41,6 +41,18 @@ impl KeyPress {
     }
 }
 
+/// Something the mouse did, as it came from the terminal, for [`Ui::mouse`].
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct RawMouse {
+    pub action: MouseAction,
+    /// The cell of the interface it happened in.
+    pub cell: (u16, u16),
+    /// The same place more finely: in a scaled interface one of its cells is several of the
+    /// terminal's, and this is the middle of the terminal's.
+    pub fine: (f32, f32),
+    pub modifiers: Modifiers,
+}
+
 /// Two clicks this close together, on the same cell, are a double click.
 const DOUBLE_CLICK: Duration = Duration::from_millis(450);
 
@@ -71,6 +83,18 @@ pub struct UiState {
     pub(crate) double: bool,
     /// Where the right button went down since the last frame.
     pub(crate) right_pressed: Option<(u16, u16)>,
+    /// Where the middle button went down since the last frame.
+    pub(crate) middle_pressed: Option<(u16, u16)>,
+    /// Everything the mouse did since the last frame, in order.
+    pub(crate) mouse: Vec<RawMouse>,
+    /// The area made with [`Ui::mouse`] that a button went down in: it hears the mouse until
+    /// the button comes up, wherever the pointer goes.
+    pub(crate) captured: Option<u64>,
+    /// How many terminal cells each cell of the interface takes, each way.
+    pub(crate) scale: u32,
+    next_scale: Option<u32>,
+    /// Whether Tab moves the keyboard between widgets.
+    tab_focus: bool,
     last_click: Option<(Instant, (u16, u16))>,
     pub(crate) wheel: i32,
     pub(crate) focus: Option<u64>,
@@ -114,6 +138,12 @@ impl UiState {
             click: None,
             double: false,
             right_pressed: None,
+            middle_pressed: None,
+            mouse: Vec::new(),
+            captured: None,
+            scale: 1,
+            next_scale: None,
+            tab_focus: true,
             last_click: None,
             wheel: 0,
             focus: None,
@@ -144,11 +174,21 @@ impl UiState {
                 action,
                 column,
                 row,
-                ..
+                modifiers,
             } => {
-                let at = (column, row);
+                let scale = self.scale.max(1) as u16;
+                let at = (column / scale, row / scale);
                 self.pointer = Some(at);
                 self.moved = true;
+                self.mouse.push(RawMouse {
+                    action,
+                    cell: at,
+                    fine: (
+                        (f32::from(column) + 0.5) / f32::from(scale),
+                        (f32::from(row) + 0.5) / f32::from(scale),
+                    ),
+                    modifiers,
+                });
                 match action {
                     MouseAction::Down(MouseButton::Left) => {
                         self.pressed = Some(at);
@@ -168,6 +208,7 @@ impl UiState {
                         }
                     }
                     MouseAction::Down(MouseButton::Right) => self.right_pressed = Some(at),
+                    MouseAction::Down(MouseButton::Middle) => self.middle_pressed = Some(at),
                     MouseAction::ScrollUp => self.wheel -= 1,
                     MouseAction::ScrollDown => self.wheel += 1,
                     _ => {}
@@ -188,6 +229,38 @@ impl UiState {
         self.focus = None;
     }
 
+    /// Whether Tab and Shift+Tab move the keyboard from widget to widget (they do unless this
+    /// is turned off). Off, Tab is a key like any other, left for the program: for one whose
+    /// own content wants it, such as a page with a form in it.
+    pub fn set_tab_focus(&mut self, on: bool) {
+        self.tab_focus = on;
+    }
+
+    /// How many terminal cells each cell of the interface takes, each way.
+    pub const fn scale(&self) -> u32 {
+        self.scale
+    }
+
+    /// Makes the interface larger: each of its cells takes `scale` terminal cells each way,
+    /// and from 2 up its text is drawn as pixels in the built-in font instead of written as
+    /// terminal text. For a terminal zoomed far out to show finer pictures, where terminal
+    /// text is too small to read. [`crate::readable_scale`] gives the least scale at which the
+    /// drawn text has all its pixels.
+    ///
+    /// Everything is laid out in the interface's own cells, so nothing else changes:
+    /// [`Ui::area`] is that many times smaller, and the mouse is reported in the same cells.
+    /// Two differences from an interface of ordinary size: the whole screen is encoded every
+    /// frame, and what is drawn over a picture is drawn into its pixels, so a picture has to
+    /// be drawn again every frame.
+    pub fn set_scale(&mut self, scale: u32) {
+        self.scale = scale.clamp(1, 64);
+        self.next_scale = None;
+    }
+
+    pub(crate) fn ask_for_scale(&mut self, scale: u32) {
+        self.next_scale = Some(scale.clamp(1, 64));
+    }
+
     /// Whether a drop-down, menu or dialog is open.
     pub const fn has_overlay(&self) -> bool {
         self.open.is_some() || self.modal > 0
@@ -199,6 +272,12 @@ impl UiState {
         // The newest few are enough; a flood would cover the screen.
         let extra = self.toasts.len().saturating_sub(3);
         self.toasts.drain(..extra);
+    }
+
+    /// Whether a toast is showing. A program that only draws when something happens should
+    /// keep drawing while this is true, so the toast goes away when its time is up.
+    pub fn has_toasts(&self) -> bool {
+        !self.toasts.is_empty()
     }
 
     /// What was last copied or cut in a text field or text area.
@@ -237,14 +316,15 @@ impl UiState {
     pub fn frame<'a, E: CellEncoder>(
         &'a mut self,
         surface: &'a mut Surface<E>,
-        theme: &'a Theme,
+        theme: &Theme,
     ) -> Ui<'a, E> {
         // Tab moves the keyboard along last frame's widgets, before any of this frame's ask
         // whether they have it.
-        while let Some(index) = self
-            .keys
-            .iter()
-            .position(|press| press.key == Key::Tab && press.plain())
+        while self.tab_focus
+            && let Some(index) = self
+                .keys
+                .iter()
+                .position(|press| press.key == Key::Tab && press.plain())
         {
             let back = self.keys.remove(index).modifiers.shift;
             let count = self.order.len();
@@ -276,6 +356,14 @@ impl UiState {
         self.tabbed = false;
         self.pressed = None;
         self.right_pressed = None;
+        self.middle_pressed = None;
+        self.mouse.clear();
+        if self.held.is_none() {
+            self.captured = None;
+        }
+        if let Some(scale) = self.next_scale.take() {
+            self.scale = scale;
+        }
         self.click = None;
         self.double = false;
         self.wheel = 0;

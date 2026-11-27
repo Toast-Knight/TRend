@@ -46,6 +46,10 @@
 //!   surface uses. [`Ui::sparkline`], [`Ui::line_chart`], [`Ui::bar_chart`] and
 //!   [`Ui::big_text`] are drawn the same way.
 //! - **Showing work:** [`Ui::progress`], [`Ui::spinner`].
+//! - **A larger interface:** [`UiState::set_scale`] lays everything out on a coarser grid and
+//!   draws its text as pixels, for a terminal zoomed far out to show finer pictures.
+//! - **An area of your own:** [`Ui::mouse`] gives everything the mouse did over a rectangle,
+//!   for a page, a map or a 3D view that handles it itself.
 //!
 //! What a widget must remember between frames (a list's selection, a field's text) lives in a
 //! small struct you own: [`ListState`], [`TableState`], [`TreeState`], [`GridState`],
@@ -100,6 +104,7 @@ mod layout;
 mod overlay;
 mod picture;
 mod rows;
+mod scaled;
 mod scroll;
 mod state;
 mod text;
@@ -115,18 +120,19 @@ pub use rows::{
     Column, GridState, ListResponse, ListState, TableResponse, TableState, TreeNode, TreeResponse,
     TreeState,
 };
+pub use scaled::readable_scale;
 pub use state::{KeyPress, UiState};
 pub use text::{Align, width_of, wrap};
 pub use theme::{Glyphs, Theme};
-pub use ui::{Response, Ui};
+pub use ui::{MouseInput, Response, Ui};
 
 /// The names a program using the kit needs: `use trend_ui::prelude::*;`.
 pub mod prelude {
     pub use crate::{
         Align, App, AppError, Column, Fit, Flow, GridState, KeyPress, ListResponse, ListState,
-        Menu, Rect, Response, Series, Size, TableResponse, TableState, TextResponse, TextState,
-        Theme, TreeNode, TreeResponse, TreeState, Ui, UiState,
+        Menu, MouseInput, Rect, Response, Series, Size, TableResponse, TableState, TextResponse,
+        TextState, Theme, TreeNode, TreeResponse, TreeState, Ui, UiState,
     };
     pub use trend::{Color, PixelViewMut};
-    pub use trend_term::Key;
+    pub use trend_term::{Key, Modifiers, MouseAction, MouseButton};
 }

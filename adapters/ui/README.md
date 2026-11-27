@@ -59,6 +59,7 @@ every frame; the rest is terminal text.*
 | **Charts and big text** | `sparkline`, `line_chart` (a scale and a legend), `bar_chart` (says which bar is pointed at), and `big_text` in the built-in pixel font. All are drawn in pixels, on the colour of whatever they were put on. |
 | **Showing work** | `progress`, `spinner`. |
 | **Theme** | `Theme::dark()`, `Theme::light()`, and `.ascii()` for terminals without box-drawing characters. Every colour and character is a public field. `ui.set_theme` changes it while running. |
+| **A larger interface** | `UiState::set_scale(n)` lays everything out on a coarser grid, each cell `n` terminal cells each way, and draws its text as pixels in the built-in font: for a terminal zoomed far out to show finer pictures, where terminal text is too small to read. Nothing else in the program changes. `readable_scale` gives the least `n` that draws every letter whole. |
 | **The loop** | `App` enters the terminal, feeds the events in, calls you once a frame and restores the terminal: `App::new().title(..).theme(..).encoder(Sextant).frames_per_second(60).run(\|ui\| ..)`. |
 
 What a widget must remember between frames lives in a small struct you own: `ListState`,
@@ -77,18 +78,30 @@ kit keeps which widget has the keyboard and what is open.
 - **Menus:** click a title, or give the bar the keyboard and press Enter or Down. Left and
   Right change menus, Up and Down move, Enter chooses, Esc closes. A line of `"-"` is a divider.
 - **Text:** Shift with the arrows, Home or End selects; Ctrl+A selects everything; Ctrl+C,
-  Ctrl+X and Ctrl+V copy, cut and paste; Ctrl+Left and Ctrl+Right jump by words. What is copied
+  Ctrl+X and Ctrl+V copy, cut and paste; Ctrl+Left and Ctrl+Right jump by words; Ctrl+U
+  clears back to the start of the line. What is copied
   stays in the kit's own clipboard and, under `App`, is also sent to the system clipboard on
   terminals that accept it (OSC 52). Pasting from the system clipboard is the terminal's own
   paste, which arrives as typing.
 - **Keys no widget used are yours.** `ui.pressed(Key::Esc)` asks for one, `ui.shortcut(Key::Char('s'))`
   for one with Control, and `ui.keys()` lists the rest. A text field with the keyboard takes
   letters, so ask for single-letter shortcuts after the widgets are made.
-- **Your own clickable things:** `ui.clicked(rect)`, `ui.double_clicked(rect)`,
-  `ui.right_clicked(rect)`, `ui.hovered(rect)` and `ui.scrolled(rect)` work on any rectangle,
-  such as a picture.
+- **Your own clickable things:** `ui.clicked(rect)`, `ui.pressed_in(rect)` (at once, on the
+  press), `ui.double_clicked(rect)`, `ui.right_clicked(rect)`, `ui.middle_clicked(rect)`,
+  `ui.hovered(rect)` and `ui.scrolled(rect)` work on any rectangle, such as a picture.
+- **An area that handles the mouse itself** (a page, a map, a 3D view) asks for all of it:
+  `ui.mouse(rect, "name")` gives every press, release, move, drag and wheel turn over it since
+  the last frame, in order, with where in the cell it was and what was held. A drag that
+  starts in the area is heard until it ends, wherever it goes.
+- **Other keys:** `ui.take_key(|press| ..)` takes any press you describe, such as one with Alt.
+  `UiState::set_tab_focus(false)` leaves Tab to the program, for one whose own content wants
+  it.
 - **Switching off:** widgets made inside `ui.disabled(true, |ui| ..)` are drawn muted and ignore
-  everything. `ui.focus_next()` hands the keyboard to the next widget made.
+  everything. `ui.focus_next()` hands the keyboard to the next widget made, and
+  `ui.clear_focus()` takes it from whichever has it.
+- **Colouring a part differently:** `ui.with_theme(&theme, |ui| ..)`, for a toolbar or a side
+  bar in its own colours. `ui.text_at(x, y, text, style)` writes text exactly where you say,
+  cut only at the edges, for text that brings its own layout.
 
 ## What lies over what
 
@@ -149,6 +162,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 There, `state.take_copied()` gives what was copied (for the system clipboard, with
 `clipboard_sequence`) and `state.take_theme()` a theme asked for with `ui.set_theme`.
 
+## A larger interface
+
+A terminal zoomed far out has many more cells, so pictures in it are much finer, but its own
+text becomes too small to read. `state.set_scale(3)` makes every cell of the interface three
+terminal cells each way: `ui.area()` is a third the size, the mouse is reported in the same
+larger cells, a picture gets nine times the pixels for the same rectangle, and text is drawn as
+pixels. Lines, corners, dots and arrowheads are drawn as shapes; letters come from the built-in
+font, which has printable ASCII and a few symbols (accented letters lose their accents, and
+anything else is a `?`).
+
+```rust
+# use trend_ui::prelude::*;
+# fn setup<E: trend::CellEncoder>(state: &mut UiState, surface: &trend::Surface<E>, zoomed_out: bool) {
+state.set_scale(if zoomed_out { trend_ui::readable_scale(surface.spec()) } else { 1 });
+# }
+```
+
+Two things differ from an interface of ordinary size. The whole screen is encoded every frame.
+And what is made over a picture (a caption, a menu) is drawn into the picture's own pixels, so
+draw each picture again every frame.
+
 ## How a frame is put together
 
 `picture`, `canvas`, `image`, the charts and `big_text` draw into the surface's pixels straight
@@ -177,5 +211,5 @@ gives their shape. `image` allows for it.
   terminal and by driving the gallery in a pseudo-terminal.
 
 It depends on `trend`, on `trend-term` for the events and for `App`, and on `trend-text` for
-`big_text` (the default feature `big-text`; turn it off to drop that dependency). Apart from
-`App`, nothing in it touches the terminal: everything ends up as cells on a `Surface`.
+the built-in pixel font (`big_text`, and the text of a larger interface). Apart from `App`,
+nothing in it touches the terminal: everything ends up as cells on a `Surface`.
