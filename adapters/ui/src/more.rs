@@ -213,6 +213,62 @@ impl<E: CellEncoder> Ui<'_, E> {
         }
     }
 
+    /// One row of a menu that something outside the kit moves through: a name at the left,
+    /// its value (if it has one) at the right, and the whole row picked out while `chosen`.
+    ///
+    /// For menus worked by a game controller, or by keys the program handles itself: the
+    /// program keeps which row is chosen, and this draws it. It never takes the keyboard.
+    /// [`Response::clicked`] says the mouse pressed and let go on it.
+    pub fn option_row(&mut self, rect: Rect, label: &str, value: &str, chosen: bool) -> Response {
+        let lively = !self.disabled && self.hears_keys();
+        let hovered = lively && self.hovered(rect);
+        let clicked = lively && self.clicked(rect);
+        let theme = self.theme;
+        let (ground, ink) = if chosen && !self.disabled {
+            (theme.accent, theme.on_accent)
+        } else if hovered {
+            (theme.hover, theme.text)
+        } else {
+            (self.behind(rect), self.ink())
+        };
+        if chosen || hovered {
+            self.fill(rect, ground);
+        }
+        let style = TextStyle::new(ink).with_attributes(if chosen { Cell::BOLD } else { 0 });
+        // Two columns of padding each side; the value keeps its room, up to half the row.
+        let inner = Rect::new(
+            rect.x + 2.min(rect.width),
+            rect.y + (rect.height.max(1) - 1) / 2,
+            rect.width.saturating_sub(4),
+            1.min(rect.height),
+        );
+        let wide = (width_of(value) as u16).min(inner.width / 2);
+        if wide > 0 {
+            self.text_aligned(
+                Rect::new(inner.right() - wide, inner.y, wide, inner.height),
+                value,
+                style,
+                Align::Right,
+            );
+        }
+        self.text(
+            Rect::new(
+                inner.x,
+                inner.y,
+                inner.width.saturating_sub(wide + u16::from(wide > 0)),
+                inner.height,
+            ),
+            label,
+            style,
+        );
+        Response {
+            clicked,
+            changed: false,
+            hovered,
+            focused: false,
+        }
+    }
+
     /// The parts of a path in a row, each to be pressed: a folder and the folders it is in.
     /// Returns the part pressed. When they do not all fit, the first ones are left out.
     pub fn breadcrumbs(&mut self, rect: Rect, parts: &[&str]) -> Option<usize> {

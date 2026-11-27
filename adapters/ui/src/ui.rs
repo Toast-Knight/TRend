@@ -101,6 +101,8 @@ pub struct Ui<'a, E: CellEncoder> {
     pub(crate) reveal: Option<Rect>,
     /// The widget that owns the open drop-down or menu was made this frame.
     pub(crate) open_seen: bool,
+    /// A backdrop was drawn: the cells left over by a scaled interface are its, too.
+    pub(crate) backdrop: bool,
 }
 
 fn name_hash(kind: &str, name: &str) -> u64 {
@@ -147,6 +149,7 @@ impl<'a, E: CellEncoder> Ui<'a, E> {
             focus_next: false,
             reveal: None,
             open_seen: false,
+            backdrop: false,
         }
     }
 }
@@ -693,13 +696,14 @@ impl<E: CellEncoder> Ui<'_, E> {
             covers,
             modal,
             open_seen,
+            backdrop,
             scale,
             area,
             theme,
             ..
         } = self;
         if scale > 1 {
-            crate::scaled::paint(surface, &layers, area, scale, theme.background)?;
+            crate::scaled::paint(surface, &layers, area, scale, theme.background, backdrop)?;
             if !open_seen {
                 state.open = None;
             }
