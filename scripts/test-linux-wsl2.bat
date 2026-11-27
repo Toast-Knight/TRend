@@ -46,11 +46,11 @@ if errorlevel 1 exit /b 1
 call :wsl "cargo fmt --all -- --check"
 if errorlevel 1 exit /b 1
 
-call :wsl "cargo run --quiet -p trend-test-viewer --features linux-webm,linux-mkv,linux-h264 -- --probe 20x10 2 tests/fixtures/media/WebM\ Experimental/vp8-normal.webm"
+call :wsl "cargo run --quiet -p trend-test-viewer --features linux-webm,linux-mkv,linux-h264 -- --probe 20x10 2 tests/fixtures/media/webm/vp8-normal.webm"
 if errorlevel 1 exit /b 1
-call :wsl "cargo run --quiet -p trend-test-viewer --features linux-webm,linux-mkv,linux-h264 -- --probe 20x10 2 tests/fixtures/media/MKV\ Experimental/vp9-large.mkv"
+call :wsl "cargo run --quiet -p trend-test-viewer --features linux-webm,linux-mkv,linux-h264 -- --probe 20x10 2 tests/fixtures/media/mkv/vp9-large.mkv"
 if errorlevel 1 exit /b 1
-call :wsl "cargo run --quiet -p trend-test-viewer --features linux-webm,linux-mkv,linux-h264 -- --probe 20x10 2 tests/fixtures/media/MKV\ Experimental/h264-linux-large.mkv"
+call :wsl "cargo run --quiet -p trend-test-viewer --features linux-webm,linux-mkv,linux-h264 -- --probe 20x10 2 tests/fixtures/media/mkv/h264-linux-large.mkv"
 if errorlevel 1 exit /b 1
 
 echo.

@@ -702,16 +702,13 @@ mod tests {
     #[cfg(feature = "webp")]
     #[test]
     fn opens_static_and_animated_webp_through_unified_media_api() {
-        let mut image = MediaSource::open(
-            &fixture("WebP Spike/WebPAlpha.webp"),
-            MediaLimits::default(),
-        )
-        .unwrap();
+        let mut image =
+            MediaSource::open(&fixture("webp/WebPAlpha.webp"), MediaLimits::default()).unwrap();
         assert_eq!(image.info().kind, MediaKind::Image);
         assert!(image.representative_frame().unwrap().is_some());
 
         let mut animation = MediaSource::open(
-            &fixture("WebP Spike/WebPAnimatedRejected.webp"),
+            &fixture("webp/WebPAnimatedRejected.webp"),
             MediaLimits::default(),
         )
         .unwrap();
@@ -731,11 +728,8 @@ mod tests {
     ))]
     #[test]
     fn opens_and_renders_webm_with_existing_media_timing_api() {
-        let mut source = MediaSource::open(
-            &fixture("WebM Experimental/vp8-normal.webm"),
-            MediaLimits::default(),
-        )
-        .unwrap();
+        let mut source =
+            MediaSource::open(&fixture("webm/vp8-normal.webm"), MediaLimits::default()).unwrap();
         assert_eq!(source.info().kind, MediaKind::Video);
         let requested = Duration::from_millis(100);
         let frame = source.frame_at_with_timing(requested).unwrap().unwrap();
@@ -767,11 +761,8 @@ mod tests {
     ))]
     #[test]
     fn opens_and_renders_mkv_with_existing_media_timing_api() {
-        let mut source = MediaSource::open(
-            &fixture("MKV Experimental/vp9-large.mkv"),
-            MediaLimits::default(),
-        )
-        .unwrap();
+        let mut source =
+            MediaSource::open(&fixture("mkv/vp9-large.mkv"), MediaLimits::default()).unwrap();
         assert_eq!(source.info().kind, MediaKind::Video);
         let requested = Duration::from_millis(100);
         let frame = source.frame_at_with_timing(requested).unwrap().unwrap();
@@ -801,7 +792,7 @@ mod tests {
     #[test]
     fn opens_and_renders_h264_mkv_with_existing_media_timing_api() {
         let mut source = MediaSource::open(
-            &fixture("MKV Experimental/h264-linux-normal.mkv"),
+            &fixture("mkv/h264-linux-normal.mkv"),
             MediaLimits::default(),
         )
         .unwrap();
@@ -835,11 +826,8 @@ mod tests {
     #[cfg(all(windows, feature = "avi"))]
     #[test]
     fn opens_and_renders_avi_with_existing_media_timing_api() {
-        let mut source = MediaSource::open(
-            &fixture("AVI Experimental/mjpeg-normal.avi"),
-            MediaLimits::default(),
-        )
-        .unwrap();
+        let mut source =
+            MediaSource::open(&fixture("avi/mjpeg-normal.avi"), MediaLimits::default()).unwrap();
         assert_eq!(source.info().kind, MediaKind::Video);
         assert_eq!((source.info().width, source.info().height), (320, 180));
 
@@ -870,11 +858,8 @@ mod tests {
     #[cfg(all(windows, feature = "mov"))]
     #[test]
     fn opens_and_renders_mov_with_existing_media_timing_api() {
-        let mut source = MediaSource::open(
-            &fixture("MOV Experimental/h264-normal.mov"),
-            MediaLimits::default(),
-        )
-        .unwrap();
+        let mut source =
+            MediaSource::open(&fixture("mov/h264-normal.mov"), MediaLimits::default()).unwrap();
         assert_eq!(source.info().kind, MediaKind::Video);
         assert_eq!((source.info().width, source.info().height), (320, 192));
 
@@ -909,12 +894,9 @@ mod tests {
     ))]
     #[test]
     fn reports_avi_as_unsupported_by_the_linux_backend() {
-        let error = MediaSource::open(
-            &fixture("AVI Experimental/mjpeg-normal.avi"),
-            MediaLimits::default(),
-        )
-        .err()
-        .unwrap();
+        let error = MediaSource::open(&fixture("avi/mjpeg-normal.avi"), MediaLimits::default())
+            .err()
+            .unwrap();
         assert!(matches!(
             error,
             MediaError::Video(VideoError::UnsupportedContainer {
@@ -930,12 +912,9 @@ mod tests {
     ))]
     #[test]
     fn reports_mov_as_unsupported_by_the_linux_backend() {
-        let error = MediaSource::open(
-            &fixture("MOV Experimental/h264-normal.mov"),
-            MediaLimits::default(),
-        )
-        .err()
-        .unwrap();
+        let error = MediaSource::open(&fixture("mov/h264-normal.mov"), MediaLimits::default())
+            .err()
+            .unwrap();
         assert!(matches!(
             error,
             MediaError::Video(VideoError::UnsupportedContainer {

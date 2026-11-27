@@ -463,7 +463,7 @@ mod tests {
     fn webp_fixture(name: &str) -> std::path::PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
-            .join("tests/fixtures/media/WebP Spike")
+            .join("tests/fixtures/media/webp")
             .join(name)
     }
 

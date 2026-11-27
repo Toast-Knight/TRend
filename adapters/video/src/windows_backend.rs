@@ -501,7 +501,7 @@ mod tests {
     fn webm_fixture(name: &str) -> std::path::PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
-            .join("tests/fixtures/media/WebM Experimental")
+            .join("tests/fixtures/media/webm")
             .join(name)
     }
 
@@ -509,7 +509,7 @@ mod tests {
     fn mkv_fixture(name: &str) -> std::path::PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
-            .join("tests/fixtures/media/MKV Experimental")
+            .join("tests/fixtures/media/mkv")
             .join(name)
     }
 
@@ -517,7 +517,7 @@ mod tests {
     fn avi_fixture(name: &str) -> std::path::PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
-            .join("tests/fixtures/media/AVI Experimental")
+            .join("tests/fixtures/media/avi")
             .join(name)
     }
 
@@ -525,7 +525,7 @@ mod tests {
     fn mov_fixture(name: &str) -> std::path::PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
-            .join("tests/fixtures/media/MOV Experimental")
+            .join("tests/fixtures/media/mov")
             .join(name)
     }
 
