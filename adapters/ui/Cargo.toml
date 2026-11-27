@@ -1,0 +1,16 @@
+[package]
+name = "trend-ui"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Optional interface kit for TRend: layout, a theme, and widgets (lists, buttons, text fields, tabs) that share the screen with live pictures"
+license = "Apache-2.0"
+repository = "https://github.com/Toast-Knight/TRend"
+keywords = ["terminal", "tui", "widgets", "interface", "rendering"]
+categories = ["command-line-interface", "gui"]
+publish = false
+
+[dependencies]
+trend = { path = "../.." }
+# For the event types the widgets read. Nothing here touches the terminal itself.
+trend-term = { path = "../term" }

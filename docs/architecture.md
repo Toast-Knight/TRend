@@ -14,6 +14,7 @@ your program
    |-- trend-term   (optional)  the terminal: size, resize, keys, mouse, restore
    |-- trend-3d     (optional)  draws 3D into pixels
    |-- trend-text   (optional)  draws scaled text into pixels
+   |-- trend-ui     (optional)  widgets and layout around the pictures
    |-- trend-media / -image / -animation / -video (optional)  decode files into pixels
    `-- trend        (core)      pixels -> cells -> ANSI bytes
 ```
@@ -116,6 +117,7 @@ for their own borders and controls.
 | `trend` core | Tested (x64) | Tested (x64, Debian under WSL2) | Device-checked by the maintainer | Rust standard library only |
 | `trend-term` | Run by the maintainer | Tested in a pseudo-terminal | Not tested | `crossterm` |
 | `trend-3d`, `trend-text` | Run by the maintainer through the examples | Tested (x64) | Not tested | none besides the core |
+| `trend-ui` | Not yet run | Tested in a pseudo-terminal | Not tested | `trend-term` |
 | PNG, JPEG, GIF (BMP and TIFF decoders are included) | Tested | Tested | Images and animation device-checked | Rust decoder crates |
 | WebP (feature `webp`) | Experimental; tested | Experimental | Not tested | `image-webp` |
 | MP4/H.264 | Tested, through Media Foundation | No backend | Not implemented | Windows system decoders |

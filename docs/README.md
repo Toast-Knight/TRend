@@ -13,6 +13,7 @@
 
 Each optional crate has its own README: [`trend-term`](../adapters/term/README.md),
 [`trend-3d`](../adapters/3d/README.md), [`trend-text`](../adapters/text/README.md),
+[`trend-ui`](../adapters/ui/README.md),
 [`trend-video`](../adapters/video/README.md), [`trend-media`](../adapters/media/README.md).
 
 ## Working on TRend

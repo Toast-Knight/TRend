@@ -717,6 +717,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "trend-ui"
+version = "0.1.0"
+dependencies = [
+ "trend",
+ "trend-term",
+]
+
+[[package]]
 name = "trend-ui-lab"
 version = "0.1.0"
 dependencies = [
