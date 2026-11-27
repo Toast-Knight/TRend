@@ -30,6 +30,9 @@ pub struct Glyphs {
     /// Beside a tree branch that is closed, and one that is open (also on drop-downs).
     pub closed: char,
     pub opened: char,
+    /// Each side of a value to step through, and between the parts of a path.
+    pub previous: char,
+    pub next: char,
 }
 
 impl Glyphs {
@@ -51,6 +54,8 @@ impl Glyphs {
         descending: '▼',
         closed: '▸',
         opened: '▾',
+        previous: '‹',
+        next: '›',
     };
 
     pub const ASCII: Self = Self {
@@ -71,6 +76,8 @@ impl Glyphs {
         descending: 'v',
         closed: '+',
         opened: '-',
+        previous: '<',
+        next: '>',
     };
 }
 

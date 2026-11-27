@@ -30,6 +30,21 @@ All notable changes to TRend are documented here.
   through `Ui::mouse`. A `Theme` has dark, light
   and ASCII forms. The `gallery` example shows all of it. The core is unchanged and depends on
   none of this.
+- **`trend-ui` gained the smaller parts programs kept building themselves:** `seek_bar` (a
+  thin bar drawn in pixels, with stretches under it for what is loaded), `cycler` (a value to
+  step through between two arrows), `breadcrumbs`, `key_hints`, `disc`, and `text_in_font`
+  (a line in any `trend-text` font, of which `big_text` is the built-in one).
+- **`trend-ui-media`, a new optional crate under `adapters/ui-media`.** `Thumbnails` loads
+  pictures on background threads by a key of the program's choosing, keeps them within a
+  memory limit, and has each ready at the size it is drawn; `MediaUi::thumbnail` draws one
+  anywhere, a placeholder until it arrives. Three zones show one thing each and handle the
+  mouse over it: `image_view` (wheel to zoom, drag to slide), `model_view` (a 3D model to
+  turn) and `media_view` (an animation or a video playing, silently). It is a crate of its own
+  so that `trend-ui` does not carry decoders.
+- **`trend-audio`, a basic sound adapter under `adapters/audio`, kept outside the workspace.**
+  WAV files and generated tones, a mixer with volumes, looping, fades and program-fed
+  streams, and the system's output through `cpal` behind the `device` feature. Nothing in the
+  suite depends on it, and the workspace's builds never see it.
 - **Two-column characters in cell text.** `text::put_str` used to write CJK, Hangul, fullwidth
   forms and emoji as `?`. They now take two cells: the character, then a `Cell::wide_tail`
   (glyph `Cell::WIDE_TAIL`) for which `AnsiPresenter` writes nothing. The presenter places

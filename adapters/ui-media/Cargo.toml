@@ -1,0 +1,34 @@
+[package]
+name = "trend-ui-media"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Thumbnails and render zones for trend-ui: pictures loaded in the background and kept ready, and areas that show an image, a 3D model, an animation or a video and handle their own mouse"
+license = "Apache-2.0"
+repository = "https://github.com/Toast-Knight/TRend"
+keywords = ["terminal", "tui", "thumbnails", "media", "rendering"]
+categories = ["command-line-interface", "multimedia"]
+publish = false
+
+[features]
+# The same extra formats trend-media has, passed through.
+webp = ["trend-media/webp"]
+webm = ["trend-media/webm"]
+linux-webm = ["trend-media/linux-webm"]
+mkv = ["trend-media/mkv"]
+linux-mkv = ["trend-media/linux-mkv"]
+linux-h264 = ["trend-media/linux-h264"]
+avi = ["trend-media/avi"]
+mov = ["trend-media/mov"]
+
+[dependencies]
+trend = { path = "../.." }
+trend-ui = { path = "../ui" }
+# Decoding: pictures from bytes, the first frame of anything, playback of animations and video.
+trend-image = { path = "../image" }
+trend-media = { path = "../media" }
+# The 3D zone.
+trend-3d = { path = "../3d" }
+
+[dev-dependencies]
+trend-term = { path = "../term" }

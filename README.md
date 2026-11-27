@@ -66,6 +66,7 @@ trend-term = { git = "https://github.com/Toast-Knight/TRend" }
 | [`trend-3d`](adapters/3d/) | Software 3D: glTF/GLB, OBJ, STL and PLY loading, physically based materials, sky boxes, fog, orbit and first-person cameras | `trend` only |
 | [`trend-text`](adapters/text/) | Scaled text drawn as pixels: a built-in pixel font and a TrueType rasterizer | `trend` only |
 | [`trend-ui`](adapters/ui/) | An interface kit: layout, a theme, and widgets (lists, tables, trees, text fields, menus, dialogs, charts) that share the screen with live pictures, and a one-call program loop | `trend-term`, `trend-text` |
+| [`trend-ui-media`](adapters/ui-media/) | Thumbnails loaded in the background and kept ready, and zones of the interface that show an image, a 3D model, an animation or a video and handle their own mouse | `trend-ui`, `trend-media`, `trend-3d` |
 | `trend-image` | Bounded PNG, JPEG, BMP and TIFF decoding (WebP behind a feature); `load(path)` reads any of them | `png`, `jpeg-decoder`, `image` |
 | `trend-animation` | Bounded GIF decoding (animated WebP behind a feature) and timelines | `gif` |
 | [`trend-video`](adapters/video/) | Video frames: MP4 on Windows through Media Foundation; WebM and MKV behind features | platform decoders |
@@ -73,6 +74,10 @@ trend-term = { git = "https://github.com/Toast-Knight/TRend" }
 
 Nothing in the core depends on any other crate here, and no optional crate is needed to use the
 core.
+
+Sound is kept out of the suite. [`trend-audio`](adapters/audio/) is a basic adapter for
+programs that want it (WAV files and tones, a small mixer, the system's output behind a
+feature); it is not a member of the workspace and nothing here depends on it.
 
 ## Ways to use it
 
@@ -141,6 +146,7 @@ An encoder decides how many pixels each terminal cell shows and which characters
 | `cargo run --release -p trend-term --example showcase` | 3D, scaled text, keyboard and mouse together |
 | `cargo run --release -p trend-3d --example model_view -- model.glb` | A 3D model turning in the terminal |
 | `cargo run --release -p trend-text --example text_view` | Scaled text at growing sizes |
+| `cargo run --release -p trend-ui-media --example browse -- FOLDER` | A folder's pictures, clips and models: thumbnails beside a zone that shows the chosen one |
 | `cargo run --release -p trend-ui --example gallery` | Every widget of the interface kit in one program: menus, a tree, a table, charts, dialogs, and a planet drawn live |
 | `cargo run --release --example surface_demo` | `Surface` with the core alone: drawing, damage and placing an image |
 | `cargo run --release --example hud_3d` | A text HUD over a software-rendered scene |

@@ -20,6 +20,7 @@ members = [
 	"adapters/term",
 	"adapters/text",
 	"adapters/ui",
+	"adapters/ui-media",
 	"adapters/video",
 	"examples/external-renderer/host",
 	"examples/external-renderer/renderer",
@@ -30,6 +31,9 @@ members = [
 ]
 default-members = ["."]
 resolver = "3"
+# Sound is kept out of the suite: trend-audio builds and is tested on its own, so nothing here
+# gains a system audio dependency.
+exclude = ["adapters/audio"]
 
 [lib]
 name = "trend"
