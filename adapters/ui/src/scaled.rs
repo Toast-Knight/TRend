@@ -174,6 +174,7 @@ pub(crate) fn paint<E: CellEncoder>(
     area: Rect,
     scale: u32,
     background: Color,
+    backdrop: bool,
 ) -> Result<(), RenderError> {
     let grid = surface.spec().grid();
     let (wide, tall) = (
@@ -205,23 +206,26 @@ pub(crate) fn paint<E: CellEncoder>(
     let letters = PixelStyle::new(10.0 * size as f32, [0; 4]);
 
     let mut pixels = surface.pixels_mut();
-    // The terminal cells left over at the right and the bottom belong to the background.
+    // The terminal cells left over at the right and the bottom belong to the background,
+    // unless a backdrop was drawn over the whole screen.
     let (used_x, used_y) = (across as i32 * wide, down as i32 * tall);
     let (full_x, full_y) = (pixels.width() as i32, pixels.height() as i32);
-    pixels.fill_rect(
-        used_x,
-        0,
-        (full_x - used_x).max(0) as u32,
-        full_y as u32,
-        rgba(background),
-    );
-    pixels.fill_rect(
-        0,
-        used_y,
-        full_x as u32,
-        (full_y - used_y).max(0) as u32,
-        rgba(background),
-    );
+    if !backdrop {
+        pixels.fill_rect(
+            used_x,
+            0,
+            (full_x - used_x).max(0) as u32,
+            full_y as u32,
+            rgba(background),
+        );
+        pixels.fill_rect(
+            0,
+            used_y,
+            full_x as u32,
+            (full_y - used_y).max(0) as u32,
+            rgba(background),
+        );
+    }
 
     for (index, op) in ops.iter().enumerate() {
         let free = |x: usize, y: usize| last_picture[y * across + x] <= index;

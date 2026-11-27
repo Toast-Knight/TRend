@@ -1,4 +1,5 @@
-//! The smaller parts: a seek bar, a cycler, breadcrumbs, key hints, a disc, text in a font.
+//! The smaller parts: a seek bar, a cycler, breadcrumbs, key hints, a disc, text in a font, a
+//! row of a menu the program moves through itself.
 
 mod common;
 
@@ -182,4 +183,49 @@ fn text_in_a_font_is_big_text_with_the_built_in_one() {
     let (big, font) = (draw(&mut state, false), draw(&mut state, true));
     assert_eq!(big, font);
     assert!(big.chunks(4).any(|pixel| pixel == rgba(theme.accent)));
+}
+
+#[test]
+fn an_option_row_shows_what_is_chosen_and_hears_the_mouse() {
+    let mut surface = surface(30, 3);
+    let (mut state, theme) = (UiState::new(), Theme::dark());
+    let frame = |surface: &mut Surface<HalfBlock>, state: &mut UiState, chosen: usize| {
+        let mut ui = state.frame(surface, &theme);
+        let rows = [
+            ("Sound", "On"),
+            ("Render distance", "12 chunks"),
+            ("Back", ""),
+        ];
+        let mut pressed = None;
+        for (index, (label, value)) in rows.into_iter().enumerate() {
+            let rect = Rect::new(0, index as u16, 30, 1);
+            if ui.option_row(rect, label, value, index == chosen).clicked {
+                pressed = Some(index);
+            }
+        }
+        ui.finish().unwrap();
+        pressed
+    };
+    assert_eq!(frame(&mut surface, &mut state, 1), None);
+    // The name at the left, the value at the right, two columns in.
+    assert_eq!(
+        row(&surface, 0).trim_end(),
+        format!("  Sound{}On", " ".repeat(19))
+    );
+    assert!(
+        row(&surface, 1).starts_with("  Render distance")
+            && row(&surface, 1).ends_with("12 chunks  ")
+    );
+    // The chosen row is picked out along its whole width; the others are left as they were.
+    assert_eq!(cell(&surface, 29, 1).background, theme.accent);
+    assert_eq!(cell(&surface, 3, 1).foreground, theme.on_accent);
+    assert_eq!(cell(&surface, 29, 0).background, theme.background);
+    // It never takes the keyboard: the program moves through the rows itself.
+    assert!(!state.has_focus());
+    // A press and release on a row is a click on it.
+    press(&mut state, 10, 2);
+    release(&mut state, 10, 2);
+    assert_eq!(frame(&mut surface, &mut state, 1), Some(2));
+    assert!(!state.has_focus());
+    assert_eq!(frame(&mut surface, &mut state, 1), None);
 }

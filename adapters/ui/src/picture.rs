@@ -120,6 +120,19 @@ impl<E: CellEncoder> Ui<'_, E> {
         Some(result)
     }
 
+    /// Hands `draw` every pixel of the screen, for what lies behind the whole interface: a
+    /// game's view, a film, a wallpaper. Make it first; everything else goes on top.
+    ///
+    /// This is a [`Self::picture`] over [`Self::area`] that also covers the few terminal
+    /// cells a scaled interface ([`UiState::set_scale`]) leaves over at the right and the
+    /// bottom, which would otherwise be a bare strip of the background.
+    pub fn backdrop<R>(&mut self, draw: impl FnOnce(PixelViewMut<'_>) -> R) -> R {
+        let result = draw(self.surface.pixels_mut());
+        self.backdrop = true;
+        self.push(Op::Picture(self.area));
+        result
+    }
+
     /// Hands `draw` the pixels behind `rect` to draw anything on: a chart, a video frame, a 3D
     /// view. The pixels keep what was drawn last frame. Text and widgets made after this can
     /// go on top of it. Returns what `draw` returns, or `None` if `rect` is off the screen.

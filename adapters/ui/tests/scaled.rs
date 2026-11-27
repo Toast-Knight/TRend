@@ -277,3 +277,34 @@ fn control_u_clears_back_to_the_start_of_the_line() {
     assert!(frame(&mut surface, &mut state, &mut text).changed);
     assert_eq!((text.text.as_str(), text.cursor), ("wo", 0));
 }
+
+#[test]
+fn a_backdrop_covers_the_whole_screen_and_widgets_go_on_top() {
+    // 62 × 20 terminal cells at 3 to a cell: 20 × 6, with two columns and two rows left over.
+    let mut surface = sextants(62, 20);
+    let (mut state, theme) = (UiState::new(), Theme::dark());
+    let sky = Color::rgb(40, 90, 200);
+    for scale in [1, 3] {
+        state.set_scale(scale);
+        let mut ui = state.frame(&mut surface, &theme);
+        let size = ui.backdrop(|mut pixels| {
+            pixels.clear(rgba(sky));
+            (pixels.width(), pixels.height())
+        });
+        // Every pixel of the screen: 62 × 2 across and 20 × 3 down.
+        assert_eq!(size, (124, 60));
+        ui.fill(Rect::new(1, 1, 4, 1), theme.panel);
+        ui.finish().unwrap();
+        let pixels = surface.pixels_mut();
+        // The left-over cells at the right and the bottom are the backdrop's, not bare.
+        assert_eq!(pixels.get(123, 59), Some(rgba(sky)));
+        assert_eq!(pixels.get(0, 0), Some(rgba(sky)));
+        // And they reach the terminal as that colour (a cell of one colour is drawn either as
+        // a blank on that background or as a full block of it).
+        let last = surface.cells().view().row(19)[61];
+        assert!(last.background == sky || last.foreground == sky);
+    }
+    // What was made after it is on top: at scale 3 the panel is in the pixels.
+    let pixels = surface.pixels_mut();
+    assert_eq!(pixels.get(8, 12), Some(rgba(theme.panel)));
+}

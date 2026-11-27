@@ -34,6 +34,11 @@ All notable changes to TRend are documented here.
   thin bar drawn in pixels, with stretches under it for what is loaded), `cycler` (a value to
   step through between two arrows), `breadcrumbs`, `key_hints`, `disc`, and `text_in_font`
   (a line in any `trend-text` font, of which `big_text` is the built-in one).
+- **`trend-ui` for programs with a picture behind everything and menus of their own:**
+  `Ui::backdrop` hands over every pixel of the screen to draw behind the interface (a game's
+  view), including the cells a scaled interface leaves over at the edges; `Ui::option_row`
+  draws one row of a menu that the program moves through itself, with a game controller or
+  its own keys, and says when the mouse presses it.
 - **`trend-ui-media`, a new optional crate under `adapters/ui-media`.** `Thumbnails` loads
   pictures on background threads by a key of the program's choosing, keeps them within a
   memory limit, and has each ready at the size it is drawn; `MediaUi::thumbnail` draws one
