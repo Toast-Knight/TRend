@@ -24,7 +24,10 @@ All notable changes to TRend are documented here.
   Only the rectangles that hold pictures are encoded. Tab moves the keyboard between widgets,
   the mouse clicks, double-clicks, drags and scrolls, layers that lie over others take their
   input, and keys no widget used are left for the program. `App` runs the whole loop in one
-  call; `UiState` and a `Surface` are enough for a loop of your own. A `Theme` has dark, light
+  call; `UiState` and a `Surface` are enough for a loop of your own. For a terminal zoomed far
+  out, `UiState::set_scale` lays the same interface out on a coarser grid and draws its text as
+  pixels. A program with an area of its own (a page, a map) hears the mouse over it in full
+  through `Ui::mouse`. A `Theme` has dark, light
   and ASCII forms. The `gallery` example shows all of it. The core is unchanged and depends on
   none of this.
 - **Two-column characters in cell text.** `text::put_str` used to write CJK, Hangul, fullwidth

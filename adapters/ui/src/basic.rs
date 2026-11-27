@@ -404,7 +404,7 @@ impl<E: CellEncoder> Ui<'_, E> {
     pub fn spinner(&mut self, rect: Rect, label: &str) {
         const UNICODE: [char; 8] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧'];
         const ASCII: [char; 4] = ['|', '/', '-', '\\'];
-        let frames: &[char] = if self.theme.glyphs.horizontal == '-' {
+        let frames: &[char] = if self.theme.glyphs.horizontal == '-' || self.scale > 1 {
             &ASCII
         } else {
             &UNICODE

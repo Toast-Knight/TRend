@@ -172,7 +172,6 @@ fn bars_below_zero_hang_from_the_line() {
     assert_eq!(cell(&surface, 4, 3).background, ink);
 }
 
-#[cfg(feature = "big-text")]
 #[test]
 fn big_text_is_drawn_in_pixels_as_large_as_fits() {
     // Eighty pixels by twenty.
@@ -211,7 +210,6 @@ fn big_text_is_drawn_in_pixels_as_large_as_fits() {
     assert_eq!(lit(&surface, 12, 80), 0);
 }
 
-#[cfg(feature = "big-text")]
 #[test]
 fn big_text_too_big_for_its_room_is_written_plainly() {
     let mut surface = surface(12, 3);
