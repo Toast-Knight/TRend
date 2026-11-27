@@ -12,8 +12,6 @@ focused on project facts, recent events, and actionable next work.
 - Release tag: not created or pushed
 - Crates.io publishing: disabled intentionally
 - Generated package root: `dist/`
-- Known untracked file: `tests/fixtures/media/63173162a98b20f741f434b2ee1b5de4.gif`
-  has unknown provenance and must not be committed or deleted without review.
 
 ## Current capabilities
 
