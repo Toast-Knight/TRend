@@ -34,6 +34,17 @@ All notable changes to TRend are documented here.
   thin bar drawn in pixels, with stretches under it for what is loaded), `cycler` (a value to
   step through between two arrows), `breadcrumbs`, `key_hints`, `disc`, and `text_in_font`
   (a line in any `trend-text` font, of which `big_text` is the built-in one).
+- **Motion in `trend-ui`.** `Ui::animated` and `Ui::entering` make what is drawn inside them
+  slide in from a side, fade up from what is behind, or both; `Motion::bounce` lands with an
+  overshoot (past the end, back out short of it, past it once more by less, then onto it),
+  and `Ease` has that curve and five plainer ones. `animated` also plays the way out.
+  `Ui::animate` eases a number to its target, `Ui::presence` gives a motion's raw progress,
+  and `Ui::moved` and `Ui::faded` are the two parts on their own. Drop-downs, menus, pop-ups,
+  dialogs, tips and messages arrive with a motion when the theme has one
+  (`Theme::with_motion`, `Motions::gentle`, `Motions::lively`); by default nothing moves.
+  `UiState::is_animating` tells a loop that draws only on events to keep drawing, and
+  `UiState::set_clock` sets the interface's time by hand for tests and recordings. `Theme`
+  gains the public field `motion`.
 - **`trend-ui` for programs with a picture behind everything and menus of their own:**
   `Ui::backdrop` hands over every pixel of the screen to draw behind the interface (a game's
   view), including the cells a scaled interface leaves over at the edges; `Ui::option_row`

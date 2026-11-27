@@ -60,6 +60,7 @@ every frame; the rest is terminal text.*
 | **Showing work** | `progress`, `spinner`. |
 | **Smaller parts** | `seek_bar` (a thin bar to seek along, drawn in pixels, with stretches under it for what has loaded), `cycler` (a value to step through between two arrows), `breadcrumbs` (the parts of a path, each to press), `key_hints` (the keys a screen answers to, which also work as buttons), `disc` (a round mark), `text_in_font` (a line in any `trend-text` font), `option_row` (a row of a menu the program moves through itself, by a game controller or its own keys: a name, its value, picked out when chosen). |
 | **Thumbnails and media** | Not here: [`trend-ui-media`](../ui-media/) adds pictures loaded in the background and zones for an image, a 3D model, an animation or a video. |
+| **Motion** | `animated` and `entering` make whatever is drawn inside them slide in from a side, fade up, or both, and `Motion::bounce` lands it with an overshoot: past where it belongs, back out, in past it once more by less, then onto it. `animated` plays the way out too. `animate` eases a number to its target and `presence` gives the raw progress for a motion of your own. Menus, dialogs, tips and messages arrive this way when the theme asks: `Theme::dark().with_motion(Motions::lively())` (or `gentle()`); they do not move by default. |
 | **Theme** | `Theme::dark()`, `Theme::light()`, and `.ascii()` for terminals without box-drawing characters. Every colour and character is a public field. `ui.set_theme` changes it while running. |
 | **A larger interface** | `UiState::set_scale(n)` lays everything out on a coarser grid, each cell `n` terminal cells each way, and draws its text as pixels in the built-in font: for a terminal zoomed far out to show finer pictures, where terminal text is too small to read. Nothing else in the program changes. `readable_scale` gives the least `n` that draws every letter whole. |
 | **The loop** | `App` enters the terminal, feeds the events in, calls you once a frame and restores the terminal: `App::new().title(..).theme(..).encoder(Sextant).frames_per_second(60).run(\|ui\| ..)`. |
@@ -67,6 +68,43 @@ every frame; the rest is terminal text.*
 What a widget must remember between frames lives in a small struct you own: `ListState`,
 `TableState`, `TreeState`, `GridState`, `TextState`, or just a `bool`, an `f32`, a `usize`. The
 kit keeps which widget has the keyboard and what is open.
+
+## Motion
+
+Draw a thing where it belongs, inside `animated` or `entering`, and it is moved and faded on
+its way there. Nothing else about it changes: it still hears the mouse and the keys.
+
+```rust
+use trend_ui::{Motion, Side};
+
+// A side panel that slides in from the left, fades up, and lands with a bounce:
+// past where it belongs, back out, in past it once more by less, then onto it.
+let side = ui.area().take_left(30);
+ui.animated("places", open, Motion::bounce(Side::Left).with_fade(), side, |ui| {
+    let inside = ui.panel(side, "Places");
+    ui.list(inside, "places", &names, &mut picked);
+});
+```
+
+While `open` is false it leaves the way it came, without the bounce, and then is no longer
+drawn. `Motion::slide(side)`, `Motion::fade()` and `Motion::bounce(side)` are the starting
+points; `.with_fade()`, `.with_ease(..)`, `.lasting(millis)` and `.within()` (it stays inside
+its own rectangle, like a menu coming out of its bar) change them. The kit's own menus,
+dialogs, tips and messages arrive with a motion once the theme has one:
+
+```rust
+let theme = Theme::dark().with_motion(Motions::lively());
+```
+
+![A panel sliding in from the right, going past its place, back out, in once more, and settling; then leaving](../../docs/images/ui-motion.gif)
+
+*The gallery's details drawer with `Motion::bounce(Side::Right).with_fade()`.*
+
+A motion needs frames to be seen. `App` draws all the time. A loop of your own that draws
+only when something happens should keep drawing while `UiState::is_animating()` is true. A
+slide moves a whole cell at a time, which is the smallest step a terminal has, so a bounce is
+made large enough for each swing to show. Over a picture a fade comes up from the theme's
+background, because a cell cannot be seen through.
 
 ## Keyboard and mouse
 

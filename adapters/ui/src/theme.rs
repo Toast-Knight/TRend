@@ -2,6 +2,8 @@
 
 use trend::Color;
 
+use crate::motion::Motions;
+
 /// The characters widgets are drawn with. [`Glyphs::UNICODE`] uses box-drawing characters;
 /// [`Glyphs::ASCII`] uses only what every terminal and font has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,6 +104,9 @@ pub struct Theme {
     /// The border of whatever has the keyboard.
     pub focus: Color,
     pub glyphs: Glyphs,
+    /// How menus, dialogs, tips and messages arrive. Nothing moves unless asked to: see
+    /// [`Self::with_motion`].
+    pub motion: Motions,
 }
 
 impl Theme {
@@ -117,6 +122,7 @@ impl Theme {
             hover: Color::rgb(48, 53, 63),
             focus: Color::rgb(127, 180, 255),
             glyphs: Glyphs::UNICODE,
+            motion: Motions::none(),
         }
     }
 
@@ -132,6 +138,7 @@ impl Theme {
             hover: Color::rgb(226, 229, 235),
             focus: Color::rgb(29, 111, 214),
             glyphs: Glyphs::UNICODE,
+            motion: Motions::none(),
         }
     }
 
@@ -139,6 +146,13 @@ impl Theme {
     /// characters.
     pub const fn ascii(mut self) -> Self {
         self.glyphs = Glyphs::ASCII;
+        self
+    }
+
+    /// The same theme with its floating parts arriving as `motion` says:
+    /// [`Motions::gentle`] for short fades and slides, [`Motions::lively`] for a bounce.
+    pub const fn with_motion(mut self, motion: Motions) -> Self {
+        self.motion = motion;
         self
     }
 }

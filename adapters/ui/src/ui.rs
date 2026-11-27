@@ -103,6 +103,8 @@ pub struct Ui<'a, E: CellEncoder> {
     pub(crate) open_seen: bool,
     /// A backdrop was drawn: the cells left over by a scaled interface are its, too.
     pub(crate) backdrop: bool,
+    /// How solid what is being made is: 1 as a rule, less while something fades in or out.
+    pub(crate) fade: f32,
 }
 
 fn name_hash(kind: &str, name: &str) -> u64 {
@@ -150,6 +152,7 @@ impl<'a, E: CellEncoder> Ui<'a, E> {
             reveal: None,
             open_seen: false,
             backdrop: false,
+            fade: 1.0,
         }
     }
 }
@@ -206,7 +209,7 @@ impl<E: CellEncoder> Ui<'_, E> {
 
     /// Seconds since the interface's state was made: something to animate by.
     pub fn time(&self) -> f32 {
-        self.state.started.elapsed().as_secs_f32()
+        self.state.now()
     }
 
     /// Shows a short message at the bottom of the screen for a few seconds.
@@ -517,14 +520,22 @@ impl<E: CellEncoder> Ui<'_, E> {
     /// sit on whatever it was put on.
     pub fn behind(&self, rect: Rect) -> Color {
         let shown = self.visible(rect);
-        if !shown.is_empty() {
-            for layer in self.layers[..=self.layer].iter().rev() {
-                for op in layer.iter().rev() {
-                    if let Op::Fill(area, color) = op
-                        && area.contains(shown.x, shown.y)
-                    {
-                        return *color;
-                    }
+        if shown.is_empty() {
+            self.theme.background
+        } else {
+            self.under(shown.x, shown.y)
+        }
+    }
+
+    /// The colour already on the screen at a cell: the last fill to cover it, or the theme's
+    /// background.
+    pub(crate) fn under(&self, x: u16, y: u16) -> Color {
+        for layer in self.layers[..=self.layer].iter().rev() {
+            for op in layer.iter().rev() {
+                if let Op::Fill(area, color) = op
+                    && area.contains(x, y)
+                {
+                    return *color;
                 }
             }
         }
@@ -532,6 +543,11 @@ impl<E: CellEncoder> Ui<'_, E> {
     }
 
     pub(crate) fn push(&mut self, op: Op) {
+        let op = if self.fade < 1.0 {
+            self.fade_op(op)
+        } else {
+            op
+        };
         self.layers[self.layer].push(op);
     }
 
@@ -771,19 +787,23 @@ impl<E: CellEncoder> Ui<'_, E> {
         if self.state.toasts.is_empty() {
             return;
         }
-        let messages: Vec<String> = self
+        // Each message with how long it has been up.
+        let now = self.state.now();
+        let messages: Vec<(String, f32)> = self
             .state
             .toasts
             .iter()
-            .map(|(message, _)| message.clone())
+            .map(|(message, since)| (message.clone(), (now - since).max(0.0)))
             .collect();
         let area = self.area;
         let theme = self.theme;
+        let motion = theme.motion.toast;
+        let stays = crate::state::TOAST.as_secs_f32();
         self.layers.push(Vec::new());
         self.layer = self.layers.len() - 1;
         self.clip = area;
         self.shift = (0, 0);
-        for (line, message) in messages.iter().rev().enumerate() {
+        for (line, (message, age)) in messages.iter().rev().enumerate() {
             let wide = (width_of(message) as u16 + 4).min(area.width);
             let Some(y) = area
                 .bottom()
@@ -793,13 +813,28 @@ impl<E: CellEncoder> Ui<'_, E> {
                 break;
             };
             let spot = Rect::new(area.x + (area.width - wide) / 2, y, wide, 1);
-            self.fill(spot, theme.text);
-            self.text_aligned(
-                spot.inset_by(1, 0),
-                message,
-                TextStyle::new(theme.background).with_attributes(Cell::BOLD),
-                Align::Center,
-            );
+            // It arrives by its motion and leaves by it too, in the last of its time.
+            let length = f32::from(motion.millis.max(1)) / 1000.0;
+            let leaving = stays - age < length;
+            let along = if motion.is_none() {
+                1.0
+            } else if leaving {
+                ((stays - age) / length).clamp(0.0, 1.0)
+            } else {
+                (age / length).clamp(0.0, 1.0)
+            };
+            if along < 1.0 {
+                self.state.animating = true;
+            }
+            self.drawn(along, !leaving, motion, spot, |ui| {
+                ui.fill(spot, theme.text);
+                ui.text_aligned(
+                    spot.inset_by(1, 0),
+                    message,
+                    TextStyle::new(theme.background).with_attributes(Cell::BOLD),
+                    Align::Center,
+                );
+            });
         }
     }
 }
