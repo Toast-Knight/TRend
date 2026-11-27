@@ -1,11 +1,122 @@
 # trend-ui
 
 An optional interface kit for TRend: layout, a theme, and widgets that share the screen with
-live pictures. It is for programs that want lists, buttons and text fields *around* what TRend
-draws: a file browser with previews, a player with its controls, a model viewer with settings.
+live pictures. It is for programs that want lists, tables, menus and text fields *around* what
+TRend draws: a file browser with previews, a player with its controls, a model viewer with
+settings, a dashboard with charts.
 
 Every frame you say what is on the screen, and each widget tells you at once what the person
 did with it. There are no callbacks and no widget tree to keep in step with your data.
+
+```rust
+use trend_ui::prelude::*;
+
+fn main() -> Result<(), AppError> {
+    let names = ["Red", "Green", "Blue"];
+    let colors = [[220, 60, 50, 255], [60, 180, 80, 255], [60, 110, 230, 255]];
+    let mut picked = ListState::default();
+    App::new().title("Colours").run(|ui| {
+        let [side, main] = ui.area().columns([Size::Cells(20), Size::Fill(1)]);
+        let inside = ui.panel(side, "Colours");
+        ui.list(inside, "colours", &names, &mut picked);
+        // Pixels, in the same layout as everything else.
+        ui.picture(main.inset(1), |mut pixels| pixels.clear(colors[picked.selected]));
+        if ui.pressed(Key::Esc) {
+            return Flow::Quit;
+        }
+        Flow::Continue
+    })
+}
+```
+
+`cargo run --release -p trend-ui --example gallery` shows every widget in one program.
+
+![The gallery example: a menu bar, a tree, tabs, a planet drawn live under its name in large letters, and a row of controls](../../docs/images/ui-gallery.png)
+
+*The `gallery` example in a 120 × 32 terminal. The planet and its name are drawn into pixels
+every frame; the rest is terminal text.*
+
+![The gallery's Charts tab: a bar chart, a line chart of two live waves, large text and a sparkline](../../docs/images/ui-gallery-charts.png)
+
+*Charts are pixels too, so they are as fine as the surface's encoder allows.*
+
+![A dialog asking whether to delete a note, over the Notes tab, with a passing message at the bottom](../../docs/images/ui-gallery-dialog.png)
+
+*A dialog over the rest, which waits for it, and a toast.*
+
+## What is in it
+
+| | |
+| --- | --- |
+| **Layout** | `Rect` is a rectangle of cells. Split it with `rows` and `columns` (`Size::Cells`, `Size::Percent`, `Size::Fill`), or `rows_of`, `columns_of` and `grid` when the count is not fixed; cut pieces off with `take_top`, `take_bottom`, `take_left`, `take_right`; shrink it with `inset`; centre something with `centered`. Every widget is given the rectangle it fills. `splitter` puts a divider between two parts that the person can drag. |
+| **Words** | `label`, `hint`, `heading`, `paragraph` (wrapped), `text_view` (wrapped and scrolling), `separator`, `text` and `text_aligned` with any style. |
+| **Boxes** | `panel` draws a border with a title and returns the rectangle inside it. `fill` colours a rectangle. `scroll_area` holds anything taller than it is: widgets, text and pictures inside it scroll and are cut at its edges. `clipped` cuts without scrolling. |
+| **Things to press and set** | `button`, `checkbox`, `radio`, `toggle`, `slider`, `stepper` (a whole number with − and +), `select` (a drop-down), `tabs`. |
+| **Things to pick from** | `list`; `table` with headings that record sorting; `tree` with branches that fold; `grid` of equal cells you draw yourself (thumbnails, swatches). All scroll, with a scroll bar that drags. |
+| **Things to type in** | `text_field` (one line) and `text_area` (many). Both select with Shift or by dragging, copy, cut and paste, and jump by words. |
+| **Things on top** | `menu_bar`, `context_menu` (at a right click), `popup`, `modal`, `dialog` (a question with buttons), `tooltip`, and `toast` for a message that goes away by itself. |
+| **Pictures** | `picture` hands you the pixels behind a rectangle to draw anything on; `canvas` does the same and says where the whole drawing lies when part is scrolled out of view; `image` fits a picture into a rectangle (`Fit::Contain`, `Cover`, `Stretch`). Text and widgets made afterwards can sit on top. |
+| **Charts and big text** | `sparkline`, `line_chart` (a scale and a legend), `bar_chart` (says which bar is pointed at), and `big_text` in the built-in pixel font. All are drawn in pixels, on the colour of whatever they were put on. |
+| **Showing work** | `progress`, `spinner`. |
+| **Theme** | `Theme::dark()`, `Theme::light()`, and `.ascii()` for terminals without box-drawing characters. Every colour and character is a public field. `ui.set_theme` changes it while running. |
+| **The loop** | `App` enters the terminal, feeds the events in, calls you once a frame and restores the terminal: `App::new().title(..).theme(..).encoder(Sextant).frames_per_second(60).run(\|ui\| ..)`. |
+
+What a widget must remember between frames lives in a small struct you own: `ListState`,
+`TableState`, `TreeState`, `GridState`, `TextState`, or just a `bool`, an `f32`, a `usize`. The
+kit keeps which widget has the keyboard and what is open.
+
+## Keyboard and mouse
+
+- **Tab** and **Shift+Tab** move the keyboard from widget to widget, in the order they were
+  made, and a scrolled area moves to show where it landed. **Enter** or **Space** presses what
+  has it. Lists, tables, trees, grids, sliders, steppers, tabs and text views use the arrow
+  keys, Page Up, Page Down, Home and End. In a tree, Right opens a branch and Left closes it.
+- **The mouse** clicks, double-clicks (which chooses in a list, table, tree or grid), drags
+  sliders, dividers and scroll bars, selects text, and scrolls with the wheel. The right button
+  opens a `context_menu`.
+- **Menus:** click a title, or give the bar the keyboard and press Enter or Down. Left and
+  Right change menus, Up and Down move, Enter chooses, Esc closes. A line of `"-"` is a divider.
+- **Text:** Shift with the arrows, Home or End selects; Ctrl+A selects everything; Ctrl+C,
+  Ctrl+X and Ctrl+V copy, cut and paste; Ctrl+Left and Ctrl+Right jump by words. What is copied
+  stays in the kit's own clipboard and, under `App`, is also sent to the system clipboard on
+  terminals that accept it (OSC 52). Pasting from the system clipboard is the terminal's own
+  paste, which arrives as typing.
+- **Keys no widget used are yours.** `ui.pressed(Key::Esc)` asks for one, `ui.shortcut(Key::Char('s'))`
+  for one with Control, and `ui.keys()` lists the rest. A text field with the keyboard takes
+  letters, so ask for single-letter shortcuts after the widgets are made.
+- **Your own clickable things:** `ui.clicked(rect)`, `ui.double_clicked(rect)`,
+  `ui.right_clicked(rect)`, `ui.hovered(rect)` and `ui.scrolled(rect)` work on any rectangle,
+  such as a picture.
+- **Switching off:** widgets made inside `ui.disabled(true, |ui| ..)` are drawn muted and ignore
+  everything. `ui.focus_next()` hands the keyboard to the next widget made.
+
+## What lies over what
+
+Menus, drop-downs, pop-ups, dialogs, tips and toasts are drawn on layers above the rest, in the
+order they are made. What a layer covers stops hearing the mouse there; under a `modal` or a
+`dialog` nothing hears anything, keys included, until it is gone. A dialog is made every frame
+for as long as it should stay:
+
+```rust
+# use trend_ui::prelude::*;
+# fn frame<E: trend::CellEncoder>(ui: &mut Ui<'_, E>, asking: &mut bool) {
+if *asking {
+    match ui.dialog("Delete", "Delete the file? This cannot be undone.", &["Delete", "Cancel"]) {
+        Some(0) => { /* delete it */ *asking = false; }
+        Some(_) => *asking = false, // Cancel, or Esc
+        None => {}
+    }
+}
+# }
+```
+
+The cover takes effect from the frame after the layer first appears, because a widget hears its
+input when it is made and the layers above it are made later.
+
+## A loop of your own
+
+`App` is a convenience. The kit itself needs only every event passed to `UiState::handle` and a
+`Surface` to draw on, so it fits a program that already has its own loop:
 
 ```rust
 use trend_term::prelude::*;
@@ -16,8 +127,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut surface = session.surface(Sextant)?;
     let (mut state, theme) = (UiState::new(), Theme::dark());
     let mut clock = FrameClock::new(30);
-    let names = ["Red", "Green", "Blue"];
-    let mut picked = ListState::default();
     loop {
         while let Some(event) = session.poll_now()? {
             if let Event::Resize(viewport) = event {
@@ -26,13 +135,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             state.handle(&event);
         }
         let mut ui = state.frame(&mut surface, &theme);
-        let [side, main] = ui.area().columns([Size::Cells(20), Size::Fill(1)]);
-        let inside = ui.panel(side, "Colours");
-        ui.list(inside, "colours", &names, &mut picked);
-        // Pixels, in the same layout as everything else.
-        let color = [[220, 60, 50, 255], [60, 180, 80, 255], [60, 110, 230, 255]][picked.selected];
-        ui.picture(main.inset(1), |mut pixels| pixels.clear(color));
-        let quit = ui.pressed(Key::Esc);
+        let quit = ui.button(ui.area().centered(10, 1), "Quit").clicked;
         ui.finish()?;
         session.present(&mut surface)?;
         if quit {
@@ -43,66 +146,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`cargo run --release -p trend-ui --example gallery` shows every widget beside a picture that is
-drawn live.
-
-![The gallery example: a list, tabs, a live picture with a caption on it, checkboxes, a slider and buttons](../../docs/images/ui-gallery.png)
-
-*The `gallery` example in a 120 × 30 terminal. The planet is drawn into pixels every frame; the
-rest is terminal text.*
-
-## What is in it
-
-| | |
-| --- | --- |
-| **Layout** | `Rect` is a rectangle of cells. Split it with `rows` and `columns` (`Size::Cells`, `Size::Percent`, `Size::Fill`), cut pieces off with `take_top`, `take_bottom`, `take_left`, `take_right`, shrink it with `inset`, centre something with `centered`. Every widget is given the rectangle it fills. |
-| **Text** | `label`, `hint`, `heading`, `paragraph` (wrapped), `separator`, and `text` with any style. |
-| **Boxes** | `panel` draws a border with a title and returns the rectangle inside it. `fill` colours a rectangle. |
-| **Controls** | `button`, `checkbox`, `slider`, `tabs`, `progress`. |
-| **Lists and text** | `list` (selection, scrolling, a scroll bar), `text_field` (one line, with a cursor), `text_view` (wrapped text that scrolls). |
-| **Pictures** | `picture` hands you the pixels behind a rectangle to draw anything on; `image` fits a picture into one (`Fit::Contain`, `Cover`, `Stretch`). Text and widgets made afterwards can sit on top. |
-| **Theme** | `Theme::dark()`, `Theme::light()`, and `.ascii()` for terminals without box-drawing characters. Every colour and character is a public field. |
-
-What a widget must remember between frames lives in a small struct you own: `ListState`,
-`TextState`, a `bool`, an `f32`, a `usize`. The kit keeps only which widget has the keyboard.
-
-## Keyboard and mouse
-
-Pass every event to `UiState::handle`.
-
-- **Tab** and **Shift+Tab** move the keyboard from widget to widget, in the order they were
-  made. **Enter** or **Space** presses what has it. Lists, sliders, tabs and text views use the
-  arrow keys, Page Up, Page Down, Home and End.
-- **The mouse** clicks buttons and tabs, selects in lists (a click on the selected item chooses
-  it), drags sliders, places the cursor in a text field, and scrolls with the wheel. Turn it on
-  with `SessionOptions::new().with_mouse(true)`.
-- **Keys no widget used are yours.** `ui.pressed(Key::Esc)` asks for one; `ui.keys()` lists the
-  rest, for shortcuts with Control or Alt. A text field with the keyboard takes letters, so ask
-  for single-letter shortcuts after the widgets are made.
-- **Your own clickable things:** `ui.clicked(rect)`, `ui.hovered(rect)` and `ui.scrolled(rect)`
-  work on any rectangle, such as a picture.
+There, `state.take_copied()` gives what was copied (for the system clipboard, with
+`clipboard_sequence`) and `state.take_theme()` a theme asked for with `ui.set_theme`.
 
 ## How a frame is put together
 
-`picture` and `image` draw into the surface's pixels straight away. Everything else is noted
-down. `finish` encodes only the rectangles that hold pictures, then writes the fills and text
-over the cells in the order they were made, so a panel made before a picture does not cover it
-and a caption made after it sits on top. The surface then presents only the cells that changed,
-as it always does.
+`picture`, `canvas`, `image`, the charts and `big_text` draw into the surface's pixels straight
+away. Everything else is noted down. `finish` encodes only the rectangles that hold pictures,
+then writes the fills and text over the cells layer by layer, in the order they were made, so a
+panel made before a picture does not cover it and a caption made after it sits on top. The
+surface then presents only the cells that changed, as it always does.
 
 How many pixels a cell has depends on the surface's encoder (`HalfBlock` 1 × 2, `Quadrant`
 2 × 2, `Sextant` 2 × 3, `Braille` 2 × 4), and the pixels are not square: `ui.spec().pixel_aspect()`
 gives their shape. `image` allows for it.
 
-## What it does not do yet
+## What it does not do
 
-- **Nothing overlaps.** There are no pop-ups, menus or dialogs, and a click goes to every widget
-  whose rectangle contains it.
-- **One line per text field**, with no selection, copy or paste.
-- **No tables, trees or grids of pictures.** A list is lines of text.
-- **Text is terminal text**, one cell per character. Large text drawn as pixels is what
-  `trend-text` is for; the two are not joined up yet.
-- **Hovering needs the terminal to report movement**, which most only do while a button is held.
+- **Layout is yours.** There is no automatic sizing: you cut the rectangles, and a widget is as
+  big as the one it is given. Text that does not fit is cut with `…`.
+- **A text area does not wrap** its lines; a long one scrolls sideways.
+- **A table does not sort.** It records which heading was clicked and shows the arrow; putting
+  the rows in order is the program's job (the gallery shows how).
+- **A menu has one level**: no menus inside menus.
+- **`big_text` uses the built-in pixel font**: printable ASCII and a few symbols, in whole
+  steps of size. For other fonts, draw with `trend-text` inside a `picture`.
+- **Hovering** (tips, lit rows, menus that follow the pointer) needs the terminal to report
+  plain movement. Most do; a few only report it while a button is held.
+- **Windows has not been run yet.** Everything here was tested on Linux, in tests that need no
+  terminal and by driving the gallery in a pseudo-terminal.
 
-It depends on `trend` and on `trend-term` for the event types. It never touches the terminal
-itself: everything it does ends up as cells on a `Surface`.
+It depends on `trend`, on `trend-term` for the events and for `App`, and on `trend-text` for
+`big_text` (the default feature `big-text`; turn it off to drop that dependency). Apart from
+`App`, nothing in it touches the terminal: everything ends up as cells on a `Surface`.

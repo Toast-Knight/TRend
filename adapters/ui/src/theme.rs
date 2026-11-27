@@ -24,6 +24,12 @@ pub struct Glyphs {
     pub knob: char,
     /// Shown where text was cut to fit.
     pub ellipsis: char,
+    /// Beside a table column sorted smallest first, and largest first.
+    pub ascending: char,
+    pub descending: char,
+    /// Beside a tree branch that is closed, and one that is open (also on drop-downs).
+    pub closed: char,
+    pub opened: char,
 }
 
 impl Glyphs {
@@ -41,6 +47,10 @@ impl Glyphs {
         bar_empty: '─',
         knob: '●',
         ellipsis: '…',
+        ascending: '▲',
+        descending: '▼',
+        closed: '▸',
+        opened: '▾',
     };
 
     pub const ASCII: Self = Self {
@@ -57,6 +67,10 @@ impl Glyphs {
         bar_empty: '-',
         knob: 'O',
         ellipsis: '~',
+        ascending: '^',
+        descending: 'v',
+        closed: '+',
+        opened: '-',
     };
 }
 

@@ -1,74 +1,11 @@
-//! The widgets, driven without a terminal: events go in, and the cells are read back.
+//! The plain widgets, driven without a terminal: events go in, and the cells are read back.
 
-use trend::{
-    Cell, Color, HalfBlock, PixelFormat, PixelFrameView, Surface, TerminalCapabilities,
-    TerminalColorMode, Viewport,
-};
+mod common;
+
+use common::*;
+use trend::{Cell, Color, PixelFormat, PixelFrameView};
 use trend_term::{Event, Key, KeyState, Modifiers, MouseAction, MouseButton};
 use trend_ui::prelude::*;
-
-fn surface(width: u16, height: u16) -> Surface<HalfBlock> {
-    let capabilities = TerminalCapabilities {
-        color: TerminalColorMode::TrueColor,
-        unicode: true,
-    };
-    Surface::new(HalfBlock, Viewport { width, height }, capabilities).unwrap()
-}
-
-fn key(key: Key) -> Event {
-    Event::Key {
-        key,
-        modifiers: Modifiers::default(),
-        state: KeyState::Press,
-    }
-}
-
-fn shift(key: Key) -> Event {
-    Event::Key {
-        key,
-        modifiers: Modifiers {
-            shift: true,
-            ..Modifiers::default()
-        },
-        state: KeyState::Press,
-    }
-}
-
-fn mouse(action: MouseAction, column: u16, row: u16) -> Event {
-    Event::Mouse {
-        action,
-        column,
-        row,
-        modifiers: Modifiers::default(),
-    }
-}
-
-fn click(state: &mut UiState, column: u16, row: u16) {
-    state.handle(&mouse(MouseAction::Down(MouseButton::Left), column, row));
-    state.handle(&mouse(MouseAction::Up(MouseButton::Left), column, row));
-}
-
-fn typed(state: &mut UiState, text: &str) {
-    for letter in text.chars() {
-        state.handle(&key(Key::Char(letter)));
-    }
-}
-
-/// The characters of one row of cells.
-fn row(surface: &Surface<HalfBlock>, y: u16) -> String {
-    surface
-        .cells()
-        .view()
-        .row(y)
-        .iter()
-        .filter(|cell| cell.glyph != Cell::WIDE_TAIL)
-        .map(|cell| char::from_u32(cell.glyph).unwrap_or('?'))
-        .collect()
-}
-
-fn cell(surface: &Surface<HalfBlock>, x: u16, y: u16) -> Cell {
-    surface.cells().view().row(y)[usize::from(x)]
-}
 
 #[test]
 fn text_lands_where_its_rectangle_is_and_is_cut_to_fit() {
