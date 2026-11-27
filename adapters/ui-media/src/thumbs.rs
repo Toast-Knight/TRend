@@ -175,6 +175,9 @@ impl<K: Clone + Eq + Hash + Send + 'static> Thumbnails<K> {
 
     fn keep(&mut self, key: K, picture: Option<PixelBuffer>) {
         self.forget(&key);
+        // Arriving counts as being used: of pictures that came one after another and were
+        // never drawn, the latest is the last to go.
+        self.tick += 1;
         let entry = match picture {
             Some(picture) => {
                 self.bytes += weight(&picture);
