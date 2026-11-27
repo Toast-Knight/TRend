@@ -17,6 +17,8 @@ terminal cells or ANSI bytes.
 | `trend-term` | `adapters/term/` | Terminal session: enter and restore, size and resize, keys, mouse, timed frame writes, a ready-made `Surface`, and a frame clock. See its [README](../adapters/term/README.md) |
 | `trend-3d` | `adapters/3d/` | Dependency-free software 3D: model loading, materials, environments, cameras. See its [README](../adapters/3d/README.md) |
 | `trend-text` | `adapters/text/` | Dependency-free scaled text drawn as pixels. See its [README](../adapters/text/README.md) |
+| `trend-ui-media` | `adapters/ui-media/` | Thumbnails and render zones for `trend-ui`: background-loaded pictures, and areas that show an image, a 3D model or playing media. See its [README](../adapters/ui-media/README.md) |
+| `trend-audio` | `adapters/audio/` | Basic sound, kept outside the workspace: WAV and tones, a mixer, the system output behind a feature. See its [README](../adapters/audio/README.md) |
 | `trend-ui` | `adapters/ui/` | Interface kit: layout, a theme, widgets from buttons to tables, menus and dialogs, charts, and a one-call program loop, all beside live pictures. See its [README](../adapters/ui/README.md) |
 
 ## Core Rust API

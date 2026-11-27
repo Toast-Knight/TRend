@@ -1,5 +1,7 @@
 # Rust and packaged build output
 /target/
+/adapters/audio/target/
+/adapters/audio/Cargo.lock
 /dist/
 /android-ndk-*/
 *.pdb

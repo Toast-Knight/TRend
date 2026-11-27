@@ -101,6 +101,7 @@ mod app;
 mod basic;
 mod edit;
 mod layout;
+mod more;
 mod overlay;
 mod picture;
 mod rows;
@@ -114,6 +115,7 @@ mod ui;
 pub use app::{App, AppError, Flow, clipboard_sequence};
 pub use edit::{TextResponse, TextState};
 pub use layout::{Rect, Size};
+pub use more::Stretch;
 pub use overlay::Menu;
 pub use picture::{Fit, Series, Whole};
 pub use rows::{
@@ -124,6 +126,8 @@ pub use scaled::readable_scale;
 pub use state::{KeyPress, UiState};
 pub use text::{Align, width_of, wrap};
 pub use theme::{Glyphs, Theme};
+/// The fonts [`Ui::text_in_font`] draws with.
+pub use trend_text::Font;
 pub use ui::{MouseInput, Response, Ui};
 
 /// The names a program using the kit needs: `use trend_ui::prelude::*;`.

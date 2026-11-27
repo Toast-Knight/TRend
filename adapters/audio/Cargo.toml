@@ -1,0 +1,27 @@
+[package]
+name = "trend-audio"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "A basic, optional sound adapter for TRend programs: WAV files and generated tones, a small mixer, and the system's output behind a feature"
+license = "Apache-2.0"
+repository = "https://github.com/Toast-Knight/TRend"
+keywords = ["audio", "sound", "wav", "mixer", "terminal"]
+categories = ["multimedia::audio"]
+publish = false
+
+[features]
+# The system's sound output, through cpal. Off by default: without it the crate has no
+# dependencies and still decodes and mixes, into buffers of your own.
+device = ["dep:cpal"]
+
+[dependencies]
+cpal = { version = "0.15", optional = true }
+
+# Standalone: not a member of the TRend workspace this folder sits inside, so the workspace's
+# builds never need a sound library.
+[workspace]
+
+[[example]]
+name = "beep"
+required-features = ["device"]

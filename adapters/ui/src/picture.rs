@@ -377,54 +377,9 @@ impl<E: CellEncoder> Ui<'_, E> {
     /// Text drawn in pixels with the built-in pixel font, as large as fits `rect` in whole
     /// steps: for a clock, a score or a title. One line; printable ASCII and a few symbols.
     /// Where even the smallest size does not fit, it is written as ordinary bold text.
+    /// [`Self::text_in_font`] does the same with a font of your own.
     pub fn big_text(&mut self, rect: Rect, text: &str, color: Color, align: Align) {
-        use trend_text::{Font, TextStyle as PixelStyle, draw_text};
-        if rect.is_empty() {
-            return;
-        }
-        let grid = self.cell_pixels();
-        let room = (
-            f32::from(rect.width) * grid.0 as f32,
-            f32::from(rect.height) * grid.1 as f32,
-        );
-        let font = Font::pixel();
-        let smallest = font.measure(
-            text,
-            &PixelStyle::new(font.fit(text, room.0, room.1), [0; 4]),
-        );
-        if smallest.width > room.0 || smallest.height > room.1 {
-            let line = Rect::new(rect.x, rect.y + (rect.height - 1) / 2, rect.width, 1);
-            let style = TextStyle::new(color).with_attributes(trend::Cell::BOLD);
-            return self.text_aligned(line, text, style, align);
-        }
-        let background = rgba(self.behind(rect));
-        self.canvas(rect, |mut pixels, whole| {
-            pixels.clear(background);
-            if text.is_empty() || whole.width == 0 || whole.height == 0 {
-                return;
-            }
-            let font = Font::pixel();
-            let size = font.fit(text, whole.width as f32, whole.height as f32);
-            let style = PixelStyle::new(size, rgba(color));
-            let measured = font.measure(text, &style);
-            let spare = (whole.width as f32 - measured.width).max(0.0);
-            let x = match align {
-                Align::Left => 0.0,
-                Align::Center => (spare / 2.0).floor(),
-                Align::Right => spare,
-            };
-            let y = ((whole.height as f32 - measured.height) / 2.0)
-                .max(0.0)
-                .floor();
-            draw_text(
-                &mut pixels,
-                whole.x as f32 + x,
-                whole.y as f32 + y,
-                text,
-                &font,
-                &style,
-            );
-        });
+        self.text_in_font(rect, text, &trend_text::Font::pixel(), color, align);
     }
 }
 
