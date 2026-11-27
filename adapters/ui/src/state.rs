@@ -1,5 +1,6 @@
 //! What the interface remembers between frames.
 
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use trend::{CellEncoder, Surface};
@@ -57,7 +58,7 @@ pub(crate) struct RawMouse {
 const DOUBLE_CLICK: Duration = Duration::from_millis(450);
 
 /// How long a toast stays up.
-const TOAST: Duration = Duration::from_millis(2600);
+pub(crate) const TOAST: Duration = Duration::from_millis(2600);
 
 /// What the interface remembers between frames: what the person did since the last frame,
 /// which widget has the keyboard, and what is open. Keep one for the life of the program.
@@ -115,8 +116,37 @@ pub struct UiState {
     pub(crate) clipboard: String,
     copied: Option<String>,
     theme: Option<Theme>,
-    pub(crate) toasts: Vec<(String, Instant)>,
+    /// Each message with when it was shown, in the interface's seconds.
+    pub(crate) toasts: Vec<(String, f32)>,
     pub(crate) started: Instant,
+    /// A clock of the program's own, in place of the real one.
+    clock: Option<f32>,
+    /// How far along each named motion is.
+    pub(crate) motions: HashMap<u64, Presence>,
+    /// Numbers on their way to where they were last told to go.
+    pub(crate) tweens: HashMap<u64, Tween>,
+    /// Something was still moving in the frame being made, or the last one made.
+    pub(crate) animating: bool,
+}
+
+/// How far along a motion is, from 0 (gone) to 1 (here).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Presence {
+    pub along: f32,
+    /// When it was last asked about, in the interface's seconds.
+    pub last: f32,
+    /// It was asked about this frame. One that is not is forgotten, so that it plays again
+    /// the next time it appears.
+    pub seen: bool,
+}
+
+/// A number easing from one value to another.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Tween {
+    pub from: f32,
+    pub to: f32,
+    pub since: f32,
+    pub seen: bool,
 }
 
 impl Default for UiState {
@@ -159,6 +189,10 @@ impl UiState {
             theme: None,
             toasts: Vec::new(),
             started: Instant::now(),
+            clock: None,
+            motions: HashMap::new(),
+            tweens: HashMap::new(),
+            animating: false,
         }
     }
 
@@ -268,7 +302,8 @@ impl UiState {
 
     /// Shows a short message at the bottom of the screen for a few seconds.
     pub fn toast(&mut self, message: impl Into<String>) {
-        self.toasts.push((message.into(), Instant::now()));
+        let now = self.now();
+        self.toasts.push((message.into(), now));
         // The newest few are enough; a flood would cover the screen.
         let extra = self.toasts.len().saturating_sub(3);
         self.toasts.drain(..extra);
@@ -312,6 +347,26 @@ impl UiState {
         self.clipboard = text;
     }
 
+    /// Seconds since this was made, or what [`Self::set_clock`] last said.
+    pub(crate) fn now(&self) -> f32 {
+        self.clock
+            .unwrap_or_else(|| self.started.elapsed().as_secs_f32())
+    }
+
+    /// Sets the interface's clock by hand: from now on its time is `seconds`, until this is
+    /// called again. Motions and [`Ui::time`] go by it. For tests, and for recording frames
+    /// at a fixed rate whatever the machine's speed.
+    pub fn set_clock(&mut self, seconds: f32) {
+        self.clock = Some(seconds);
+    }
+
+    /// Whether anything in the last frame was still moving ([`Ui::animated`],
+    /// [`Ui::animate`], a floating part arriving). A program that draws only when something
+    /// happens should draw again while this is true.
+    pub const fn is_animating(&self) -> bool {
+        self.animating
+    }
+
     /// Starts a frame on `surface`. Make the widgets, then call [`Ui::finish`].
     pub fn frame<'a, E: CellEncoder>(
         &'a mut self,
@@ -343,9 +398,10 @@ impl UiState {
             self.focus = Some(self.order[next]);
             self.tabbed = true;
         }
-        let now = Instant::now();
+        let now = self.now();
         self.toasts
-            .retain(|(_, since)| now.duration_since(*since) < TOAST);
+            .retain(|(_, since)| now - *since < TOAST.as_secs_f32());
+        self.animating = false;
         Ui::begin(self, surface, theme)
     }
 
@@ -373,5 +429,10 @@ impl UiState {
         self.order = order;
         self.covers = covers;
         self.modal = modal;
+        // A motion nobody asked about this frame is over: its thing is no longer made.
+        self.motions
+            .retain(|_, motion| std::mem::take(&mut motion.seen));
+        self.tweens
+            .retain(|_, tween| std::mem::take(&mut tween.seen));
     }
 }

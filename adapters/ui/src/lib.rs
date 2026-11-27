@@ -102,6 +102,7 @@ mod basic;
 mod edit;
 mod layout;
 mod more;
+mod motion;
 mod overlay;
 mod picture;
 mod rows;
@@ -116,6 +117,7 @@ pub use app::{App, AppError, Flow, clipboard_sequence};
 pub use edit::{TextResponse, TextState};
 pub use layout::{Rect, Size};
 pub use more::Stretch;
+pub use motion::{Ease, Motion, Motions, Side};
 pub use overlay::Menu;
 pub use picture::{Fit, Series, Whole};
 pub use rows::{

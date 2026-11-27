@@ -114,8 +114,19 @@ impl<E: CellEncoder> Ui<'_, E> {
                 shown.height * scale,
             ))
             .ok()?;
+        // A picture that is fading is washed toward what was behind it.
+        let wash = (self.fade < 1.0).then(|| {
+            let under = self.under(shown.x, shown.y);
+            let cover = ((1.0 - self.fade) * 255.0).round() as u8;
+            [under.red, under.green, under.blue, cover]
+        });
         let mut all = self.surface.pixels_mut();
         let result = draw(all.sub(pixels).ok()?, whole);
+        if let Some(wash) = wash {
+            let mut over = all.sub(pixels).ok()?;
+            let (wide, tall) = (over.width(), over.height());
+            over.fill_rect(0, 0, wide, tall, wash);
+        }
         self.push(Op::Picture(shown));
         Some(result)
     }

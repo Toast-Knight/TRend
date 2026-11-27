@@ -9,6 +9,7 @@
 
 use trend::Sextant;
 use trend_ui::prelude::*;
+use trend_ui::{Ease, Motion, Motions, Side};
 
 struct Planet {
     name: &'static str,
@@ -120,7 +121,7 @@ const MENUS: [Menu<'static>; 3] = [
     },
     Menu {
         title: "View",
-        items: &["Switch theme", "-", "Spin", "Stars"],
+        items: &["Switch theme", "-", "Spin", "Stars", "-", "Details drawer"],
     },
     Menu {
         title: "Help",
@@ -174,9 +175,15 @@ struct Gallery {
     volume: f32,
     /// 0 for an interface of ordinary size, 1 for one drawn larger.
     large: usize,
+    /// How the floating parts arrive: 0 for at once, 1 for gently, 2 for with a bounce.
+    motion: usize,
     // On top
     about_open: bool,
     quitting: bool,
+    /// The drawer of details at the right is out.
+    drawer: bool,
+    /// It is still on the screen (it may be on its way back in).
+    drawer_showing: bool,
 }
 
 /// A lit ball with bands and a few stars behind it, straight into the pixels.
@@ -275,8 +282,11 @@ impl Gallery {
             locked: false,
             large: 0,
             volume: 0.6,
+            motion: 2,
             about_open: false,
             quitting: false,
+            drawer: false,
+            drawer_showing: false,
         }
     }
 
@@ -305,6 +315,7 @@ impl Gallery {
         } else {
             Color::rgb(red, green, blue)
         };
+        theme.motion = [Motions::none(), Motions::gentle(), Motions::lively()][self.motion.min(2)];
         theme
     }
 
@@ -338,6 +349,7 @@ impl Gallery {
             }
             Some((1, 2)) => self.spin = !self.spin,
             Some((1, 3)) => self.stars = !self.stars,
+            Some((1, 5)) => self.drawer = !self.drawer,
             Some((2, 0)) => self.about_open = true,
             _ => {}
         }
@@ -367,158 +379,171 @@ impl Gallery {
             &mut self.tab,
         );
         main.take_top(1);
-        match self.tab {
-            0 => {
-                let mut controls = main.take_bottom(3);
-                ui.big_text(
-                    main.take_top(4),
-                    &name.to_uppercase(),
-                    theme.accent,
-                    Align::Left,
-                );
-                let shape = {
-                    let aspect = ui.spec().pixel_aspect();
-                    aspect.width as f32 / aspect.height.max(1) as f32
-                };
-                let look = (self.turned, self.bands as f32, self.light);
-                ui.picture(main, |pixels| {
-                    planet(pixels, shape, color, look, self.stars);
-                });
-                ui.tooltip(main, "Right-click for more");
-                let spin = if self.spin { "Stop spinning" } else { "Spin" };
-                match ui.context_menu(
-                    main,
-                    "planet",
-                    &["Next planet", "Previous planet", "-", spin],
-                ) {
-                    Some(0) => self.choose(self.planet + 1),
-                    Some(1) => self.choose(self.planet + PLANETS.len() - 1),
-                    Some(3) => self.spin = !self.spin,
-                    _ => {}
-                }
-                controls.take_top(1);
-                let [spin, stars, speed] =
-                    controls
-                        .take_top(1)
-                        .columns([Size::Cells(11), Size::Cells(11), Size::Fill(1)]);
-                ui.toggle(spin, "Spin", &mut self.spin);
-                ui.checkbox(stars, "Stars", &mut self.stars);
-                let [label, bar] = speed.columns([Size::Cells(6), Size::Fill(1)]);
-                ui.label(label, "Speed");
-                ui.slider(bar.inset_by(1, 0), "speed", &mut self.speed);
-                let [bands, light, _] =
-                    controls
-                        .take_top(1)
-                        .columns([Size::Cells(22), Size::Cells(26), Size::Fill(1)]);
-                let [label, steps] = bands.columns([Size::Cells(6), Size::Fill(1)]);
-                ui.label(label, "Bands");
-                ui.stepper(steps.inset_by(1, 0), "bands", &mut self.bands, 0, 20);
-                let [label, choice] = light.columns([Size::Cells(7), Size::Fill(1)]);
-                ui.label(label.inset_by(1, 0), "Light");
-                ui.select(
-                    choice,
-                    "light",
-                    &["From left", "From right", "From above"],
-                    &mut self.light,
-                );
-            }
-            1 => {
-                let rows = (PLANETS.len() as u16 + 1).min(main.height.saturating_sub(4));
-                let columns = [
-                    Column::new("Planet", Size::Fill(1)),
-                    Column::new("Across (km)", Size::Cells(14)).right(),
-                    Column::new("Day (hours)", Size::Cells(14)).right(),
-                    Column::new("Year (days)", Size::Cells(14)).right(),
-                    Column::new("From Sun (Mkm)", Size::Cells(17)).right(),
-                ];
-                let order = &self.order;
-                let response = ui.table(
-                    main.take_top(rows),
-                    "facts",
-                    &columns,
-                    PLANETS.len(),
-                    &mut self.table,
-                    |row, column| {
-                        let planet = &PLANETS[order[row]];
-                        match column {
-                            0 => planet.name.to_string(),
-                            1 => grouped(planet.across),
-                            2 => grouped(planet.day),
-                            3 => grouped(planet.year),
-                            _ => grouped(planet.away),
-                        }
-                    },
-                );
-                if response.sorted
-                    && let Some((by, descending)) = self.table.sort
-                {
-                    // The table only says what was asked for; putting the rows in order is
-                    // done here.
-                    let key = |index: usize| -> f32 {
-                        let planet = &PLANETS[index];
-                        [0.0, planet.across, planet.day, planet.year, planet.away][by.min(4)]
+        // Changing tabs fades the new page in, when things are set to move. Naming the motion
+        // after the tab makes each change a new arrival.
+        let page = if self.motion == 0 {
+            Motion::none()
+        } else {
+            Motion::fade().lasting(160)
+        };
+        let tab = self.tab;
+        ui.entering(&format!("page {tab}"), page, main, |ui| {
+            match tab {
+                0 => {
+                    let mut controls = main.take_bottom(3);
+                    ui.big_text(
+                        main.take_top(4),
+                        &name.to_uppercase(),
+                        theme.accent,
+                        Align::Left,
+                    );
+                    let shape = {
+                        let aspect = ui.spec().pixel_aspect();
+                        aspect.width as f32 / aspect.height.max(1) as f32
                     };
-                    self.order.sort_by(|&a, &b| {
-                        let order = if by == 0 {
-                            PLANETS[a].name.cmp(PLANETS[b].name)
-                        } else {
-                            key(a).total_cmp(&key(b))
-                        };
-                        if descending { order.reverse() } else { order }
+                    let look = (self.turned, self.bands as f32, self.light);
+                    ui.picture(main, |pixels| {
+                        planet(pixels, shape, color, look, self.stars);
                     });
-                    self.choose(self.planet);
-                } else if response.changed {
-                    self.choose(self.order[self.table.selected]);
+                    ui.tooltip(main, "Right-click for more");
+                    let spin = if self.spin { "Stop spinning" } else { "Spin" };
+                    match ui.context_menu(
+                        main,
+                        "planet",
+                        &["Next planet", "Previous planet", "-", spin],
+                    ) {
+                        Some(0) => self.choose(self.planet + 1),
+                        Some(1) => self.choose(self.planet + PLANETS.len() - 1),
+                        Some(3) => self.spin = !self.spin,
+                        _ => {}
+                    }
+                    controls.take_top(1);
+                    let [spin, stars, speed] = controls.take_top(1).columns([
+                        Size::Cells(11),
+                        Size::Cells(11),
+                        Size::Fill(1),
+                    ]);
+                    ui.toggle(spin, "Spin", &mut self.spin);
+                    ui.checkbox(stars, "Stars", &mut self.stars);
+                    let [label, bar] = speed.columns([Size::Cells(6), Size::Fill(1)]);
+                    ui.label(label, "Speed");
+                    ui.slider(bar.inset_by(1, 0), "speed", &mut self.speed);
+                    let [bands, light, _] = controls.take_top(1).columns([
+                        Size::Cells(22),
+                        Size::Cells(26),
+                        Size::Fill(1),
+                    ]);
+                    let [label, steps] = bands.columns([Size::Cells(6), Size::Fill(1)]);
+                    ui.label(label, "Bands");
+                    ui.stepper(steps.inset_by(1, 0), "bands", &mut self.bands, 0, 20);
+                    let [label, choice] = light.columns([Size::Cells(7), Size::Fill(1)]);
+                    ui.label(label.inset_by(1, 0), "Light");
+                    ui.select(
+                        choice,
+                        "light",
+                        &["From left", "From right", "From above"],
+                        &mut self.light,
+                    );
                 }
-                main.take_top(1);
-                let inside = ui.panel(main, name);
-                ui.text_view(inside.inset_by(1, 0), "about", about, &mut self.about);
-            }
-            2 => {
-                let [left, right] = main.columns([Size::Fill(1), Size::Fill(1)]);
-                let mut left = ui.panel(left, "How wide each planet is");
-                let note = left.take_bottom(1);
-                let bars: Vec<(&str, f32)> = PLANETS
-                    .iter()
-                    .map(|planet| (&planet.name[..3], planet.across))
-                    .collect();
-                match ui.bar_chart(left, &bars, theme.accent) {
-                    Some(over) => ui.label(
-                        note,
-                        &format!(
-                            "{}: {} km",
-                            PLANETS[over].name,
-                            grouped(PLANETS[over].across)
+                1 => {
+                    let rows = (PLANETS.len() as u16 + 1).min(main.height.saturating_sub(4));
+                    let columns = [
+                        Column::new("Planet", Size::Fill(1)),
+                        Column::new("Across (km)", Size::Cells(14)).right(),
+                        Column::new("Day (hours)", Size::Cells(14)).right(),
+                        Column::new("Year (days)", Size::Cells(14)).right(),
+                        Column::new("From Sun (Mkm)", Size::Cells(17)).right(),
+                    ];
+                    let order = &self.order;
+                    let response = ui.table(
+                        main.take_top(rows),
+                        "facts",
+                        &columns,
+                        PLANETS.len(),
+                        &mut self.table,
+                        |row, column| {
+                            let planet = &PLANETS[order[row]];
+                            match column {
+                                0 => planet.name.to_string(),
+                                1 => grouped(planet.across),
+                                2 => grouped(planet.day),
+                                3 => grouped(planet.year),
+                                _ => grouped(planet.away),
+                            }
+                        },
+                    );
+                    if response.sorted
+                        && let Some((by, descending)) = self.table.sort
+                    {
+                        // The table only says what was asked for; putting the rows in order is
+                        // done here.
+                        let key = |index: usize| -> f32 {
+                            let planet = &PLANETS[index];
+                            [0.0, planet.across, planet.day, planet.year, planet.away][by.min(4)]
+                        };
+                        self.order.sort_by(|&a, &b| {
+                            let order = if by == 0 {
+                                PLANETS[a].name.cmp(PLANETS[b].name)
+                            } else {
+                                key(a).total_cmp(&key(b))
+                            };
+                            if descending { order.reverse() } else { order }
+                        });
+                        self.choose(self.planet);
+                    } else if response.changed {
+                        self.choose(self.order[self.table.selected]);
+                    }
+                    main.take_top(1);
+                    let inside = ui.panel(main, name);
+                    ui.text_view(inside.inset_by(1, 0), "about", about, &mut self.about);
+                }
+                2 => {
+                    let [left, right] = main.columns([Size::Fill(1), Size::Fill(1)]);
+                    let mut left = ui.panel(left, "How wide each planet is");
+                    let note = left.take_bottom(1);
+                    let bars: Vec<(&str, f32)> = PLANETS
+                        .iter()
+                        .map(|planet| (&planet.name[..3], planet.across))
+                        .collect();
+                    match ui.bar_chart(left, &bars, theme.accent) {
+                        Some(over) => ui.label(
+                            note,
+                            &format!(
+                                "{}: {} km",
+                                PLANETS[over].name,
+                                grouped(PLANETS[over].across)
+                            ),
                         ),
-                    ),
-                    None => ui.hint(note, "Point at a bar"),
+                        None => ui.hint(note, "Point at a bar"),
+                    }
+                    let [upper, lower] = right.rows([Size::Fill(3), Size::Fill(2)]);
+                    let inside = ui.panel(upper, "Two waves, drawn as they happen");
+                    ui.line_chart(
+                        inside,
+                        &[
+                            Series::new("the turn", &self.wave, theme.accent),
+                            Series::new("half as fast", &self.other, theme.focus),
+                        ],
+                    );
+                    let mut inside = ui.panel(lower, name);
+                    let [first, second] =
+                        inside.take_top(1).columns([Size::Fill(1), Size::Fill(1)]);
+                    ui.hint(first, "A day lasts");
+                    ui.hint(second, "The last few seconds");
+                    let [first, second] = inside.columns([Size::Fill(1), Size::Fill(1)]);
+                    ui.big_text(
+                        first,
+                        &format!("{}h", grouped(day)),
+                        theme.text,
+                        Align::Left,
+                    );
+                    let recent: Vec<f32> = self.wave.iter().map(|value| value + 1.0).collect();
+                    ui.sparkline(second, &recent, theme.accent);
                 }
-                let [upper, lower] = right.rows([Size::Fill(3), Size::Fill(2)]);
-                let inside = ui.panel(upper, "Two waves, drawn as they happen");
-                ui.line_chart(
-                    inside,
-                    &[
-                        Series::new("the turn", &self.wave, theme.accent),
-                        Series::new("half as fast", &self.other, theme.focus),
-                    ],
-                );
-                let mut inside = ui.panel(lower, name);
-                let [first, second] = inside.take_top(1).columns([Size::Fill(1), Size::Fill(1)]);
-                ui.hint(first, "A day lasts");
-                ui.hint(second, "The last few seconds");
-                let [first, second] = inside.columns([Size::Fill(1), Size::Fill(1)]);
-                ui.big_text(
-                    first,
-                    &format!("{}h", grouped(day)),
-                    theme.text,
-                    Align::Left,
-                );
-                let recent: Vec<f32> = self.wave.iter().map(|value| value + 1.0).collect();
-                ui.sparkline(second, &recent, theme.accent);
+                3 => self.notes(ui, main),
+                _ => self.settings(ui, main),
             }
-            3 => self.notes(ui, main),
-            _ => self.settings(ui, main),
-        }
+        });
 
         ui.fill(status, theme.panel);
         let mut status = status.inset_by(1, 0);
@@ -539,6 +564,42 @@ impl Gallery {
                 grouped(away)
             ),
         );
+
+        // A drawer of details that slides in from the right, lands with a bounce, and leaves
+        // the same way. It is made for as long as any of it is on the screen.
+        if self.drawer || self.drawer_showing {
+            let mut spot = body;
+            let spot = spot.take_right(36.min(body.width));
+            let motion = match self.motion {
+                0 => Motion::none(),
+                1 => Motion::slide(Side::Right).with_fade(),
+                _ => Motion::bounce(Side::Right).with_fade(),
+            };
+            let open = self.drawer;
+            let shown = ui.overlay(spot, false, |ui| {
+                ui.animated("drawer", open, motion, spot, |ui| {
+                    let mut inside = ui.panel(spot, name).inset_by(1, 0);
+                    let close = inside.take_bottom(1);
+                    inside.take_bottom(1);
+                    inside.take_top(1);
+                    let used = ui.paragraph(inside, about);
+                    inside.take_top(used + 1);
+                    for (label, value) in [
+                        ("Across", format!("{} km", grouped(across))),
+                        ("Day", format!("{} hours", grouped(day))),
+                        ("Year", format!("{} days", grouped(year))),
+                        ("From the Sun", format!("{} million km", grouped(away))),
+                    ] {
+                        ui.option_row(inside.take_top(1), label, &value, false);
+                    }
+                    ui.button(close.centered(12, 1), "Close").clicked
+                })
+            });
+            self.drawer_showing = shown.is_some();
+            if shown == Some(true) {
+                self.drawer = false;
+            }
+        }
 
         // Things on top of everything else.
         if self.about_open {
@@ -698,6 +759,19 @@ impl Gallery {
             };
             ui.set_scale(scale);
         }
+        left.take_top(1);
+        // How menus, dialogs and messages arrive, and the drawer and the pages here.
+        ui.heading(left.take_top(1), "Motion");
+        let before = self.motion;
+        let [off, gentle, lively] =
+            left.take_top(1)
+                .columns([Size::Cells(9), Size::Cells(12), Size::Cells(12)]);
+        ui.radio(off, "Off", &mut self.motion, 0);
+        ui.radio(gentle, "Gentle", &mut self.motion, 1);
+        ui.radio(lively, "Bounce", &mut self.motion, 2);
+        if before != self.motion {
+            ui.set_theme(self.theme());
+        }
 
         ui.heading(right.take_top(1), "Switching things off");
         ui.checkbox(right.take_top(1), "Lock what is below", &mut self.locked);
@@ -719,7 +793,16 @@ impl Gallery {
         ui.spinner(right.take_top(1), "Still turning");
         let mut row = right.take_top(1);
         ui.label(row.take_left(8), "Volume");
-        ui.progress(row, self.volume);
+        // The bar eases to the volume instead of jumping to it.
+        let shown = ui.animate("volume shown", self.volume, 250, Ease::Out);
+        ui.progress(row, shown);
+        right.take_top(1);
+        if ui
+            .button(right.take_top(1).centered(18, 1), "Details drawer")
+            .clicked
+        {
+            self.drawer = !self.drawer;
+        }
     }
 }
 
@@ -727,6 +810,7 @@ fn main() -> Result<(), AppError> {
     let mut gallery = Gallery::new();
     App::new()
         .title("trend-ui gallery")
+        .theme(gallery.theme())
         .encoder(Sextant)
         .run(|ui| gallery.frame(ui))
 }

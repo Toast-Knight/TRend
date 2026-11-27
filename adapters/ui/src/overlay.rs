@@ -18,6 +18,20 @@ pub struct Menu<'a> {
 /// The most lines a drop-down shows before it scrolls.
 const DROP_LINES: usize = 8;
 
+/// A name for the motion of a floating thing of `kind` at `spot`: the same thing in the same
+/// place is the same motion, and a menu opened somewhere else starts again.
+fn motion_id(kind: &str, spot: Rect) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in kind
+        .bytes()
+        .chain(spot.x.to_le_bytes())
+        .chain(spot.y.to_le_bytes())
+    {
+        hash = (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
 impl<E: CellEncoder> Ui<'_, E> {
     /// Where `rect` is on the screen, whatever scrolling it is inside (not cut to anything).
     fn on_screen(&self, rect: Rect) -> Rect {
@@ -52,9 +66,12 @@ impl<E: CellEncoder> Ui<'_, E> {
         body: impl FnOnce(&mut Self, Rect) -> R,
     ) -> R {
         let spot = self.hang(self.on_screen(anchor), size);
+        let motion = self.theme.motion.popup;
         self.overlay(spot, false, |ui| {
-            let inside = ui.frame_in(spot, "", ui.theme.border);
-            body(ui, inside)
+            ui.arriving(motion_id("popup", spot), motion, spot, |ui| {
+                let inside = ui.frame_in(spot, "", ui.theme.border);
+                body(ui, inside)
+            })
         })
     }
 
@@ -68,35 +85,38 @@ impl<E: CellEncoder> Ui<'_, E> {
         lit: usize,
         first: usize,
     ) -> (Option<usize>, Option<usize>) {
+        let motion = self.theme.motion.menu;
         self.overlay(spot, false, |ui| {
-            let theme = ui.theme;
-            let inside = ui.frame_in(spot, "", theme.border);
-            let (mut over, mut chosen) = (None, None);
-            for line in 0..inside.height {
-                let index = first + usize::from(line);
-                let Some(item) = items.get(index) else {
-                    break;
-                };
-                let row = inside.row(line);
-                if *item == "-" {
-                    ui.separator(row);
-                    continue;
+            ui.arriving(motion_id("menu", spot), motion, spot, |ui| {
+                let theme = ui.theme;
+                let inside = ui.frame_in(spot, "", theme.border);
+                let (mut over, mut chosen) = (None, None);
+                for line in 0..inside.height {
+                    let index = first + usize::from(line);
+                    let Some(item) = items.get(index) else {
+                        break;
+                    };
+                    let row = inside.row(line);
+                    if *item == "-" {
+                        ui.separator(row);
+                        continue;
+                    }
+                    if ui.hovered(row) {
+                        over = Some(index);
+                    }
+                    if ui.clicked(row) {
+                        chosen = Some(index);
+                    }
+                    let color = if index == lit {
+                        ui.fill(row, theme.accent);
+                        theme.on_accent
+                    } else {
+                        theme.text
+                    };
+                    ui.text(row.inset_by(1, 0), item, TextStyle::new(color));
                 }
-                if ui.hovered(row) {
-                    over = Some(index);
-                }
-                if ui.clicked(row) {
-                    chosen = Some(index);
-                }
-                let color = if index == lit {
-                    ui.fill(row, theme.accent);
-                    theme.on_accent
-                } else {
-                    theme.text
-                };
-                ui.text(row.inset_by(1, 0), item, TextStyle::new(color));
-            }
-            (over, chosen)
+                (over, chosen)
+            })
         })
     }
 
@@ -378,12 +398,15 @@ impl<E: CellEncoder> Ui<'_, E> {
     ) -> R {
         let spot = self.area.centered(size.0, size.1);
         let fresh = self.state.modal <= self.layer;
+        let motion = self.theme.motion.dialog;
         self.overlay(self.area, true, |ui| {
             if fresh {
                 ui.focus_next();
             }
-            let inside = ui.frame_in(spot, title, ui.theme.focus);
-            body(ui, inside)
+            ui.arriving(motion_id("modal", spot), motion, spot, |ui| {
+                let inside = ui.frame_in(spot, title, ui.theme.focus);
+                body(ui, inside)
+            })
         })
     }
 
@@ -441,13 +464,17 @@ impl<E: CellEncoder> Ui<'_, E> {
         let theme = self.theme;
         // It covers nothing: what is under it still hears the mouse.
         self.overlay(Rect::new(0, 0, 0, 0), false, |ui| {
-            ui.fill(spot, theme.text);
-            ui.text_aligned(
-                spot,
-                text,
-                TextStyle::new(theme.background).with_attributes(Cell::BOLD),
-                Align::Center,
-            );
+            // Named for what it is a tip to, so that it does not start again each time the
+            // pointer moves a cell.
+            ui.arriving(motion_id("tip", rect), theme.motion.tooltip, spot, |ui| {
+                ui.fill(spot, theme.text);
+                ui.text_aligned(
+                    spot,
+                    text,
+                    TextStyle::new(theme.background).with_attributes(Cell::BOLD),
+                    Align::Center,
+                );
+            });
         });
     }
 }
