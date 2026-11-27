@@ -3,7 +3,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 
-OUTPUT = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "media" / "WebP Spike"
+OUTPUT = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "media" / "webp"
 OUTPUT.mkdir(parents=True, exist_ok=True)
 
 

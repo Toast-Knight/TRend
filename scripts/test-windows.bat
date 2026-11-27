@@ -25,13 +25,13 @@ if errorlevel 1 exit /b 1
 
 call :probe "tests\fixtures\media\ColorTest.mp4"
 if errorlevel 1 exit /b 1
-call :probe "tests\fixtures\media\WebM Experimental\vp8-normal.webm"
+call :probe "tests\fixtures\media\webm\vp8-normal.webm"
 if errorlevel 1 exit /b 1
-call :probe "tests\fixtures\media\MKV Experimental\h264-normal.mkv"
+call :probe "tests\fixtures\media\mkv\h264-normal.mkv"
 if errorlevel 1 exit /b 1
-call :probe "tests\fixtures\media\AVI Experimental\mjpeg-normal.avi"
+call :probe "tests\fixtures\media\avi\mjpeg-normal.avi"
 if errorlevel 1 exit /b 1
-call :probe "tests\fixtures\media\MOV Experimental\hevc-large.mov"
+call :probe "tests\fixtures\media\mov\hevc-large.mov"
 if errorlevel 1 exit /b 1
 
 echo.

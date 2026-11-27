@@ -19,7 +19,7 @@ formats. Build the viewer with the corresponding feature before direct use;
 Test All continues past unavailable entries. Video audio streams are detected
 for diagnostics but intentionally not decoded or played.
 
-Linux H.264 regression fixtures under `tests/fixtures/media/MKV Experimental` use the
+Linux H.264 regression fixtures under `tests/fixtures/media/mkv` use the
 default-off `linux-h264` feature and system OpenH264. They include 320x192 and
 1280x720 AVC, AVC with Opus audio, and truncated input.
 

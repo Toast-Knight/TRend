@@ -881,7 +881,7 @@ mod tests {
     fn animated_webp_fixture() -> std::path::PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
-            .join("tests/fixtures/media/WebP Spike/WebPAnimatedRejected.webp")
+            .join("tests/fixtures/media/webp/WebPAnimatedRejected.webp")
     }
 
     fn encode_gif(frames: &[gif::Frame<'_>], repeat: Repeat) -> Vec<u8> {
