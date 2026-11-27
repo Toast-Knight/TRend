@@ -65,6 +65,7 @@ trend-term = { git = "https://github.com/Toast-Knight/TRend" }
 | [`trend-term`](adapters/term/) | The terminal itself: raw mode, the alternate screen, size and resize, keyboard with held keys, mouse, a frame clock, restore on exit and on panic | `crossterm` |
 | [`trend-3d`](adapters/3d/) | Software 3D: glTF/GLB, OBJ, STL and PLY loading, physically based materials, sky boxes, fog, orbit and first-person cameras | `trend` only |
 | [`trend-text`](adapters/text/) | Scaled text drawn as pixels: a built-in pixel font and a TrueType rasterizer | `trend` only |
+| [`trend-ui`](adapters/ui/) | An interface kit: layout, a theme, and widgets (lists, buttons, text fields, tabs, sliders) that share the screen with live pictures | `trend-term` |
 | `trend-image` | Bounded PNG, JPEG, BMP and TIFF decoding (WebP behind a feature); `load(path)` reads any of them | `png`, `jpeg-decoder`, `image` |
 | `trend-animation` | Bounded GIF decoding (animated WebP behind a feature) and timelines | `gif` |
 | [`trend-video`](adapters/video/) | Video frames: MP4 on Windows through Media Foundation; WebM and MKV behind features | platform decoders |
@@ -140,6 +141,7 @@ An encoder decides how many pixels each terminal cell shows and which characters
 | `cargo run --release -p trend-term --example showcase` | 3D, scaled text, keyboard and mouse together |
 | `cargo run --release -p trend-3d --example model_view -- model.glb` | A 3D model turning in the terminal |
 | `cargo run --release -p trend-text --example text_view` | Scaled text at growing sizes |
+| `cargo run --release -p trend-ui --example gallery` | Every widget of the interface kit beside a live picture |
 | `cargo run --release --example surface_demo` | `Surface` with the core alone: drawing, damage and placing an image |
 | `cargo run --release --example hud_3d` | A text HUD over a software-rendered scene |
 | `cargo run --release -p trend-external-renderer` | Borrowing another renderer's framebuffer without copying |

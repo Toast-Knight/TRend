@@ -19,6 +19,7 @@ members = [
 	"adapters/media",
 	"adapters/term",
 	"adapters/text",
+	"adapters/ui",
 	"adapters/video",
 	"examples/external-renderer/host",
 	"examples/external-renderer/renderer",

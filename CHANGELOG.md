@@ -6,6 +6,15 @@ All notable changes to TRend are documented here.
 
 ### Added
 
+- **`trend-ui`, a new optional crate under `adapters/ui`: an interface kit.** Layout by
+  rectangles of cells (`Rect`, `Size`), a `Theme` (dark, light, ASCII), and widgets as methods
+  on a per-frame `Ui`: `label`, `paragraph`, `panel`, `button`, `checkbox`, `list`,
+  `text_field`, `slider`, `progress`, `tabs`, `text_view`. `Ui::picture` hands out the pixels
+  behind any rectangle and `Ui::image` fits a picture into one, so widgets and live pictures
+  share one layout; only the rectangles that hold pictures are encoded. Tab moves the
+  keyboard between widgets, Enter or Space presses, the mouse works throughout, and keys no
+  widget used are left for the program. Nothing overlaps yet (no pop-ups or dialogs). The
+  `gallery` example shows all of it. The core is unchanged and depends on none of this.
 - **Two-column characters in cell text.** `text::put_str` used to write CJK, Hangul, fullwidth
   forms and emoji as `?`. They now take two cells: the character, then a `Cell::wide_tail`
   (glyph `Cell::WIDE_TAIL`) for which `AnsiPresenter` writes nothing. The presenter places
