@@ -3,7 +3,7 @@ name = "trend-ui"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
-description = "Optional interface kit for TRend: layout, a theme, and widgets (lists, buttons, text fields, tabs) that share the screen with live pictures"
+description = "Optional interface kit for TRend: layout, a theme, and widgets (lists, tables, trees, text fields, menus, dialogs, charts) that share the screen with live pictures"
 license = "Apache-2.0"
 repository = "https://github.com/Toast-Knight/TRend"
 keywords = ["terminal", "tui", "widgets", "interface", "rendering"]
@@ -12,5 +12,16 @@ publish = false
 
 [dependencies]
 trend = { path = "../.." }
-# For the event types the widgets read. Nothing here touches the terminal itself.
+# For the event types the widgets read, and for `App`, which runs the terminal for you.
 trend-term = { path = "../term" }
+# For `Ui::big_text`.
+trend-text = { path = "../text", optional = true }
+
+[features]
+default = ["big-text"]
+# `Ui::big_text`: large text drawn in pixels with the built-in font.
+big-text = ["dep:trend-text"]
+
+[[example]]
+name = "gallery"
+required-features = ["big-text"]

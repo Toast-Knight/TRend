@@ -144,6 +144,59 @@ impl Rect {
         })
     }
 
+    /// Splits into columns when how many is only known as the program runs.
+    pub fn columns_of(self, sizes: &[Size]) -> Vec<Self> {
+        let mut lengths = vec![0; sizes.len()];
+        share_into(self.width, sizes, &mut lengths);
+        let mut x = self.x;
+        lengths
+            .into_iter()
+            .map(|width| {
+                let part = Self::new(x, self.y, width, self.height);
+                x += width;
+                part
+            })
+            .collect()
+    }
+
+    /// Splits into rows when how many is only known as the program runs.
+    pub fn rows_of(self, sizes: &[Size]) -> Vec<Self> {
+        let mut lengths = vec![0; sizes.len()];
+        share_into(self.height, sizes, &mut lengths);
+        let mut y = self.y;
+        lengths
+            .into_iter()
+            .map(|height| {
+                let part = Self::new(self.x, y, self.width, height);
+                y += height;
+                part
+            })
+            .collect()
+    }
+
+    /// A grid of `columns` by `rows` equal cells with `gap` cells between them, row by row.
+    /// Cells that cannot be at least one cell big are left out.
+    pub fn grid(self, columns: u16, rows: u16, gap: u16) -> Vec<Self> {
+        let (columns, rows) = (columns.max(1), rows.max(1));
+        let wide = self.width.saturating_sub(gap * (columns - 1)) / columns;
+        let tall = self.height.saturating_sub(gap * (rows - 1)) / rows;
+        if wide == 0 || tall == 0 {
+            return Vec::new();
+        }
+        (0..rows)
+            .flat_map(|row| {
+                (0..columns).map(move |column| {
+                    Self::new(
+                        self.x + column * (wide + gap),
+                        self.y + row * (tall + gap),
+                        wide,
+                        tall,
+                    )
+                })
+            })
+            .collect()
+    }
+
     /// Splits into columns, left to right.
     pub fn columns<const N: usize>(self, sizes: [Size; N]) -> [Self; N] {
         let lengths = share(self.width, sizes);
@@ -160,9 +213,14 @@ impl Rect {
 /// what is left among the fills by their weights, the last fill taking the remainder.
 fn share<const N: usize>(total: u16, sizes: [Size; N]) -> [u16; N] {
     let mut lengths = [0_u16; N];
+    share_into(total, &sizes, &mut lengths);
+    lengths
+}
+
+fn share_into(total: u16, sizes: &[Size], lengths: &mut [u16]) {
     let mut left = total;
     for (length, size) in lengths.iter_mut().zip(sizes) {
-        let wanted = match size {
+        let wanted = match *size {
             Size::Cells(cells) => cells,
             Size::Percent(percent) => (u32::from(total) * u32::from(percent.min(100)) / 100) as u16,
             Size::Fill(_) => continue,
@@ -178,14 +236,14 @@ fn share<const N: usize>(total: u16, sizes: [Size; N]) -> [u16; N] {
         })
         .sum();
     if weights == 0 {
-        return lengths;
+        return;
     }
     let to_share = left;
     let last = sizes
         .iter()
         .rposition(|size| matches!(size, Size::Fill(weight) if *weight > 0));
     for (index, (length, size)) in lengths.iter_mut().zip(sizes).enumerate() {
-        if let Size::Fill(weight) = size {
+        if let Size::Fill(weight) = *size {
             *length = if Some(index) == last {
                 left
             } else {
@@ -194,7 +252,6 @@ fn share<const N: usize>(total: u16, sizes: [Size; N]) -> [u16; N] {
             left -= *length;
         }
     }
-    lengths
 }
 
 #[cfg(test)]
@@ -241,5 +298,26 @@ mod tests {
         assert!(area.row(6).is_empty());
         assert_eq!(area.intersect(Rect::new(0, 0, 8, 8)), Rect::new(4, 4, 4, 4));
         assert!(area.intersect(Rect::new(30, 30, 5, 5)).is_empty());
+    }
+
+    #[test]
+    fn slices_and_grids_split_too() {
+        let area = Rect::new(1, 1, 30, 10);
+        let parts = area.columns_of(&[Size::Cells(4), Size::Fill(1), Size::Fill(1)]);
+        assert_eq!(
+            parts.iter().map(|part| part.width).collect::<Vec<_>>(),
+            [4, 13, 13]
+        );
+        assert_eq!(parts[2].right(), area.right());
+        let parts = area.rows_of(&[Size::Percent(50), Size::Fill(1)]);
+        assert_eq!((parts[0].height, parts[1].y, parts[1].height), (5, 6, 5));
+        assert!(area.columns_of(&[]).is_empty());
+        // Three across and two down with a gap of one: (30 - 2) / 3 = 9 wide, (10 - 1) / 2 = 4 tall.
+        let cells = area.grid(3, 2, 1);
+        assert_eq!(cells.len(), 6);
+        assert_eq!(cells[0], Rect::new(1, 1, 9, 4));
+        assert_eq!(cells[1], Rect::new(11, 1, 9, 4));
+        assert_eq!(cells[5], Rect::new(21, 6, 9, 4));
+        assert!(Rect::new(0, 0, 2, 2).grid(5, 1, 1).is_empty());
     }
 }

@@ -6,15 +6,27 @@ All notable changes to TRend are documented here.
 
 ### Added
 
-- **`trend-ui`, a new optional crate under `adapters/ui`: an interface kit.** Layout by
-  rectangles of cells (`Rect`, `Size`), a `Theme` (dark, light, ASCII), and widgets as methods
-  on a per-frame `Ui`: `label`, `paragraph`, `panel`, `button`, `checkbox`, `list`,
-  `text_field`, `slider`, `progress`, `tabs`, `text_view`. `Ui::picture` hands out the pixels
-  behind any rectangle and `Ui::image` fits a picture into one, so widgets and live pictures
-  share one layout; only the rectangles that hold pictures are encoded. Tab moves the
-  keyboard between widgets, Enter or Space presses, the mouse works throughout, and keys no
-  widget used are left for the program. Nothing overlaps yet (no pop-ups or dialogs). The
-  `gallery` example shows all of it. The core is unchanged and depends on none of this.
+- **`trend-ui`, a new optional crate under `adapters/ui`: an interface kit.** Every frame the
+  program says what is on the screen, and each widget says at once what the person did with
+  it. Layout is rectangles of cells (`Rect`, `Size`) that are split and cut. The widgets are
+  methods on a per-frame `Ui`:
+  - words and boxes: `label`, `hint`, `heading`, `paragraph`, `text_view`, `panel`,
+    `separator`, `scroll_area`, `clipped`, `splitter`;
+  - things to press and set: `button`, `checkbox`, `radio`, `toggle`, `slider`, `stepper`,
+    `select`, `tabs`;
+  - things to pick from: `list`, `table` (headings that record sorting), `tree` (branches that
+    fold), `grid` (cells the program draws);
+  - things to type in: `text_field` and `text_area`, with selection, copy, cut and paste;
+  - things on top: `menu_bar`, `context_menu`, `popup`, `modal`, `dialog`, `tooltip`, `toast`;
+  - pictures: `picture`, `canvas` and `image` put pixels in the same layout as everything else,
+    and `sparkline`, `line_chart`, `bar_chart` and `big_text` are drawn the same way.
+
+  Only the rectangles that hold pictures are encoded. Tab moves the keyboard between widgets,
+  the mouse clicks, double-clicks, drags and scrolls, layers that lie over others take their
+  input, and keys no widget used are left for the program. `App` runs the whole loop in one
+  call; `UiState` and a `Surface` are enough for a loop of your own. A `Theme` has dark, light
+  and ASCII forms. The `gallery` example shows all of it. The core is unchanged and depends on
+  none of this.
 - **Two-column characters in cell text.** `text::put_str` used to write CJK, Hangul, fullwidth
   forms and emoji as `?`. They now take two cells: the character, then a `Cell::wide_tail`
   (glyph `Cell::WIDE_TAIL`) for which `AnsiPresenter` writes nothing. The presenter places
