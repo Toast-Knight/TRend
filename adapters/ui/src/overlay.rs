@@ -6,7 +6,7 @@ use trend_term::Key;
 
 use crate::Rect;
 use crate::text::{Align, width_of, wrap};
-use crate::ui::{Response, Ui};
+use crate::ui::{Response, Tier, Ui};
 
 /// One menu of a [`Ui::menu_bar`]: its title and its lines. A line of `"-"` is a divider.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,7 +67,7 @@ impl<E: CellEncoder> Ui<'_, E> {
     ) -> R {
         let spot = self.hang(self.on_screen(anchor), size);
         let motion = self.theme.motion.popup;
-        self.overlay(spot, false, |ui| {
+        self.overlay_at(Tier::Float, spot, false, |ui, _| {
             ui.arriving(motion_id("popup", spot), motion, spot, |ui| {
                 let inside = ui.frame_in(spot, "", ui.theme.border);
                 body(ui, inside)
@@ -86,7 +86,7 @@ impl<E: CellEncoder> Ui<'_, E> {
         first: usize,
     ) -> (Option<usize>, Option<usize>) {
         let motion = self.theme.motion.menu;
-        self.overlay(spot, false, |ui| {
+        self.overlay_at(Tier::Float, spot, false, |ui, _| {
             ui.arriving(motion_id("menu", spot), motion, spot, |ui| {
                 let theme = ui.theme;
                 let inside = ui.frame_in(spot, "", theme.border);
@@ -397,9 +397,8 @@ impl<E: CellEncoder> Ui<'_, E> {
         body: impl FnOnce(&mut Self, Rect) -> R,
     ) -> R {
         let spot = self.area.centered(size.0, size.1);
-        let fresh = self.state.modal <= self.layer;
         let motion = self.theme.motion.dialog;
-        self.overlay(self.area, true, |ui| {
+        self.overlay_at(Tier::Dialog, self.area, true, |ui, fresh| {
             if fresh {
                 ui.focus_next();
             }
@@ -463,7 +462,7 @@ impl<E: CellEncoder> Ui<'_, E> {
         );
         let theme = self.theme;
         // It covers nothing: what is under it still hears the mouse.
-        self.overlay(Rect::new(0, 0, 0, 0), false, |ui| {
+        self.overlay_at(Tier::Float, Rect::new(0, 0, 0, 0), false, |ui, _| {
             // Named for what it is a tip to, so that it does not start again each time the
             // pointer moves a cell.
             ui.arriving(motion_id("tip", rect), theme.motion.tooltip, spot, |ui| {

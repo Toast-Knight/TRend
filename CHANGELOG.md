@@ -34,6 +34,14 @@ All notable changes to TRend are documented here.
   thin bar drawn in pixels, with stretches under it for what is loaded), `cycler` (a value to
   step through between two arrows), `breadcrumbs`, `key_hints`, `disc`, and `text_in_font`
   (a line in any `trend-text` font, of which `big_text` is the built-in one).
+- **What lies over what in `trend-ui`, fixed from a real program.** Every overlay now gets a
+  layer of its own, stacked by kind (panels, then menus, drop-downs, pop-ups and tips, then
+  dialogs, then toasts) and by the order made within a kind; each is known again from frame to
+  frame. Before, overlays made side by side shared one layer: a drop-down opened over a panel
+  made later was drawn under it and both heard the click, and a panel made before a dialog
+  still heard keys and the mouse while the dialog was up. A press on nothing that takes the
+  keyboard now takes it away from the widget that had it. `Ui::take_key_anywhere` takes a key
+  whatever is open. `UiState::has_overlay` is no longer a `const fn`.
 - **Motion in `trend-ui`.** `Ui::animated` and `Ui::entering` make what is drawn inside them
   slide in from a side, fade up from what is behind, or both; `Motion::bounce` lands with an
   overshoot (past the end, back out short of it, past it once more by less, then onto it),

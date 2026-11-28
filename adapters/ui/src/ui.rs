@@ -83,8 +83,12 @@ pub struct Ui<'a, E: CellEncoder> {
     /// How many terminal cells each cell of the interface takes.
     pub(crate) scale: u32,
     pub(crate) area: Rect,
-    /// What to paint, one list per layer, the lowest first.
+    /// What to paint, one list per layer, in the order the layers were made. Each layer's
+    /// place in the stack is given by `stack`.
     layers: Vec<Vec<Op>>,
+    /// For each layer: what kind of thing it holds, and a name that stays the same from frame
+    /// to frame while the same thing is shown. Layer 0 is the ordinary widgets.
+    stack: Vec<(Tier, u64)>,
     pub(crate) layer: usize,
     /// The part of the screen widgets may draw on and be touched in right now.
     pub(crate) clip: Rect,
@@ -93,8 +97,12 @@ pub struct Ui<'a, E: CellEncoder> {
     order: Vec<u64>,
     /// How many widgets of each kind and name this frame has made, to tell twins apart.
     seen: HashMap<u64, u32>,
-    covers: Vec<(usize, Rect)>,
-    modal: usize,
+    /// What this frame lays over the rest, one for each layer above the first.
+    covers: Vec<(usize, Cover)>,
+    /// What lay over the current layer last frame: where the mouse does not reach it.
+    above: Vec<Rect>,
+    /// A dialog lay over the current layer last frame: it hears nothing.
+    deaf: bool,
     pub(crate) disabled: bool,
     focus_next: bool,
     /// A widget Tab just landed on, for the scrolled area it is in to bring into view.
@@ -105,6 +113,47 @@ pub struct Ui<'a, E: CellEncoder> {
     pub(crate) backdrop: bool,
     /// How solid what is being made is: 1 as a rule, less while something fades in or out.
     pub(crate) fade: f32,
+}
+
+/// What kind of thing a layer holds, which decides what lies over what: panels over the
+/// ordinary widgets, menus and tips over panels, dialogs over all of those, and messages over
+/// everything. Within a kind, what was made later lies over what was made earlier.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Tier {
+    Base,
+    Panel,
+    Float,
+    Dialog,
+    Message,
+}
+
+/// Something laid over the rest at the end of a frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Cover {
+    pub id: u64,
+    pub tier: Tier,
+    /// The part of the screen it takes from what is under it.
+    pub rect: Rect,
+    /// Nothing under it takes input at all.
+    pub modal: bool,
+}
+
+/// What lay over a layer last frame: where the mouse cannot reach it, and whether a dialog did.
+/// A layer that was there last frame keeps its place; one that is new lies at the top of its
+/// kind.
+fn standing(covers: &[Cover], tier: Tier, id: Option<u64>) -> (Vec<Rect>, bool) {
+    let over: Vec<&Cover> = match id.and_then(|id| covers.iter().position(|cover| cover.id == id)) {
+        Some(place) => covers[place + 1..].iter().collect(),
+        None if id.is_none() => covers.iter().collect(),
+        None => covers.iter().filter(|cover| cover.tier > tier).collect(),
+    };
+    (
+        over.iter()
+            .map(|cover| cover.rect)
+            .filter(|rect| !rect.is_empty())
+            .collect(),
+        over.iter().any(|cover| cover.modal),
+    )
 }
 
 fn name_hash(kind: &str, name: &str) -> u64 {
@@ -133,6 +182,7 @@ impl<'a, E: CellEncoder> Ui<'a, E> {
             (u32::from(surface.cells().height()) / scale) as u16,
         );
         let theme = *theme;
+        let (above, deaf) = standing(&state.covers, Tier::Base, None);
         Self {
             state,
             surface,
@@ -140,13 +190,15 @@ impl<'a, E: CellEncoder> Ui<'a, E> {
             scale,
             area,
             layers: vec![vec![Op::Fill(area, theme.background)]],
+            stack: vec![(Tier::Base, 0)],
             layer: 0,
             clip: area,
             shift: (0, 0),
             order: Vec::new(),
             seen: HashMap::new(),
             covers: Vec::new(),
-            modal: 0,
+            above,
+            deaf,
             disabled: false,
             focus_next: false,
             reveal: None,
@@ -222,7 +274,7 @@ impl<E: CellEncoder> Ui<'_, E> {
     /// Whether widgets made now may take keys: not while they are switched off, and not while
     /// a dialog is open above them.
     pub(crate) const fn hears_keys(&self) -> bool {
-        !self.disabled && self.layer >= self.state.modal
+        !self.disabled && !self.deaf
     }
 
     /// Whether `point` on the screen belongs to widgets made now: inside the clip, and not
@@ -231,10 +283,9 @@ impl<E: CellEncoder> Ui<'_, E> {
         self.hears_keys()
             && self.clip.contains(point.0, point.1)
             && !self
-                .state
-                .covers
+                .above
                 .iter()
-                .any(|(layer, rect)| *layer > self.layer && rect.contains(point.0, point.1))
+                .any(|rect| rect.contains(point.0, point.1))
     }
 
     /// A point on the screen in the coordinates widgets are being given (which differ inside
@@ -411,6 +462,13 @@ impl<E: CellEncoder> Ui<'_, E> {
         Some(self.state.keys.remove(index))
     }
 
+    /// The same as [`Self::take_key`], whatever is open: for a program's own way out, such as
+    /// Ctrl+Q, that should work even while a dialog is waiting for an answer.
+    pub fn take_key_anywhere(&mut self, wanted: impl Fn(&KeyPress) -> bool) -> Option<KeyPress> {
+        let index = self.state.keys.iter().position(wanted)?;
+        Some(self.state.keys.remove(index))
+    }
+
     /// Enter or Space, for a widget that has the keyboard.
     pub(crate) fn take_press(&mut self) -> bool {
         self.take_key(|press| press.plain() && matches!(press.key, Key::Enter | Key::Char(' ')))
@@ -441,6 +499,7 @@ impl<E: CellEncoder> Ui<'_, E> {
         };
         let pressed = inside(self.pressed_at());
         if pressed {
+            self.state.claimed = true;
             self.state.focus = Some(id);
             self.state.active = Some(id);
         }
@@ -530,7 +589,13 @@ impl<E: CellEncoder> Ui<'_, E> {
     /// The colour already on the screen at a cell: the last fill to cover it, or the theme's
     /// background.
     pub(crate) fn under(&self, x: u16, y: u16) -> Color {
-        for layer in self.layers[..=self.layer].iter().rev() {
+        // The layers at or below this one, the nearest first.
+        let me = (self.stack[self.layer].0, self.layer);
+        let mut below: Vec<usize> = (0..self.layers.len())
+            .filter(|&index| (self.stack[index].0, index) <= me)
+            .collect();
+        below.sort_by_key(|&index| std::cmp::Reverse((self.stack[index].0, index)));
+        for layer in below.into_iter().map(|index| &self.layers[index]) {
             for op in layer.iter().rev() {
                 if let Op::Fill(area, color) = op
                     && area.contains(x, y)
@@ -640,21 +705,77 @@ impl<E: CellEncoder> Ui<'_, E> {
     /// `cover` is the part of the screen it takes: from the next frame on, what is under that
     /// stops hearing the mouse there. A `modal` layer stops everything under it hearing
     /// anything at all, wherever the pointer is.
+    ///
+    /// What lies over what: dialogs over everything else, then menus, drop-downs and tips,
+    /// then other overlays such as this one, then the ordinary widgets. Among overlays of one
+    /// kind, the one made later lies over the one made earlier.
     pub fn overlay<R>(&mut self, cover: Rect, modal: bool, body: impl FnOnce(&mut Self) -> R) -> R {
-        let before = (self.layer, self.clip, self.shift, self.disabled);
-        self.layer += 1;
-        if self.layers.len() <= self.layer {
-            self.layers.push(Vec::new());
+        let tier = if modal { Tier::Dialog } else { Tier::Panel };
+        self.overlay_at(tier, cover, modal, |ui, _| body(ui))
+    }
+
+    /// An overlay of the kind `tier` (or of the kind it is made inside, if that lies higher).
+    /// `body` is told whether it was not there last frame.
+    pub(crate) fn overlay_at<R>(
+        &mut self,
+        tier: Tier,
+        cover: Rect,
+        modal: bool,
+        body: impl FnOnce(&mut Self, bool) -> R,
+    ) -> R {
+        let (parent_tier, parent) = self.stack[self.layer];
+        let tier = tier.max(parent_tier);
+        let cover = cover.intersect(self.area);
+        // Named by what it is made inside, where it lies and what kind it is, so that the same
+        // thing is known again next frame; twins in one frame are told apart.
+        let mut id = parent ^ 0x9e37_79b9_7f4a_7c15;
+        for part in [
+            u64::from(cover.x),
+            u64::from(cover.y),
+            u64::from(cover.width),
+            u64::from(cover.height),
+            tier as u64,
+            u64::from(modal),
+        ] {
+            id = (id ^ part).wrapping_mul(0x0000_0100_0000_01b3);
         }
+        while self.stack.iter().any(|(_, other)| *other == id) {
+            id = id.wrapping_mul(0x0000_0100_0000_01b3) ^ 1;
+        }
+        let new = !self.state.covers.iter().any(|known| known.id == id);
+        let (above, deaf) = standing(&self.state.covers, tier, Some(id));
+        let before = (
+            self.layer,
+            self.clip,
+            self.shift,
+            self.disabled,
+            std::mem::replace(&mut self.above, above),
+            std::mem::replace(&mut self.deaf, deaf),
+        );
+        self.layers.push(Vec::new());
+        self.stack.push((tier, id));
+        self.layer = self.layers.len() - 1;
         self.clip = self.area;
         self.shift = (0, 0);
         self.disabled = false;
-        self.covers.push((self.layer, cover.intersect(self.area)));
-        if modal {
-            self.modal = self.modal.max(self.layer);
-        }
-        let result = body(self);
-        (self.layer, self.clip, self.shift, self.disabled) = before;
+        self.covers.push((
+            self.layer,
+            Cover {
+                id,
+                tier,
+                rect: cover,
+                modal,
+            },
+        ));
+        let result = body(self, new);
+        (
+            self.layer,
+            self.clip,
+            self.shift,
+            self.disabled,
+            self.above,
+            self.deaf,
+        ) = before;
         result
     }
 
@@ -670,6 +791,13 @@ impl<E: CellEncoder> Ui<'_, E> {
         let height = usize::from(rect.height);
         if height == 0 || count == 0 {
             return None;
+        }
+        // A press on the bar is a press on what it scrolls: the keyboard stays where it is.
+        if self
+            .pressed_at()
+            .is_some_and(|(column, row)| rect.contains(column, row))
+        {
+            self.state.claimed = true;
         }
         let thumb = (height * shown / count).clamp(1, height);
         let room = height - thumb;
@@ -708,9 +836,9 @@ impl<E: CellEncoder> Ui<'_, E> {
             state,
             surface,
             layers,
+            stack,
             order,
             covers,
-            modal,
             open_seen,
             backdrop,
             scale,
@@ -718,12 +846,24 @@ impl<E: CellEncoder> Ui<'_, E> {
             theme,
             ..
         } = self;
+        // The layers in the order they lie, the lowest first; and what lay over what, for the
+        // next frame to know.
+        let mut lying: Vec<usize> = (0..layers.len()).collect();
+        lying.sort_by_key(|&index| (stack[index].0, index));
+        let mut layers: Vec<Option<Vec<Op>>> = layers.into_iter().map(Some).collect();
+        let layers: Vec<Vec<Op>> = lying
+            .iter()
+            .filter_map(|&index| layers[index].take())
+            .collect();
+        let mut covers = covers;
+        covers.sort_by_key(|(layer, cover)| (cover.tier, *layer));
+        let covers: Vec<Cover> = covers.into_iter().map(|(_, cover)| cover).collect();
         if scale > 1 {
             crate::scaled::paint(surface, &layers, area, scale, theme.background, backdrop)?;
             if !open_seen {
                 state.open = None;
             }
-            state.end_frame(order, covers, modal);
+            state.end_frame(order, covers);
             return Ok(());
         }
         // The encoder turns each picture's pixels into cells. Those are set aside, so that what
@@ -778,7 +918,7 @@ impl<E: CellEncoder> Ui<'_, E> {
             // Whatever owned the open drop-down or menu is gone.
             state.open = None;
         }
-        state.end_frame(order, covers, modal);
+        state.end_frame(order, covers);
         Ok(())
     }
 
@@ -800,6 +940,7 @@ impl<E: CellEncoder> Ui<'_, E> {
         let motion = theme.motion.toast;
         let stays = crate::state::TOAST.as_secs_f32();
         self.layers.push(Vec::new());
+        self.stack.push((Tier::Message, u64::MAX));
         self.layer = self.layers.len() - 1;
         self.clip = area;
         self.shift = (0, 0);
