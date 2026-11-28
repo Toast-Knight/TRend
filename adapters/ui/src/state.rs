@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 use trend::{CellEncoder, Surface};
 use trend_term::{Event, Key, KeyState, Modifiers, MouseAction, MouseButton};
 
-use crate::{Rect, Theme, Ui};
+use crate::ui::Cover;
+use crate::{Theme, Ui};
 
 /// A key that went down, with what was held with it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,11 +102,11 @@ pub struct UiState {
     pub(crate) focus: Option<u64>,
     /// The widgets that could take the keyboard last frame, in the order they were made.
     pub(crate) order: Vec<u64>,
-    /// What lay over the ordinary widgets last frame: each overlay's layer and rectangle.
-    pub(crate) covers: Vec<(usize, Rect)>,
-    /// The layer of last frame's topmost dialog (0 when there was none): nothing under it
-    /// takes input.
-    pub(crate) modal: usize,
+    /// What lay over the ordinary widgets last frame, the lowest first: each overlay, the part
+    /// of the screen it took, and whether it was a dialog (nothing under one takes input).
+    pub(crate) covers: Vec<Cover>,
+    /// The left button went down on something that can take the keyboard this frame.
+    pub(crate) claimed: bool,
     /// The drop-down, menu or pop-up that is open, and which of its lines is lit.
     pub(crate) open: Option<u64>,
     pub(crate) open_index: usize,
@@ -179,7 +180,7 @@ impl UiState {
             focus: None,
             order: Vec::new(),
             covers: Vec::new(),
-            modal: 0,
+            claimed: false,
             open: None,
             open_index: 0,
             open_item: 0,
@@ -296,8 +297,8 @@ impl UiState {
     }
 
     /// Whether a drop-down, menu or dialog is open.
-    pub const fn has_overlay(&self) -> bool {
-        self.open.is_some() || self.modal > 0
+    pub fn has_overlay(&self) -> bool {
+        self.open.is_some() || self.covers.iter().any(|cover| cover.modal)
     }
 
     /// Shows a short message at the bottom of the screen for a few seconds.
@@ -406,7 +407,17 @@ impl UiState {
     }
 
     /// Clears what happened this frame and keeps what carries over.
-    pub(crate) fn end_frame(&mut self, order: Vec<u64>, covers: Vec<(usize, Rect)>, modal: usize) {
+    pub(crate) fn end_frame(&mut self, order: Vec<u64>, covers: Vec<Cover>) {
+        // A press on nothing that takes the keyboard (the background, a picture, a label) takes
+        // it away from whatever had it, so that the program's own keys work again. A press
+        // inside something laid over the rest (a menu, a panel) leaves it where it is.
+        if let Some((column, row)) = self.pressed
+            && !std::mem::take(&mut self.claimed)
+            && !covers.iter().any(|cover| cover.rect.contains(column, row))
+        {
+            self.focus = None;
+        }
+        self.claimed = false;
         self.keys.clear();
         self.moved = false;
         self.tabbed = false;
@@ -428,7 +439,6 @@ impl UiState {
         }
         self.order = order;
         self.covers = covers;
-        self.modal = modal;
         // A motion nobody asked about this frame is over: its thing is no longer made.
         self.motions
             .retain(|_, motion| std::mem::take(&mut motion.seen));

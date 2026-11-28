@@ -145,10 +145,14 @@ background, because a cell cannot be seen through.
 
 ## What lies over what
 
-Menus, drop-downs, pop-ups, dialogs, tips and toasts are drawn on layers above the rest, in the
-order they are made. What a layer covers stops hearing the mouse there; under a `modal` or a
-`dialog` nothing hears anything, keys included, until it is gone. A dialog is made every frame
-for as long as it should stay:
+Panels made with `overlay`, menus, drop-downs, pop-ups, dialogs, tips and toasts are each drawn
+on a layer of their own, stacked by kind whatever order they are made in: panels over the
+ordinary widgets, menus, drop-downs, pop-ups and tips over panels, dialogs over all of those,
+and toasts over everything. Among layers of one kind, the one made later lies on top. What a
+layer covers stops hearing the mouse there; under a `modal` or a `dialog` nothing hears
+anything, keys included, until it is gone. `take_key_anywhere` is the one way round that, for a
+program's own way out such as Ctrl+Q. A dialog is made every frame for as long as it should
+stay:
 
 ```rust
 # use trend_ui::prelude::*;
@@ -165,6 +169,11 @@ if *asking {
 
 The cover takes effect from the frame after the layer first appears, because a widget hears its
 input when it is made and the layers above it are made later.
+
+A press of the left button on nothing that takes the keyboard (the background, a picture, a
+label) takes the keyboard away from whatever had it, so that a slider clicked a while ago does
+not keep the arrow keys from the program. A press inside a menu, a panel or a scroll bar leaves
+it where it is.
 
 ## A loop of your own
 

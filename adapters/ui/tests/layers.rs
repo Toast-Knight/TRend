@@ -447,3 +447,114 @@ fn the_keyboard_can_be_handed_to_a_widget() {
     ui.finish().unwrap();
     assert_eq!(text.text, "hi");
 }
+
+#[test]
+fn a_drop_down_lies_over_a_panel_made_after_it_and_takes_its_clicks() {
+    let mut surface = surface(40, 12);
+    let (mut state, theme) = (UiState::new(), Theme::dark());
+    let options = ["Low", "Medium", "High"];
+    let mut chosen = 0usize;
+    // Says whether the button under the list was pressed.
+    let frame = |surface: &mut Surface<HalfBlock>, state: &mut UiState, chosen: &mut usize| {
+        let mut ui = state.frame(surface, &theme);
+        ui.select(Rect::new(1, 0, 14, 1), "quality", &options, chosen);
+        // A panel made later, right where the list drops, with a button of its own there.
+        let side = Rect::new(0, 1, 30, 10);
+        let pressed = ui.overlay(side, false, |ui| {
+            let inside = ui.panel(side, "Side");
+            ui.button(inside.row(1), "Under the list").clicked
+        });
+        ui.finish().unwrap();
+        pressed
+    };
+    frame(&mut surface, &mut state, &mut chosen);
+    click(&mut state, 3, 0);
+    frame(&mut surface, &mut state, &mut chosen);
+    frame(&mut surface, &mut state, &mut chosen);
+    // The list is drawn whole, over the panel.
+    let (x, y) = find(&surface, "High").expect("the list shows");
+    assert!(find(&surface, "Medium").is_some(), "{}", screen(&surface));
+    // A click on its line chooses it, and the button under it hears nothing.
+    click(&mut state, x, y);
+    assert!(!frame(&mut surface, &mut state, &mut chosen));
+    assert_eq!(chosen, 2);
+    // With the list gone the button is reached again.
+    frame(&mut surface, &mut state, &mut chosen);
+    let (x, y) = find(&surface, "Under the list").unwrap();
+    click(&mut state, x, y);
+    assert!(frame(&mut surface, &mut state, &mut chosen));
+}
+
+#[test]
+fn a_panel_made_before_a_dialog_hears_nothing_while_it_is_up() {
+    let mut surface = surface(50, 14);
+    let (mut state, theme) = (UiState::new(), Theme::dark());
+    // Says whether the panel heard anything, and how the dialog was answered.
+    let frame = |surface: &mut Surface<HalfBlock>, state: &mut UiState, asking: bool| {
+        let mut ui = state.frame(surface, &theme);
+        let side = Rect::new(0, 0, 50, 14);
+        let heard = ui.overlay(side, false, |ui| {
+            // A panel that listens for Enter and a click of its own, under the dialog.
+            let pressed = ui.pressed(Key::Enter);
+            ui.button(Rect::new(0, 7, 50, 1), "Panel").clicked || pressed
+        });
+        let answer = if asking {
+            ui.dialog("Leave", "Really?", &["Yes", "No"])
+        } else {
+            None
+        };
+        ui.finish().unwrap();
+        (heard, answer)
+    };
+    frame(&mut surface, &mut state, true);
+    frame(&mut surface, &mut state, true);
+    // A click where the panel's button lies, outside the dialog's box: nothing hears it.
+    click(&mut state, 2, 7);
+    assert_eq!(frame(&mut surface, &mut state, true), (false, None));
+    // Enter goes to the dialog's first button, not to the panel.
+    state.handle(&key(Key::Enter));
+    assert_eq!(frame(&mut surface, &mut state, true), (false, Some(0)));
+    // Once it is answered the panel hears again.
+    frame(&mut surface, &mut state, false);
+    state.handle(&key(Key::Enter));
+    assert_eq!(frame(&mut surface, &mut state, false), (true, None));
+}
+
+#[test]
+fn a_press_on_nothing_takes_the_keyboard_away_and_some_keys_are_heard_anywhere() {
+    let mut surface = surface(40, 8);
+    let (mut state, theme) = (UiState::new(), Theme::dark());
+    let mut value = 0.5_f32;
+    // Says whether Ctrl+Q was heard.
+    let frame =
+        |surface: &mut Surface<HalfBlock>, state: &mut UiState, value: &mut f32, asking: bool| {
+            let mut ui = state.frame(surface, &theme);
+            ui.slider(Rect::new(0, 0, 20, 1), "volume", value);
+            let anywhere = ui
+                .take_key_anywhere(|press| press.key == Key::Char('q') && press.modifiers.control)
+                .is_some();
+            if asking {
+                ui.dialog("Leave", "Really?", &["Yes", "No"]);
+            }
+            ui.finish().unwrap();
+            anywhere
+        };
+    frame(&mut surface, &mut state, &mut value, false);
+    // A press on the slider gives it the keyboard.
+    click(&mut state, 10, 0);
+    frame(&mut surface, &mut state, &mut value, false);
+    assert!(state.has_focus());
+    // A press on the empty space below does not keep it there.
+    click(&mut state, 10, 5);
+    frame(&mut surface, &mut state, &mut value, false);
+    assert!(!state.has_focus());
+    let before = value;
+    state.handle(&key(Key::Right));
+    frame(&mut surface, &mut state, &mut value, false);
+    assert_eq!(value, before, "Right was left for the program");
+    // Ctrl+Q is heard while a dialog is up, which nothing else under it is.
+    frame(&mut surface, &mut state, &mut value, true);
+    frame(&mut surface, &mut state, &mut value, true);
+    state.handle(&control(Key::Char('q')));
+    assert!(frame(&mut surface, &mut state, &mut value, true));
+}
