@@ -686,7 +686,7 @@ impl<E: CellEncoder> Ui<'_, E> {
     /// dialog opened over them covers them. They are moved and cut like text, and wash toward
     /// what is behind them while they fade in. A colour left as the terminal's default
     /// ([`Color::DEFAULT`]), as an encoder leaves where a picture is see-through, takes the
-    /// colour already painted where the cells start. In a larger interface
+    /// colour already painted at the start of its row. In a larger interface
     /// ([`UiState::set_scale`]) only their colours show, as blocks.
     pub fn cells(&mut self, x: i32, y: i32, cells: &CellFrame) {
         let (width, height) = (cells.width(), cells.height());
@@ -718,13 +718,17 @@ impl<E: CellEncoder> Ui<'_, E> {
             .iter()
             .any(|cell| cell.background == Color::DEFAULT || cell.foreground == Color::DEFAULT)
         {
-            let under = self.under(rect.x, rect.y);
-            for cell in &mut kept {
-                if cell.background == Color::DEFAULT {
-                    cell.background = under;
-                }
-                if cell.foreground == Color::DEFAULT {
-                    cell.foreground = under;
+            // Row by row, so cells laid over a gradient of fills take each row's colour.
+            let across = usize::from(rect.width);
+            for (line, row) in kept.chunks_mut(across).enumerate() {
+                let under = self.under(rect.x, rect.y + line as u16);
+                for cell in row {
+                    if cell.background == Color::DEFAULT {
+                        cell.background = under;
+                    }
+                    if cell.foreground == Color::DEFAULT {
+                        cell.foreground = under;
+                    }
                 }
             }
         }

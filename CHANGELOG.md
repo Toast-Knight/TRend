@@ -52,7 +52,7 @@ All notable changes to TRend are documented here.
   video frame) places the cells with `Ui::cells`. They are cut, scrolled and faded like
   everything else, and a menu or dialog opened later lies over them. Cells left with the
   terminal's default colour, as an encoder leaves where a picture is see-through, take the
-  colour behind them. In a scaled interface only their colours show.
+  colour behind them, row by row. In a scaled interface only their colours show.
 - **Motion in `trend-ui`.** `Ui::animated` and `Ui::entering` make what is drawn inside them
   slide in from a side, fade up from what is behind, or both; `Motion::bounce` lands with an
   overshoot (past the end, back out short of it, past it once more by less, then onto it),
