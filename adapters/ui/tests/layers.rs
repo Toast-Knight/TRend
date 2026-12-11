@@ -558,3 +558,41 @@ fn a_press_on_nothing_takes_the_keyboard_away_and_some_keys_are_heard_anywhere()
     state.handle(&control(Key::Char('q')));
     assert!(frame(&mut surface, &mut state, &mut value, true));
 }
+
+#[test]
+fn cells_a_program_made_are_cut_and_lie_under_what_opens_later() {
+    use trend::{Cell, CellFrame, Color};
+    let mut surface = surface(10, 3);
+    let (mut state, theme) = (UiState::new(), Theme::dark());
+    let mut made = CellFrame::default();
+    made.resize(4, 2).unwrap();
+    made.cells_mut().fill(Cell::with_glyph(
+        '#',
+        Color::rgb(255, 0, 0),
+        Color::rgb(0, 0, 255),
+    ));
+    let mut ui = state.frame(&mut surface, &theme);
+    // Hanging off the left: only the part that shows is placed.
+    ui.cells(-2, 0, &made);
+    // Cut by a clip.
+    ui.clipped(Rect::new(5, 0, 2, 3), |ui| ui.cells(4, 1, &made));
+    // A pop-up opened later covers them.
+    ui.overlay(Rect::new(1, 0, 2, 1), false, |ui| {
+        ui.label(Rect::new(1, 0, 2, 1), "ab")
+    });
+    ui.finish().unwrap();
+    assert_eq!(row(&surface, 0), "#ab       ");
+    assert_eq!(row(&surface, 1), "##   ##   ");
+    assert_eq!(row(&surface, 2), "     ##   ");
+    assert_eq!(cell(&surface, 0, 1).background, Color::rgb(0, 0, 255));
+
+    // See-through cells take the colour behind them.
+    made.cells_mut()
+        .fill(Cell::with_glyph('▄', Color::rgb(255, 0, 0), Color::DEFAULT));
+    let mut ui = state.frame(&mut surface, &theme);
+    ui.fill(Rect::new(0, 0, 10, 3), Color::rgb(0, 90, 0));
+    ui.cells(0, 0, &made);
+    ui.finish().unwrap();
+    assert_eq!(cell(&surface, 1, 1).background, Color::rgb(0, 90, 0));
+    assert_eq!(cell(&surface, 1, 1).foreground, Color::rgb(255, 0, 0));
+}

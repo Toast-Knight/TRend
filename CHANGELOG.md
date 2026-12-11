@@ -42,6 +42,12 @@ All notable changes to TRend are documented here.
   still heard keys and the mouse while the dialog was up. A press on nothing that takes the
   keyboard now takes it away from the widget that had it. `Ui::take_key_anywhere` takes a key
   whatever is open. `UiState::has_overlay` is no longer a `const fn`.
+- **`Ui::cells` in `trend-ui`: cells a program encoded itself, in the kit's layers.** A
+  program that renders some of its pictures with an encoder of its own (icons, thumbnails, a
+  video frame) places the cells with `Ui::cells`. They are cut, scrolled and faded like
+  everything else, and a menu or dialog opened later lies over them. Cells left with the
+  terminal's default colour, as an encoder leaves where a picture is see-through, take the
+  colour behind them. In a scaled interface only their colours show.
 - **Motion in `trend-ui`.** `Ui::animated` and `Ui::entering` make what is drawn inside them
   slide in from a side, fade up from what is behind, or both; `Motion::bounce` lands with an
   overshoot (past the end, back out short of it, past it once more by less, then onto it),
