@@ -36,7 +36,13 @@ fn encoders() -> Vec<Box<dyn CellEncoder>> {
 /// A deterministic scene drawn at any size: frame `t` of a moving pattern.
 fn paint(pixels: &mut trend::PixelViewMut<'_>, t: u32) {
     for y in 0..pixels.height() {
-        for (x, pixel) in pixels.row_mut(y).chunks_exact_mut(4).enumerate() {
+        for (x, pixel) in pixels
+            .row_mut(y)
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
             let x = x as u32;
             let alpha = if (x + y + t).is_multiple_of(11) {
                 0
@@ -141,7 +147,15 @@ fn exact_size_frames_are_encoded_in_place_and_others_rejected() {
     paint(&mut rgba.view_mut(), 3);
     for y in 0..spec.height() {
         let target = (spec.height() - 1 - y) as usize * stride;
-        for (x, pixel) in rgba.view().row(y).unwrap().chunks_exact(4).enumerate() {
+        for (x, pixel) in rgba
+            .view()
+            .row(y)
+            .unwrap()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .enumerate()
+        {
             bgra[target + x * 4..target + x * 4 + 4]
                 .copy_from_slice(&[pixel[2], pixel[1], pixel[0], pixel[3]]);
         }

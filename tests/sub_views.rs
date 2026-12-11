@@ -26,7 +26,13 @@ fn coordinate_image(width: u32, height: u32) -> PixelBuffer {
     let mut buffer = PixelBuffer::new(width, height).unwrap();
     let mut view = buffer.view_mut();
     for y in 0..height {
-        for (x, pixel) in view.row_mut(y).chunks_exact_mut(4).enumerate() {
+        for (x, pixel) in view
+            .row_mut(y)
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
             pixel.copy_from_slice(&[
                 (x as u32 * 11) as u8,
                 (y * 7) as u8,
@@ -128,7 +134,13 @@ fn source_work_can_be_parallel_or_cancelled_between_bands() {
     let draw = |first_row: u32, mut band: PixelViewMut<'_>| {
         for y in 0..band.height() {
             let row = first_row + y;
-            for (x, pixel) in band.row_mut(y).chunks_exact_mut(4).enumerate() {
+            for (x, pixel) in band
+                .row_mut(y)
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .enumerate()
+            {
                 pixel.copy_from_slice(&[x as u8, row as u8, 1, 255]);
             }
         }

@@ -173,7 +173,13 @@ impl<'a> ImageSource<'a> {
             return;
         }
         for row in 0..target.height() {
-            for (column, pixel) in target.row_mut(row).chunks_exact_mut(4).enumerate() {
+            for (column, pixel) in target
+                .row_mut(row)
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .enumerate()
+            {
                 pixel.copy_from_slice(&sample_rgba(
                     &self.pixels,
                     geometry,

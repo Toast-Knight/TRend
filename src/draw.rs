@@ -38,7 +38,7 @@ impl PixelViewMut<'_> {
     /// Sets every pixel to `color`, replacing what was there (no blending).
     pub fn clear(&mut self, color: [u8; 4]) {
         for y in 0..self.height() {
-            for pixel in self.row_mut(y).chunks_exact_mut(4) {
+            for pixel in self.row_mut(y).as_chunks_mut::<4>().0 {
                 pixel.copy_from_slice(&color);
             }
         }
@@ -329,11 +329,11 @@ impl PixelViewMut<'_> {
         }
         let pixels = &mut self.row_mut(y as u32)[left as usize * 4..(right as usize + 1) * 4];
         if color[3] == 255 {
-            for pixel in pixels.chunks_exact_mut(4) {
+            for pixel in pixels.as_chunks_mut::<4>().0 {
                 pixel.copy_from_slice(&color);
             }
         } else {
-            for pixel in pixels.chunks_exact_mut(4) {
+            for pixel in pixels.as_chunks_mut::<4>().0 {
                 blend_pixel(color, pixel);
             }
         }

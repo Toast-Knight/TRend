@@ -126,7 +126,7 @@ pub(crate) fn bilinear_row(
     let first = (i64::from(x) + columns.start as i64 - geometry.offset_x) as u32;
     let mut walk = interpolation_walk(first, source.width(), geometry.sample_width);
     with_decoder!(source, D => {
-        for (index, pixel) in row[columns.start * 4..columns.end * 4].chunks_exact_mut(4).enumerate() {
+        for (index, pixel) in row[columns.start * 4..columns.end * 4].as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let output_x = x + (columns.start + index) as u32;
             let horizontal = match walk.as_mut() {
                 Some(walk) => walk(),
@@ -212,7 +212,7 @@ pub(crate) fn area_row(
         destination_width,
     );
     with_decoder!(source, D => {
-        for pixel in row[columns.start * 4..columns.end * 4].chunks_exact_mut(4) {
+        for pixel in row[columns.start * 4..columns.end * 4].as_chunks_mut::<4>().0 {
             let start_x = starts.next() as usize * 4;
             let end_x = ends.next().min(source_width) as usize * 4;
             let mut sample = AlphaSample {
@@ -226,7 +226,7 @@ pub(crate) fn area_row(
                 let Some(line) = source.row(source_y as u32) else {
                     continue;
                 };
-                for bytes in line[start_x..end_x].chunks_exact(4) {
+                for bytes in line[start_x..end_x].as_chunks::<4>().0 {
                     let [red, green, blue, alpha] = decode::<D>(bytes);
                     let alpha = u64::from(alpha);
                     sample.red_alpha += u64::from(red) * alpha;

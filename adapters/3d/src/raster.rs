@@ -1425,7 +1425,9 @@ mod tests {
                         buffer
                             .view()
                             .pixels()
-                            .chunks_exact(4)
+                            .as_chunks::<4>()
+                            .0
+                            .iter()
                             .all(|pixel| pixel[3] == 255)
                     );
                     assert!(stats.triangles <= 24);
@@ -1443,7 +1445,9 @@ mod tests {
             buffer
                 .view()
                 .pixels()
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .any(|pixel| pixel[..3] == style.wire_color)
         );
         // Empty targets and meshes are fine.

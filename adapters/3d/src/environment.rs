@@ -284,7 +284,9 @@ impl Environment {
     pub fn from_texture(name: impl Into<String>, texture: &Texture) -> Option<Self> {
         let texels = texture
             .pixels()
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|texel| {
                 let linear =
                     [0, 1, 2].map(|channel| srgb_float_to_linear(f32::from(texel[channel])));
