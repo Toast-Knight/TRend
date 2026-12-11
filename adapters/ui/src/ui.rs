@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use trend::text::{TextStyle, put_str};
-use trend::{Cell, CellEncoder, CellRect, Color, RasterSpec, RenderError, Surface};
+use trend::{Cell, CellEncoder, CellFrame, CellRect, Color, RasterSpec, RenderError, Surface};
 use trend_term::{Key, Modifiers, MouseAction};
 
 use crate::text::{Align, clipped, fitted, width_of};
@@ -21,6 +21,8 @@ pub(crate) enum Op {
     },
     /// The cells the encoder made for a picture's pixels go here.
     Picture(Rect),
+    /// Cells the program made itself, row by row, for the whole of `rect`.
+    Cells(Rect, Vec<Cell>),
 }
 
 /// How a widget stands with the mouse and the keyboard this frame.
@@ -678,6 +680,57 @@ impl<E: CellEncoder> Ui<'_, E> {
         }
     }
 
+    /// Puts cells the program made itself at a cell, with `cells`' top left there: a picture
+    /// it encoded with an encoder of its own, an icon, a frame of video. They lie in the layer
+    /// being drawn like anything else, so what is made after them lands on top and a menu or
+    /// dialog opened over them covers them. They are moved and cut like text, and wash toward
+    /// what is behind them while they fade in. A colour left as the terminal's default
+    /// ([`Color::DEFAULT`]), as an encoder leaves where a picture is see-through, takes the
+    /// colour already painted where the cells start. In a larger interface
+    /// ([`UiState::set_scale`]) only their colours show, as blocks.
+    pub fn cells(&mut self, x: i32, y: i32, cells: &CellFrame) {
+        let (width, height) = (cells.width(), cells.height());
+        if width == 0 || height == 0 {
+            return;
+        }
+        let (left, top) = (x + self.shift.0, y + self.shift.1);
+        let from_x = left.max(i32::from(self.clip.x));
+        let from_y = top.max(i32::from(self.clip.y));
+        let to_x = (left + i32::from(width)).min(i32::from(self.clip.right()));
+        let to_y = (top + i32::from(height)).min(i32::from(self.clip.bottom()));
+        if to_x <= from_x || to_y <= from_y {
+            return;
+        }
+        let rect = Rect::new(
+            from_x as u16,
+            from_y as u16,
+            (to_x - from_x) as u16,
+            (to_y - from_y) as u16,
+        );
+        let source = cells.cells();
+        let stride = usize::from(width);
+        let mut kept = Vec::with_capacity(usize::from(rect.width) * usize::from(rect.height));
+        for row in from_y..to_y {
+            let start = (row - top) as usize * stride + (from_x - left) as usize;
+            kept.extend_from_slice(&source[start..start + usize::from(rect.width)]);
+        }
+        if kept
+            .iter()
+            .any(|cell| cell.background == Color::DEFAULT || cell.foreground == Color::DEFAULT)
+        {
+            let under = self.under(rect.x, rect.y);
+            for cell in &mut kept {
+                if cell.background == Color::DEFAULT {
+                    cell.background = under;
+                }
+                if cell.foreground == Color::DEFAULT {
+                    cell.foreground = under;
+                }
+            }
+        }
+        self.push(Op::Cells(rect, kept));
+    }
+
     pub(crate) fn glyph(&mut self, x: u16, y: u16, glyph: char, color: Color) {
         let mut buffer = [0; 4];
         self.raw_text(x, y, glyph.encode_utf8(&mut buffer), TextStyle::new(color));
@@ -903,6 +956,13 @@ impl<E: CellEncoder> Ui<'_, E> {
                 }
                 Op::Text { x, y, text, style } => {
                     put_str(&mut cells, x, y, &text, style);
+                }
+                Op::Cells(rect, made) => {
+                    let across = usize::from(rect.width);
+                    for (line, y) in (rect.y..rect.bottom()).enumerate() {
+                        cells.row_mut(y)[usize::from(rect.x)..usize::from(rect.right())]
+                            .copy_from_slice(&made[line * across..(line + 1) * across]);
+                    }
                 }
                 Op::Picture(rect) => {
                     let saved = pictures.next().unwrap_or_default();

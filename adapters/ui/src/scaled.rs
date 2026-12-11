@@ -237,6 +237,28 @@ pub(crate) fn paint<E: CellEncoder>(
                     }
                 }
             }
+            Op::Cells(rect, cells) => {
+                // Only their colours: a block of each cell's background.
+                let stride = usize::from(rect.width);
+                for y in usize::from(rect.y)..usize::from(rect.bottom()).min(down) {
+                    for x in usize::from(rect.x)..usize::from(rect.right()).min(across) {
+                        if !free(x, y) {
+                            continue;
+                        }
+                        let color = cells
+                            [(y - usize::from(rect.y)) * stride + x - usize::from(rect.x)]
+                        .background;
+                        behind[y * across + x] = Some(color);
+                        pixels.fill_rect(
+                            x as i32 * wide,
+                            y as i32 * tall,
+                            wide as u32,
+                            tall as u32,
+                            rgba(color),
+                        );
+                    }
+                }
+            }
             Op::Fill(rect, color) => {
                 for y in usize::from(rect.y)..usize::from(rect.bottom()).min(down) {
                     let mut x = usize::from(rect.x);
