@@ -1,0 +1,28 @@
+# TRend's website
+
+A static site with live demos: every moving picture on it is TRend itself, built for
+WebAssembly, drawing into a canvas. It is published on GitHub Pages by
+[`.github/workflows/pages.yml`](../.github/workflows/pages.yml) on each push to `main` that
+changes it or the crates it uses.
+
+- [`demo/`](demo/) is `trend-site`, the demos: a `Host` per canvas (a surface, the interface
+  kit's state and a scene) and the few functions the page calls. Every demo also runs natively
+  in its tests (`cargo test -p trend-site`).
+- [`web/`](web/) is the page: `index.html`, `site.css`, and `site.js`, which loads the module and
+  draws its cells. Block, quadrant, sextant, braille and box-drawing characters are drawn as
+  shapes so they line up in any font.
+- [`build.py`](build.py) puts it together. The code on the page is real: each
+  `<!-- snippet:NAME PATH -->` in `index.html` becomes the lines of PATH between
+  `// [snippet:NAME]` and `// [/snippet]`.
+
+To build and look at it locally:
+
+```text
+rustup target add wasm32-unknown-unknown
+cargo build --release --target wasm32-unknown-unknown -p trend-site
+python3 site/build.py --wasm target/wasm32-unknown-unknown/release/trend_site.wasm --out site/dist
+python3 -m http.server --directory site/dist 8000
+```
+
+Then open <http://localhost:8000>. The page needs to be served, not opened as a file, because
+it fetches the WebAssembly module.

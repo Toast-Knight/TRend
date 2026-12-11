@@ -102,3 +102,36 @@ jobs:
           python -m unittest
           "examples/python-tui/test_trend_tui.py"
           "examples/python-video-player/test_player.py"
+
+  apps:
+    name: Apps (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Install Linux sound and video build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes pkg-config libasound2-dev libvpx-dev
+
+      # Each app is a workspace of its own, built against the library beside it.
+      - name: Lint and test TRend Beat
+        working-directory: apps/beat
+        run: |
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
+      - name: Lint and test ExploreMinal
+        working-directory: apps/exploreminal
+        run: |
+          cargo clippy --all-targets -- -D warnings
+          cargo test

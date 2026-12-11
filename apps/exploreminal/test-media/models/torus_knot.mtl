@@ -1,0 +1,7 @@
+# Torus knot materials
+newmtl copper
+Kd 0.85 0.45 0.25
+newmtl teal
+Kd 0.15 0.7 0.7
+newmtl violet
+Kd 0.6 0.35 0.85

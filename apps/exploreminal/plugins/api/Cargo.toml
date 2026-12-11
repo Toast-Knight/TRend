@@ -1,0 +1,10 @@
+[package]
+name = "exploreminal-plugin"
+version = "0.1.0"
+edition = "2024"
+description = "The interface ExploreMinal plug-ins implement: model formats and archive formats"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+trend-3d = { path = "../../../../adapters/3d" }
