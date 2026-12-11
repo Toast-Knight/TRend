@@ -1,6 +1,8 @@
-//! A small TrueType reader: enough to draw text. Reads the character map (formats 4 and 12),
-//! horizontal metrics, simple and composite glyph outlines (quadratic curves, the `glyf` table) and
-//! pair kerning from the `kern` table. Fonts with CFF outlines (most `.otf` files) are refused.
+//! A small OpenType reader: enough to draw text. Reads the character map (formats 4 and 12),
+//! horizontal metrics, glyph outlines and pair kerning from the `kern` table. Outlines come from
+//! the `glyf` table (TrueType: simple and composite glyphs, quadratic curves) or the `CFF ` table
+//! (PostScript, as in most `.otf` files: cubic curves, see `cff`). `CFF2` tables (variable
+//! `.otf` fonts) are refused.
 //! Every offset is checked; a damaged font is an error, never a panic.
 
 use std::collections::HashMap;
@@ -14,7 +16,8 @@ pub enum FontError {
     NotTrueType,
     /// A table the reader needs is missing.
     MissingTable(&'static str),
-    /// PostScript (CFF) outlines, as in most `.otf` files, are not supported.
+    /// PostScript outlines in a `CFF2` table (variable `.otf` fonts), which are not supported.
+    /// `.otf` fonts with an ordinary `CFF ` table are read.
     CffOutlines,
     /// The font is damaged: a table points outside the file.
     Damaged(&'static str),
@@ -25,9 +28,8 @@ impl fmt::Display for FontError {
         match self {
             Self::NotTrueType => formatter.write_str("not a TrueType font"),
             Self::MissingTable(table) => write!(formatter, "font has no '{table}' table"),
-            Self::CffOutlines => {
-                formatter.write_str("font has PostScript (CFF) outlines, which are not supported")
-            }
+            Self::CffOutlines => formatter
+                .write_str("font has CFF2 outlines (a variable font), which are not supported"),
             Self::Damaged(what) => write!(formatter, "damaged font: {what}"),
         }
     }
@@ -58,16 +60,26 @@ pub(crate) enum PathOp {
     Move(f32, f32),
     Line(f32, f32),
     Quad(f32, f32, f32, f32),
+    /// Two control points, then the end.
+    Cubic(f32, f32, f32, f32, f32, f32),
     Close,
+}
+
+/// Where a font's outlines come from.
+enum Outlines {
+    Glyf {
+        glyf: usize,
+        glyf_len: usize,
+        loca: usize,
+        long_loca: bool,
+    },
+    Cff(crate::cff::Cff),
 }
 
 /// A parsed TrueType font.
 pub(crate) struct TrueType {
     data: Vec<u8>,
-    glyf: usize,
-    glyf_len: usize,
-    loca: usize,
-    long_loca: bool,
+    outlines: Outlines,
     hmtx: usize,
     metric_count: u16,
     glyph_count: u16,
@@ -99,8 +111,7 @@ impl TrueType {
             0
         };
         match u32_at(&data, start) {
-            Some(0x0001_0000 | 0x7472_7565) => {}
-            Some(0x4F54_544F) => return Err(FontError::CffOutlines),
+            Some(0x0001_0000 | 0x7472_7565 | 0x4F54_544F) => {}
             _ => return Err(FontError::NotTrueType),
         }
         let table_count = u16_at(&data, start + 4).ok_or(damaged("header"))? as usize;
@@ -127,18 +138,25 @@ impl TrueType {
                 .copied()
                 .ok_or(FontError::MissingTable(tag))
         };
-        if table("glyf").is_err() && table("CFF ").is_ok() {
-            return Err(FontError::CffOutlines);
-        }
         let (head, _) = table("head")?;
         let (hhea, _) = table("hhea")?;
         let (maxp, _) = table("maxp")?;
         let (hmtx, _) = table("hmtx")?;
-        let (loca, _) = table("loca")?;
-        let (glyf, glyf_len) = table("glyf")?;
+        let outlines = match (table("glyf"), table("CFF "), table("CFF2")) {
+            (Ok((glyf, glyf_len)), _, _) => Outlines::Glyf {
+                glyf,
+                glyf_len,
+                loca: table("loca")?.0,
+                long_loca: i16_at(&data, head + 50).ok_or(damaged("head"))? != 0,
+            },
+            (Err(_), Ok((cff, cff_len)), _) => {
+                Outlines::Cff(crate::cff::Cff::parse(&data[cff..cff + cff_len])?)
+            }
+            (Err(_), Err(_), Ok(_)) => return Err(FontError::CffOutlines),
+            (Err(missing), Err(_), Err(_)) => return Err(missing),
+        };
         let (cmap, cmap_len) = table("cmap")?;
         let units_per_em = f32::from(u16_at(&data, head + 18).ok_or(damaged("head"))?.max(16));
-        let long_loca = i16_at(&data, head + 50).ok_or(damaged("head"))? != 0;
         let ascender = f32::from(i16_at(&data, hhea + 4).ok_or(damaged("hhea"))?);
         let descender = f32::from(i16_at(&data, hhea + 6).ok_or(damaged("hhea"))?);
         let metric_count = u16_at(&data, hhea + 34).ok_or(damaged("hhea"))?.max(1);
@@ -150,10 +168,7 @@ impl TrueType {
             .unwrap_or_default();
         Ok(Self {
             data,
-            glyf,
-            glyf_len,
-            loca,
-            long_loca,
+            outlines,
             hmtx,
             metric_count,
             glyph_count,
@@ -301,26 +316,42 @@ impl TrueType {
     }
 
     fn glyph_range(&self, glyph: u16) -> Option<(usize, usize)> {
+        let Outlines::Glyf {
+            glyf,
+            glyf_len,
+            loca,
+            long_loca,
+        } = self.outlines
+        else {
+            return None;
+        };
         if glyph >= self.glyph_count {
             return None;
         }
         let index = glyph as usize;
-        let (start, end) = if self.long_loca {
+        let (start, end) = if long_loca {
             (
-                u32_at(&self.data, self.loca + index * 4)? as usize,
-                u32_at(&self.data, self.loca + index * 4 + 4)? as usize,
+                u32_at(&self.data, loca + index * 4)? as usize,
+                u32_at(&self.data, loca + index * 4 + 4)? as usize,
             )
         } else {
             (
-                u16_at(&self.data, self.loca + index * 2)? as usize * 2,
-                u16_at(&self.data, self.loca + index * 2 + 2)? as usize * 2,
+                u16_at(&self.data, loca + index * 2)? as usize * 2,
+                u16_at(&self.data, loca + index * 2 + 2)? as usize * 2,
             )
         };
-        (start <= end && end <= self.glyf_len).then_some((self.glyf + start, end - start))
+        (start <= end && end <= glyf_len).then_some((glyf + start, end - start))
     }
 
     /// The outline of `glyph` in font units, empty for spaces or damaged glyphs.
     pub(crate) fn outline(&self, glyph: u16) -> Vec<PathOp> {
+        if let Outlines::Cff(cff) = &self.outlines {
+            return if glyph < self.glyph_count {
+                cff.outline(glyph)
+            } else {
+                Vec::new()
+            };
+        }
         let mut path = Vec::new();
         self.append_outline(glyph, [1.0, 0.0, 0.0, 1.0, 0.0, 0.0], 0, &mut path);
         path
@@ -687,7 +718,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             TrueType::parse(b"OTTO\0\0\0\0".to_vec(), 0).err(),
-            Some(FontError::CffOutlines)
+            Some(FontError::MissingTable("head"))
         );
         let mut font = tiny_font();
         font.truncate(200);
@@ -703,5 +734,70 @@ pub(crate) mod tests {
                 let _ = font.outline(glyph);
             }
         }
+    }
+
+    /// `font` with its `glyf` and `loca` tables swapped for a `CFF ` table: an `.otf` font.
+    pub(crate) fn with_cff(font: &[u8], cff: Vec<u8>) -> Vec<u8> {
+        let count = u16_at(font, 4).unwrap() as usize;
+        let mut tables: Vec<([u8; 4], Vec<u8>)> = (0..count)
+            .map(|index| {
+                let record = 12 + index * 16;
+                let tag = [
+                    font[record],
+                    font[record + 1],
+                    font[record + 2],
+                    font[record + 3],
+                ];
+                let offset = u32_at(font, record + 8).unwrap() as usize;
+                let length = u32_at(font, record + 12).unwrap() as usize;
+                (tag, font[offset..offset + length].to_vec())
+            })
+            .filter(|(tag, _)| tag != b"glyf" && tag != b"loca")
+            .collect();
+        tables.push((*b"CFF ", cff));
+        tables.sort_by_key(|(tag, _)| *tag);
+        let mut out = b"OTTO".to_vec();
+        out.extend_from_slice(&(tables.len() as u16).to_be_bytes());
+        out.extend_from_slice(&[0; 6]);
+        let mut offset = 12 + tables.len() * 16;
+        let mut bodies = Vec::new();
+        for (tag, body) in &tables {
+            out.extend_from_slice(tag);
+            out.extend_from_slice(&[0; 4]);
+            out.extend_from_slice(&(offset as u32).to_be_bytes());
+            out.extend_from_slice(&(body.len() as u32).to_be_bytes());
+            let mut padded = body.clone();
+            while padded.len() % 4 != 0 {
+                padded.push(0);
+            }
+            offset += padded.len();
+            bodies.extend_from_slice(&padded);
+        }
+        out.extend_from_slice(&bodies);
+        out
+    }
+
+    #[test]
+    fn otf_fonts_read_their_cff_outlines() {
+        let otf = with_cff(&tiny_font(), crate::cff::tests::tiny_cff());
+        let font = TrueType::parse(otf, 0).unwrap();
+        // 'A' is the CFF square; metrics and the character map are the same as a .ttf's.
+        let glyph = font.glyph('A');
+        assert_eq!(glyph, 1);
+        assert_eq!(font.outline(glyph)[0], PathOp::Move(10.0, 10.0));
+        assert_eq!(font.advance(glyph), 600.0);
+        // Glyphs the CFF table does not have are empty.
+        assert!(font.outline(3).is_empty());
+        // A variable font's CFF2 table is refused.
+        let cff2 = with_cff(&tiny_font(), Vec::new())
+            .windows(4)
+            .position(|window| window == b"CFF ")
+            .unwrap();
+        let mut variable = with_cff(&tiny_font(), Vec::new());
+        variable[cff2 + 3] = b'2';
+        assert_eq!(
+            TrueType::parse(variable, 0).err(),
+            Some(FontError::CffOutlines)
+        );
     }
 }

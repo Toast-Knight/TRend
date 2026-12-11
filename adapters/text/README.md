@@ -8,11 +8,12 @@ encoder (2 × 3 pixels per cell) is a good fit.
 
 - **`Font::pixel()`**: a built-in 5 × 9 pixel font (printable ASCII and `° · … ‹ › × ↑ ↓ ← → █`),
   drawn at whole-number scales so it stays crisp. No files needed.
-- **`Font::from_ttf(bytes)`**: a TrueType font the application supplies (a `.ttf`, or one font of a
-  `.ttc` collection, such as a system font), drawn anti-aliased at any size with pair kerning. A
-  small TrueType reader (character maps 4 and 12, simple and composite glyphs, `kern`) and a
-  signed-area coverage rasterizer are built in; glyphs are cached as they are drawn. Fonts with
-  PostScript (CFF) outlines, as in most `.otf` files, are refused with an error.
+- **`Font::from_ttf(bytes)`**: a font the application supplies (a `.ttf`, an `.otf`, or one font
+  of a `.ttc` collection, such as a system font), drawn anti-aliased at any size with pair
+  kerning. A small OpenType reader (character maps 4 and 12; TrueType outlines, simple and
+  composite; PostScript outlines from a `CFF ` table, with subroutines and CID-keyed fonts;
+  `kern`) and a signed-area coverage rasterizer are built in; glyphs are cached as they are
+  drawn. Variable `.otf` fonts (a `CFF2` table) are refused with an error.
 - **Layout helpers:** `Font::measure`, `Font::fit` (the largest size that fits a box) and
   `pixel_baseline`.
 

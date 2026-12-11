@@ -8,7 +8,7 @@
 //!
 //! - [`Font::pixel`] is a built-in 5×9 pixel font (ASCII and a few symbols), drawn at whole-number
 //!   scales: crisp at any size, no files needed.
-//! - [`Font::from_ttf`] reads a TrueType font (`.ttf`, or one font of a `.ttc`) that the
+//! - [`Font::from_ttf`] reads a font (`.ttf`, `.otf`, or one font of a `.ttc`) that the
 //!   application supplies, such as a system font, and draws it anti-aliased at any size.
 //!
 //! Like the rest of TRend's optional crates it depends only on `trend`.
@@ -25,6 +25,7 @@
 
 #![forbid(unsafe_code)]
 
+mod cff;
 mod coverage;
 mod pixel_glyphs;
 mod truetype;
@@ -107,7 +108,8 @@ impl Font {
         Self { kind: Kind::Pixel }
     }
 
-    /// Reads a TrueType font. For a collection (`.ttc`) this is its first font.
+    /// Reads a TrueType or OpenType font (`.ttf` or `.otf`). For a collection (`.ttc`) this is
+    /// its first font. Variable `.otf` fonts (`CFF2` outlines) are refused.
     pub fn from_ttf(bytes: Vec<u8>) -> Result<Self, FontError> {
         Self::from_collection(bytes, 0)
     }
@@ -239,6 +241,11 @@ impl OutlineFont {
                     grow(cx, cy);
                     grow(x, y);
                 }
+                PathOp::Cubic(ax, ay, bx, by, x, y) => {
+                    grow(ax, ay);
+                    grow(bx, by);
+                    grow(x, y);
+                }
                 PathOp::Close => {}
             }
         }
@@ -266,6 +273,11 @@ impl OutlineFont {
                 PathOp::Quad(cx, cy, x, y) => {
                     let to = to_pixels(x, y);
                     accumulator.quad(pen, to_pixels(cx, cy), to);
+                    pen = to;
+                }
+                PathOp::Cubic(ax, ay, bx, by, x, y) => {
+                    let to = to_pixels(x, y);
+                    accumulator.cubic(pen, to_pixels(ax, ay), to_pixels(bx, by), to);
                     pen = to;
                 }
                 PathOp::Close => {

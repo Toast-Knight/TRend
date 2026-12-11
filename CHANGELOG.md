@@ -42,6 +42,11 @@ All notable changes to TRend are documented here.
   still heard keys and the mouse while the dialog was up. A press on nothing that takes the
   keyboard now takes it away from the widget that had it. `Ui::take_key_anywhere` takes a key
   whatever is open. `UiState::has_overlay` is no longer a `const fn`.
+- **`trend-text` reads `.otf` fonts.** PostScript outlines from a `CFF ` table are read: Type 2
+  charstrings with local and global subroutines, the flex operators, and CID-keyed fonts' per-glyph
+  private dictionaries; hints are skipped. Their cubic curves are drawn by the same rasterizer.
+  `Font::from_ttf` takes `.otf` files now; only variable fonts (`CFF2`) are refused, with
+  `FontError::CffOutlines`.
 - **`Ui::cells` in `trend-ui`: cells a program encoded itself, in the kit's layers.** A
   program that renders some of its pictures with an encoder of its own (icons, thumbnails, a
   video frame) places the cells with `Ui::cells`. They are cut, scrolled and faded like
