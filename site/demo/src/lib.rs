@@ -39,7 +39,7 @@ impl Host {
     pub fn new(kind: SceneKind, columns: u16, rows: u16) -> Self {
         let scene = kind.make();
         let style = scene.style();
-        let theme = Theme::dark().with_motion(Motions::lively());
+        let theme = hud_theme();
         let viewport = viewport(columns, rows);
         Self {
             state: UiState::new(),
@@ -88,6 +88,25 @@ impl Host {
         let viewport = self.surface.viewport();
         (viewport.width, viewport.height)
     }
+}
+
+/// The kit's look on the site: near-black, neon cyan and magenta, square corners, lively motion.
+pub fn hud_theme() -> Theme {
+    let mut theme = Theme::dark().with_motion(Motions::lively());
+    theme.background = Color::rgb(5, 7, 10);
+    theme.panel = Color::rgb(11, 16, 21);
+    theme.text = Color::rgb(214, 236, 242);
+    theme.muted = Color::rgb(108, 134, 145);
+    theme.border = Color::rgb(36, 66, 78);
+    theme.accent = Color::rgb(0, 229, 255);
+    theme.on_accent = Color::rgb(0, 0, 0);
+    theme.hover = Color::rgb(16, 38, 46);
+    theme.focus = Color::rgb(255, 42, 109);
+    theme.glyphs.top_left = '┌';
+    theme.glyphs.top_right = '┐';
+    theme.glyphs.bottom_left = '└';
+    theme.glyphs.bottom_right = '┘';
+    theme
 }
 
 /// The colour code for "the page's own colour" in [`Host::frame`]'s numbers.
