@@ -12,6 +12,7 @@ Standard library only.
 import argparse
 import html
 import re
+import hashlib
 import shutil
 import sys
 import textwrap
@@ -106,6 +107,11 @@ def whole_file(path: str) -> str:
     return code_block(code, path, 1, count, "A whole program")
 
 
+def tag(path: Path) -> str:
+    """The first eight hex digits of a file's SHA-256."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:8]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--wasm", required=True, type=Path)
@@ -135,6 +141,13 @@ def main() -> None:
         page,
         flags=re.DOTALL,
     )
+    # Each file the page loads is named with a tag of its contents (`site.css?v=1a2b3c4d`), so a
+    # browser holding an older copy fetches the new one rather than mixing old and new.
+    script = (out / "site.js").read_text(encoding="utf-8")
+    script = script.replace("'trend_site.wasm'", f"'trend_site.wasm?v={tag(out / 'trend_site.wasm')}'")
+    (out / "site.js").write_text(script, encoding="utf-8")
+    for name in ("site.css", "site.js"):
+        page = page.replace(f'"{name}"', f'"{name}?v={tag(out / name)}"')
     (out / "index.html").write_text(page, encoding="utf-8")
     # GitHub Pages: serve the files as they are.
     (out / ".nojekyll").write_text("", encoding="utf-8")
