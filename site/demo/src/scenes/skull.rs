@@ -168,6 +168,19 @@ impl Skull {
     /// Draws the skull in `pose` for a space `columns` by `rows` cells, and returns how much
     /// light falls in each cell, 0 to 1, row by row.
     pub fn light(&mut self, pose: Pose, columns: u16, rows: u16) -> &[f32] {
+        self.light_at(pose, columns, rows, ACROSS, DOWN)
+    }
+
+    /// Draws the skull in `pose` as `width` by `height` square pixels and returns each pixel's
+    /// light, 0 to 1, row by row: for pictures made of dots rather than characters. A cell
+    /// holds two by four of them.
+    pub fn dots(&mut self, pose: Pose, width: u16, height: u16) -> &[f32] {
+        self.light_at(pose, width, height, 1, 1)
+    }
+
+    /// The light of each block of `across` by `down` pixels in a picture `columns` by `rows`
+    /// blocks.
+    fn light_at(&mut self, pose: Pose, columns: u16, rows: u16, across: u32, down: u32) -> &[f32] {
         let (columns, rows) = (u32::from(columns.max(1)), u32::from(rows.max(1)));
         // The jaw swings open about its hinge, gliding forward a little as it does.
         let (sin_jaw, cos_jaw) = pose.jaw.max(0.0).sin_cos();
@@ -221,7 +234,7 @@ impl Skull {
                     }),
             );
 
-        let (width, height) = (columns * ACROSS, rows * DOWN);
+        let (width, height) = (columns * across, rows * down);
         let pixels = match &mut self.pixels {
             Some(pixels) if pixels.width() == width && pixels.height() == height => pixels,
             slot => slot.insert(PixelBuffer::new(width, height).expect("a small picture")),
@@ -253,16 +266,16 @@ impl Skull {
         for row in 0..rows {
             for column in 0..columns {
                 let mut sum = 0u32;
-                for y in row * DOWN..(row + 1) * DOWN {
-                    let start = y as usize * stride + (column * ACROSS) as usize * 4;
-                    for pixel in bytes[start..start + ACROSS as usize * 4].as_chunks::<4>().0 {
+                for y in row * down..(row + 1) * down {
+                    let start = y as usize * stride + (column * across) as usize * 4;
+                    for pixel in bytes[start..start + across as usize * 4].as_chunks::<4>().0 {
                         sum += u32::from(pixel[0]) * 54
                             + u32::from(pixel[1]) * 183
                             + u32::from(pixel[2]) * 19;
                     }
                 }
                 self.light[(row * columns + column) as usize] =
-                    sum as f32 / (256.0 * 255.0 * (ACROSS * DOWN) as f32);
+                    sum as f32 / (256.0 * 255.0 * (across * down) as f32);
             }
         }
         &self.light

@@ -69,7 +69,11 @@ class Terminal {
     this.module = module;
     this.exports = module.instance.exports;
     this.canvas = canvas;
-    this.context = canvas.getContext('2d', { alpha: false });
+    // Braille drawn as a solid grid of two by four pixels, for the dithered scenes.
+    this.pixels = canvas.dataset.pixels === '1';
+    // Cells left the page's own colour are see-through, so the page shows behind them.
+    this.clear = canvas.dataset.clear === '1';
+    this.context = canvas.getContext('2d', { alpha: this.clear });
     this.kind = Number(canvas.dataset.demo);
     this.wheel = canvas.dataset.wheel === '1';
     // A background behind the whole page: no label, no pointer, as big as the window.
@@ -85,17 +89,11 @@ class Terminal {
     if (!this.backdrop) this.listen();
   }
 
-  // Puts the canvas full width, under a line saying what it is, how big, and its colours.
+  // Takes the line above the canvas (made by wrap() when the page loaded) and wires up its
+  // palette switch.
   frame() {
-    const live = document.createElement('div');
-    live.className = 'live';
-    if (this.canvas.dataset.bare === '1') live.classList.add('bare');
-    const bar = document.createElement('div');
-    bar.className = 'live-bar';
-    const name = this.canvas.dataset.name || 'demo';
-    bar.innerHTML = `<span class="name">Live // ${name}</span><span><span class="size"></span> // <button class="palette" type="button"></button></span>`;
-    this.canvas.replaceWith(live);
-    live.append(bar, this.canvas);
+    const bar = this.canvas.parentElement.querySelector('.live-bar');
+    if (!bar) return;
     this.sizeLabel = bar.querySelector('.size');
     this.paletteButton = bar.querySelector('button.palette');
     this.paletteButton.addEventListener('click', () => setPalette(!INDEXED));
@@ -185,6 +183,7 @@ class Terminal {
   }
 
   draw(seconds) {
+    if (this.started === undefined) this.started = performance.now();
     const exports = this.exports;
     const pointer = exports.site_frame(this.handle, seconds);
     const length = exports.site_cells_len(this.handle);
@@ -212,8 +211,12 @@ class Terminal {
         const x2 = Math.round((column + 1) * w);
         const cw = x2 - x;
         const ch = y2 - y;
-        g.fillStyle = css(bg);
-        g.fillRect(x, y, cw, ch);
+        if (this.clear && cells[at + 2] === DEFAULT) {
+          g.clearRect(x, y, cw, ch);
+        } else {
+          g.fillStyle = css(bg);
+          g.fillRect(x, y, cw, ch);
+        }
         if (glyph === 32 || glyph === 0) continue;
         g.fillStyle = css(fg);
         if (glyph in QUADRANTS) {
@@ -241,7 +244,13 @@ class Terminal {
           const dots = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [0, 3], [1, 3]];
           const r = Math.max(1, cw * 0.16);
           for (let k = 0; k < 8; k++) {
-            if (m & (1 << k)) {
+            if (this.pixels && m & (1 << k)) {
+              const px = Math.round(x + (cw * dots[k][0]) / 2);
+              const py = Math.round(y + (ch * dots[k][1]) / 4);
+              const px2 = Math.round(x + (cw * (dots[k][0] + 1)) / 2);
+              const py2 = Math.round(y + (ch * (dots[k][1] + 1)) / 4);
+              g.fillRect(px, py, px2 - px, py2 - py);
+            } else if (m & (1 << k)) {
               const cx = x + cw * (0.3 + 0.4 * dots[k][0]);
               const cy = y + ch * (0.14 + 0.24 * dots[k][1]);
               g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
@@ -294,11 +303,14 @@ async function start() {
   } catch (error) {
     for (const canvas of canvases) canvas.closest('.demo')?.classList.add('failed');
     console.error('TRend demos could not start', error);
+    endIntro();
     return;
   }
   document.documentElement.classList.add('live-page');
   const terminals = canvases.map((canvas) => new Terminal(module, canvas));
   TERMINALS.push(...terminals);
+  const intro = terminals.find((t) => t.canvas.classList.contains('intro'));
+  if (intro) intro.canvas.style.background = 'transparent';
   const watcher = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       const terminal = terminals.find((t) => t.canvas === entry.target);
@@ -313,15 +325,138 @@ async function start() {
   });
   const started = performance.now();
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let count = 0;
   const frame = (now) => {
     const seconds = (now - started) / 1000;
+    count += 1;
     for (const terminal of terminals) {
-      if (terminal.visible) terminal.draw(still ? Math.min(seconds, 3) : seconds);
+      if (!terminal.visible || terminal.gone) continue;
+      // The background moves slowly: every other frame is plenty, and saves the work.
+      if (terminal.canvas.classList.contains('backdrop') && count % 2 === 1) continue;
+      terminal.draw(still ? Math.min(seconds, 3) : seconds);
     }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 }
+
+// Puts each demo full width, under a line saying what it is, how big, and its colours. This is
+// done as soon as the page loads, before TRend itself has loaded, so the page's layout and the
+// way things come in as they are scrolled to are settled from the start.
+function wrap(canvas) {
+  const live = document.createElement('div');
+  live.className = 'live';
+  if (canvas.dataset.bare === '1') live.classList.add('bare');
+  const bar = document.createElement('div');
+  bar.className = 'live-bar';
+  const name = canvas.dataset.name || 'demo';
+  bar.innerHTML = `<span class="name">Live // ${name}</span><span><span class="size"></span> // <button class="palette" type="button"></button></span>`;
+  canvas.replaceWith(live);
+  live.append(bar, canvas);
+}
+for (const canvas of document.querySelectorAll('canvas.term:not([data-backdrop])')) wrap(canvas);
+
+// The intro: TRend's own boot sequence over the page, which dissolves to show it. It plays once
+// a visit, and not at all for people who prefer less motion. A click, key or scroll skips it.
+const introCanvas = document.querySelector('canvas.term.intro');
+let seenIntro = false;
+try {
+  seenIntro = sessionStorage.getItem('trend-intro') === 'seen';
+  sessionStorage.setItem('trend-intro', 'seen');
+} catch (error) {
+  seenIntro = false;
+}
+function endIntro() {
+  if (!introCanvas || !introCanvas.isConnected) return;
+  const terminal = TERMINALS.find((t) => t.canvas === introCanvas);
+  if (terminal) terminal.gone = true;
+  introCanvas.remove();
+  document.documentElement.classList.remove('intro-playing');
+  revealVisible();
+}
+if (introCanvas) {
+  if (seenIntro || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    introCanvas.remove();
+  } else {
+    document.documentElement.classList.add('intro-playing');
+    for (const kind of ['pointerdown', 'keydown', 'wheel', 'touchstart']) {
+      window.addEventListener(kind, endIntro, { once: true, passive: true });
+    }
+    // The intro lasts 3.2 seconds from the first frame; give up waiting after 8.
+    setTimeout(endIntro, 8000);
+    const watch = () => {
+      const terminal = TERMINALS.find((t) => t.canvas === introCanvas);
+      if (terminal && terminal.started !== undefined && performance.now() - terminal.started > 3300) {
+        endIntro();
+      } else if (introCanvas.isConnected) {
+        requestAnimationFrame(watch);
+      }
+    };
+    requestAnimationFrame(watch);
+  }
+}
+
+// Things come in as they are scrolled to: headings decode out of random characters, and
+// text, pictures and demos wipe in, a step at a time. Nothing is hidden without JavaScript, or
+// for people who prefer less motion.
+const NOISE = '!<>-_\\/[]{}=+*^?#%&$@01';
+const revealing = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ? []
+  : [...document.querySelectorAll(
+      '.hero-text > *, .features article, main section .copy > *, main section:not(.hero) .live, .code, .apps > :not(.cards), .cards article, .start > *, footer > *',
+    )];
+function scramble(element) {
+  const text = element.dataset.text || element.textContent;
+  const started = performance.now();
+  const step = (now) => {
+    const done = Math.min(1, (now - started) / 650);
+    const fixed = Math.floor(text.length * done);
+    element.textContent = text.slice(0, fixed) + [...text.slice(fixed)]
+      .map((c) => (c === ' ' ? ' ' : NOISE[Math.floor(Math.random() * NOISE.length)]))
+      .join('');
+    if (done < 1) requestAnimationFrame(step);
+    else element.textContent = text;
+  };
+  requestAnimationFrame(step);
+}
+function reveal(element) {
+  if (element.classList.contains('in')) return;
+  element.classList.add('in');
+  for (const heading of element.matches('h2, h3, .tag') ? [element] : element.querySelectorAll('h3')) {
+    scramble(heading);
+  }
+}
+const revealer = new IntersectionObserver(
+  (entries) => {
+    if (document.documentElement.classList.contains('intro-playing')) return;
+    let order = 0;
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.style.animationDelay = `${order++ * 70}ms`;
+      reveal(entry.target);
+      revealer.unobserve(entry.target);
+    }
+  },
+  { rootMargin: '0px 0px -8% 0px', threshold: 0.12 },
+);
+for (const element of revealing) {
+  element.classList.add('reveal');
+  revealer.observe(element);
+}
+// Shows what is already on screen once the intro has gone.
+function revealVisible() {
+  let order = 0;
+  for (const element of revealing) {
+    if (element.classList.contains('in')) continue;
+    const box = element.getBoundingClientRect();
+    if (box.top < window.innerHeight * 0.92 && box.bottom > 0) {
+      element.style.animationDelay = `${order++ * 70}ms`;
+      reveal(element);
+      revealer.unobserve(element);
+    }
+  }
+}
+if (!document.documentElement.classList.contains('intro-playing')) revealVisible();
 
 // Headings that tear now and then (the copies are drawn by CSS from data-text).
 for (const heading of document.querySelectorAll('main h2')) {
@@ -333,7 +468,7 @@ for (const heading of document.querySelectorAll('main h2')) {
 const backdropSwitch = document.querySelector('button.backdrop-switch');
 function showBackdrop(on) {
   document.documentElement.classList.toggle('no-backdrop', !on);
-  if (backdropSwitch) backdropSwitch.textContent = `Background: ${on ? 'skulls' : 'off'}`;
+  if (backdropSwitch) backdropSwitch.textContent = `Background: ${on ? 'on' : 'off'}`;
 }
 let backdropOn = true;
 try {

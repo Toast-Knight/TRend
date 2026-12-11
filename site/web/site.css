@@ -326,6 +326,34 @@ canvas.term.backdrop {
   pointer-events: none; cursor: auto; opacity: 0.26;
 }
 .no-backdrop canvas.term.backdrop { display: none; }
+
+/* The intro, over everything: black until TRend draws it, then see-through where it has
+   dissolved. */
+canvas.term.intro {
+  position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 200;
+  background: #000; pointer-events: none; cursor: auto;
+}
+
+/* Coming in as they are scrolled to: a stepped wipe from the left with a jolt and a flash, and
+   demos and code scanning in from the top. Hidden only when JavaScript will show them. */
+@media (prefers-reduced-motion: no-preference) {
+  .js :is(.hero-text > *, .features article, main section .copy > *, main section:not(.hero) .live,
+    .code, .apps > :not(.cards), .cards article, .start > *, footer > *):not(.in) {
+    opacity: 0;
+  }
+  .reveal.in { animation: wipe-in 0.55s steps(9, end) both; }
+  .live.reveal.in, .code.reveal.in { animation: scan-in 0.8s steps(14, end) both; }
+}
+@keyframes wipe-in {
+  0% { opacity: 1; clip-path: inset(0 100% 0 0); transform: translateX(-10px); filter: brightness(2.4); }
+  35% { transform: translateX(4px); }
+  60% { transform: translateX(-2px); filter: brightness(1.4); }
+  100% { opacity: 1; clip-path: inset(0 0 0 0); transform: none; filter: none; }
+}
+@keyframes scan-in {
+  0% { opacity: 1; clip-path: inset(0 0 100% 0); filter: brightness(2.2); }
+  100% { opacity: 1; clip-path: inset(0 0 0 0); filter: none; }
+}
 footer .sign { color: #fff; font: 400 2rem var(--term); letter-spacing: 0.35em; text-transform: uppercase; }
 footer .sign span { color: var(--magenta); }
 footer .small { font-size: 0.8rem; }
