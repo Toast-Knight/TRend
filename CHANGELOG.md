@@ -4,6 +4,12 @@ All notable changes to TRend are documented here.
 
 ## Unreleased
 
+### Changed
+
+- `OutputOptions::default()` now turns on `compact_indexed_colors`. The screen is the same; in
+  256- and 16-color modes the presenter writes 1.7–5.4× fewer bytes. Truecolor and monochrome
+  bytes do not change. Set `with_compact_indexed_colors(false)` for the previous indexed bytes.
+
 ### Added
 
 - **`trend-ui`, a new optional crate under `adapters/ui`: an interface kit.** Every frame the

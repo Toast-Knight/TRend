@@ -115,20 +115,19 @@ and cancellation points are unchanged.
     in 256 colors and 1.7–3.4× fewer in 16, and presents 9–57% and 3–15%
     faster respectively (see [benchmarks.md](benchmarks.md)).
 
-  `OutputOptions::default()` reproduces the original bytes exactly; the golden
-  ANSI tests pin it.
+  `OutputOptions::default()` (and `new()`) turns on `compact_indexed_colors`
+  and nothing else. Truecolor and monochrome bytes are the presenter's
+  original output; 256- and 16-color bytes are the compact output, with the
+  same screen. The golden ANSI tests pin the default.
+  `with_compact_indexed_colors(false)` reproduces the original indexed bytes
+  for hosts that compare raw streams.
 
-  **Decision: `compact_indexed_colors` stays opt-in for now and is
-  planned to become the default at the next output-compatibility boundary**
-  (the next minor version before 1.0, or 1.0 itself). The evidence supports
-  it — same screen, fewer bytes, less CPU, no allocation — but turning it on
-  changes the bytes of every 256- and 16-color stream, which the default is
-  documented to preserve. The switch will be a one-line change to
-  `OutputOptions::default()` plus re-recorded 256/16-color ANSI goldens; the
-  screen-model tests already prove the screens are identical. Truecolor
-  output is unaffected either way. Hosts that want it today set it
-  explicitly. `combined_colors` (about 5–8% fewer bytes) and
-  `synchronized_updates` are candidates for the same boundary.
+  **Decision (2026-12): `compact_indexed_colors` is the default.** The
+  library is at 0.1.0 and unpublished, so this was the cheapest moment to
+  change the bytes: same screen, 1.7–5.4× fewer bytes, less CPU, no
+  allocation. `combined_colors` (about 5–8% fewer bytes) and
+  `synchronized_updates` stay opt-in; `trend-term`'s
+  `recommended_output_options` turns both on.
 - `AnsiPresenter::last_stats()` returns `PresentStats { bytes, cells, runs,
   color_sequences, attribute_sequences }` for the most recent presentation,
   and `capabilities()` reports the presenter's capabilities.

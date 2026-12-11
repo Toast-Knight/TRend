@@ -467,9 +467,22 @@ fn output_and_surface(size: (u16, u16), frames: u32) {
         TerminalColorMode::Ansi16,
     ] {
         for (name, options) in [
-            ("default", OutputOptions::new()),
-            ("combined", OutputOptions::new().with_combined_colors(true)),
-            ("sync", OutputOptions::new().with_synchronized_updates(true)),
+            (
+                "default",
+                OutputOptions::new().with_compact_indexed_colors(false),
+            ),
+            (
+                "combined",
+                OutputOptions::new()
+                    .with_compact_indexed_colors(false)
+                    .with_combined_colors(true),
+            ),
+            (
+                "sync",
+                OutputOptions::new()
+                    .with_compact_indexed_colors(false)
+                    .with_synchronized_updates(true),
+            ),
             (
                 "compact",
                 OutputOptions::new().with_compact_indexed_colors(true),

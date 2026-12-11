@@ -127,9 +127,10 @@ fn contains_ignore_ascii_case(haystack: &str, needle: &str) -> bool {
         .any(|part| part.eq_ignore_ascii_case(needle.as_bytes()))
 }
 
-/// Opt-in presentation behavior. The default reproduces the presenter's
-/// original output byte for byte.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+/// Presentation behavior. The default turns on `compact_indexed_colors`,
+/// which leaves truecolor and monochrome bytes unchanged and writes fewer
+/// bytes in 256- and 16-color modes for the same screen.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub struct OutputOptions {
     /// Wrap each non-empty frame in DEC synchronized-update mode 2026
@@ -146,10 +147,15 @@ pub struct OutputOptions {
     /// map to one entry, so this removes most color bytes (1.7–5.4× smaller
     /// output across the benchmark workloads) with the same result on screen, and
     /// presenting costs no more CPU than the default. Truecolor and
-    /// monochrome output are unaffected. Off by default only because it
-    /// changes the bytes written; it is planned to become the default at
-    /// the next output-compatibility boundary.
+    /// monochrome output are unaffected. On by default; turn it off to
+    /// reproduce the presenter's original byte stream.
     pub compact_indexed_colors: bool,
+}
+
+impl Default for OutputOptions {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl OutputOptions {
@@ -157,7 +163,7 @@ impl OutputOptions {
         Self {
             synchronized_updates: false,
             combined_colors: false,
-            compact_indexed_colors: false,
+            compact_indexed_colors: true,
         }
     }
 

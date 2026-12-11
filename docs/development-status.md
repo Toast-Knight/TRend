@@ -75,8 +75,8 @@ focused on project facts, recent events, and actionable next work.
   historical records in `docs/history/`.
 - Open for the maintainer: whether `tools/ui-lab` (a Windows-only GUI experiment) belongs in the
   public repository; a minimum supported Rust version (the code uses `let` chains, so at least
-  1.88, not verified on older toolchains); `compact_indexed_colors` as a default (see
-  [api.md](api.md)); crates.io names and publishing.
+  1.88, not verified on older toolchains); crates.io names and publishing.
+  `compact_indexed_colors` is now the default (see [api.md](api.md)).
 
 ### 2026-11-21: the test viewer runs on `trend-term`
 

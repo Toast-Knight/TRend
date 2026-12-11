@@ -30,7 +30,7 @@ fn capabilities(color: TerminalColorMode) -> TerminalCapabilities {
 
 fn all_options() -> [OutputOptions; 6] {
     [
-        OutputOptions::new(),
+        OutputOptions::new().with_compact_indexed_colors(false),
         OutputOptions::new().with_combined_colors(true),
         OutputOptions::new().with_synchronized_updates(true),
         OutputOptions::new()
@@ -473,7 +473,7 @@ fn compact_indexed_colors_shrink_indexed_output_only() {
                 .map(|frame| presenter.present_at(frame, 1, 1).to_vec())
                 .collect::<Vec<_>>()
         };
-        let plain = run(OutputOptions::new());
+        let plain = run(OutputOptions::new().with_compact_indexed_colors(false));
         let compact = run(OutputOptions::new().with_compact_indexed_colors(true));
         assert_eq!(screen_after(&compact), screen_after(&plain), "{mode:?}");
         let (plain_bytes, compact_bytes) = (
