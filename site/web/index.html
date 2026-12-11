@@ -8,11 +8,13 @@
   <meta name="theme-color" content="#000000">
   <link rel="preload" href="fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/share-tech-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <script>document.documentElement.classList.add('js');</script>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="site.css">
 </head>
 <body>
-  <canvas class="term backdrop" data-demo="7" data-backdrop="1" aria-hidden="true"></canvas>
+  <canvas class="term intro" data-demo="9" data-backdrop="1" data-pixels="1" data-clear="1" aria-hidden="true"></canvas>
+  <canvas class="term backdrop" data-demo="7" data-backdrop="1" data-pixels="1" aria-hidden="true"></canvas>
   <div class="rail left" aria-hidden="true"><span>TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b></span></div>
   <div class="rail right" aria-hidden="true"><span>TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b> TREND <b>//</b> TOAST KNIGHT <b>//</b></span></div>
   <header class="top">
@@ -149,7 +151,7 @@ trend-term = { git = "https://github.com/Toast-Knight/TRend" }</code></pre></div
 
   <footer>
     <canvas class="term" data-demo="8" data-name="chorus" data-rows="14" data-bare="1" tabindex="0" aria-label="A row of skulls drawn in characters, singing in turn and turning to look at the pointer. Click and they all scream."></canvas>
-    <p><button class="backdrop-switch" type="button">Background: skulls</button></p>
+    <p><button class="backdrop-switch" type="button">Background: on</button></p>
     <p class="sign">Toast <span>//</span> Knight</p>
     <p>TRend is open source under the Apache License 2.0. <a href="https://github.com/Toast-Knight/TRend">github.com/Toast-Knight/TRend</a></p>
     <p class="small">This page runs TRend as a <span data-wasm-size>WebAssembly module</span> with no other code but the few lines that draw its cells. The type demo uses VT323 (SIL Open Font License) and Karma Future (CC0).</p>

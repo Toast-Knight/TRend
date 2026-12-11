@@ -9,14 +9,16 @@ use trend_ui::Ui;
 
 use crate::Dyn;
 
-mod bounce;
 mod cells;
 mod chorus;
+mod dots;
 mod effects;
 mod hero;
+mod intro;
 mod kit;
 mod model;
 mod motion;
+mod signal;
 mod skull;
 mod type_;
 
@@ -41,12 +43,13 @@ pub enum SceneKind {
     Motion,
     Type,
     Effects,
-    Bounce,
+    Signal,
     Chorus,
+    Intro,
 }
 
 impl SceneKind {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Hero,
         Self::Cells,
         Self::Model,
@@ -54,8 +57,9 @@ impl SceneKind {
         Self::Motion,
         Self::Type,
         Self::Effects,
-        Self::Bounce,
+        Self::Signal,
         Self::Chorus,
+        Self::Intro,
     ];
 
     /// The demo the page means by `number`: its place in [`Self::ALL`].
@@ -72,7 +76,8 @@ impl SceneKind {
             Self::Motion => Box::new(motion::Lab::default()),
             Self::Type => Box::new(type_::Type::new()),
             Self::Effects => Box::new(effects::Effects::default()),
-            Self::Bounce => Box::new(bounce::Bounce::new()),
+            Self::Signal => Box::new(signal::Signal::new()),
+            Self::Intro => Box::new(intro::Intro::new()),
             Self::Chorus => Box::new(chorus::Chorus::new()),
         }
     }

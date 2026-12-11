@@ -6,9 +6,10 @@ WebAssembly, drawing into a canvas. It is published on GitHub Pages by
 changes it or the crates it uses.
 
 - [`demo/`](demo/) is `trend-site`, the demos. The top of the page is a skull rendered in 3D
-  by trend-3d and drawn in characters ([`demo/assets/skull/`](demo/assets/skull/)); behind the whole page, the
-  same skull bounces across the window and leaves copies of itself (`scenes/bounce.rs`), with a
-  switch in the footer to turn it off. Every demo's
+  by trend-3d and drawn in characters ([`demo/assets/skull/`](demo/assets/skull/)). The page opens with an intro
+  drawn by TRend (`scenes/intro.rs`), and behind it runs a slow loop in black and white dither
+  (`scenes/signal.rs`: drifting skulls, hatched rings, cubes and symbols), with a switch in the
+  footer to turn it off. Every demo's
   colours are shown as a 256-colour terminal shows them, with a switch for full colour. The
   crate holds a `Host` per canvas (a surface, the interface
   kit's state and a scene) and the few functions the page calls. Every demo also runs natively
