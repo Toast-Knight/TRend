@@ -126,7 +126,7 @@ impl Scene for Lab {
             self.arrived = seconds;
         }
         // The stage, and the card arriving on it.
-        ui.fill(stage, Color::rgb(22, 26, 34));
+        ui.fill(stage, Color::rgb(14, 14, 14));
         let card = stage.centered(28.min(stage.width), 7.min(stage.height));
         let name = format!("card {}", self.take);
         let motion = self.motion();

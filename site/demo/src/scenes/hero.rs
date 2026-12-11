@@ -10,7 +10,7 @@ use trend_text::{Font, draw_text};
 use trend_ui::Ui;
 
 use super::Scene;
-use super::skull::{Pose, RAMP, Skull};
+use super::skull::{Pose, RAMP, Skull, grey, hash};
 use crate::Dyn;
 
 /// The two colours that stand out against the greys: both in the 256-colour palette.
@@ -42,25 +42,6 @@ impl Hero {
             title: None,
         }
     }
-}
-
-/// A number from 0 to 1 that looks random but is always the same for the same three numbers.
-fn hash(a: i32, b: i32, c: i32) -> f32 {
-    let mut x = (a as u32).wrapping_mul(0x9E37_79B1)
-        ^ (b as u32).wrapping_mul(0x85EB_CA77)
-        ^ (c as u32).wrapping_mul(0xC2B2_AE3D);
-    x ^= x >> 15;
-    x = x.wrapping_mul(0x2C1B_3C6D);
-    x ^= x >> 12;
-    x = x.wrapping_mul(0x297A_2D39);
-    x ^= x >> 15;
-    (x >> 8) as f32 / (1u32 << 24) as f32
-}
-
-/// A grey, 0 black to 1 white.
-fn grey(level: f32) -> Color {
-    let value = (level.clamp(0.0, 1.0) * 238.0 + 8.0) as u8;
-    Color::rgb(value, value, value)
 }
 
 fn put(frame: &mut CellFrame, columns: u16, x: i32, y: i32, glyph: char, color: Color) {

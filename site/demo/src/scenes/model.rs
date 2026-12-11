@@ -139,7 +139,7 @@ impl Scene for ModelView {
         let style = RenderStyle {
             mode: RenderMode::ALL[self.mode],
             environment: Some(self.environment()),
-            background: Background::Environment { blur: 0.6 },
+            background: Background::Solid([0, 0, 0]),
             exposure: 0.4 + self.exposure * 1.6,
             ..RenderStyle::default()
         };
@@ -161,7 +161,7 @@ impl Scene for ModelView {
         let shown = self.panel;
         let mut changed_model = false;
         ui.animated("panel", shown, motion, panel, |ui| {
-            ui.fill(panel, Color::rgb(18, 21, 28));
+            ui.fill(panel, Color::rgb(12, 12, 12));
             let mut inner = ui.panel(panel, " View ");
             inner = inner.inset_by(1, 0);
             let mut row = |ui: &mut Ui<'_, Dyn>, label: &str| {

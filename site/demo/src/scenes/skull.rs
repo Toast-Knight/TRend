@@ -1,7 +1,7 @@
 //! A skull drawn in characters. A 3D model is rendered by trend-3d into a few pixels a cell,
 //! and each cell's light becomes a character: the brighter the cell, the more ink.
 
-use trend::{PixelAspect, PixelBuffer};
+use trend::{Color, PixelAspect, PixelBuffer};
 use trend_3d::{Background, Light, Mesh, OrbitCamera, RenderStyle, Renderer, UpAxis, Vec3};
 
 /// The skull and its jaw, made small for the page: see `assets/skull/README.md`.
@@ -39,6 +39,11 @@ pub struct Skull {
     jaw: Part,
     hinge: Vec3,
     mesh: Mesh,
+    /// Each triangle corner's normal with the mouth shut and the head straight, worked out once:
+    /// each frame they are only turned, which is far cheaper than working them out again.
+    rest_normals: Vec<Vec3>,
+    /// The first corner that belongs to the jaw.
+    jaw_corners: usize,
     camera: OrbitCamera,
     renderer: Renderer,
     pixels: Option<PixelBuffer>,
@@ -139,6 +144,9 @@ impl Skull {
             .chain(&jaw.positions)
             .copied()
             .collect();
+        mesh.ensure_normals();
+        let rest_normals = mesh.corner_normals.clone();
+        let jaw_corners = cranium.triangles.len() * 3;
         let mut camera = OrbitCamera::framing_mesh(&mesh, UpAxis::Y).unwrap_or_default();
         camera.yaw = 0.0;
         camera.pitch = 0.0;
@@ -148,6 +156,8 @@ impl Skull {
             jaw,
             hinge,
             mesh,
+            rest_normals,
+            jaw_corners,
             camera,
             renderer: Renderer::new(),
             pixels: None,
@@ -187,8 +197,29 @@ impl Skull {
                 ];
                 add(rotate(&turn, opened), moved)
             }));
+        let jaw_turn = multiply(
+            &turn,
+            &[
+                [1.0, 0.0, 0.0],
+                [0.0, cos_jaw, -sin_jaw],
+                [0.0, sin_jaw, cos_jaw],
+            ],
+        );
         self.mesh.corner_normals.clear();
-        self.mesh.ensure_normals();
+        self.mesh
+            .corner_normals
+            .extend(
+                self.rest_normals
+                    .iter()
+                    .enumerate()
+                    .map(|(corner, &normal)| {
+                        if corner < self.jaw_corners {
+                            rotate(&turn, normal)
+                        } else {
+                            rotate(&jaw_turn, normal)
+                        }
+                    }),
+            );
 
         let (width, height) = (columns * ACROSS, rows * DOWN);
         let pixels = match &mut self.pixels {
@@ -268,4 +299,34 @@ fn rotate(matrix: &[[f32; 3]; 3], point: Vec3) -> Vec3 {
 
 fn add(a: Vec3, b: Vec3) -> Vec3 {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+/// A number from 0 to 1 that looks random but is always the same for the same three numbers.
+pub fn hash(a: i32, b: i32, c: i32) -> f32 {
+    let mut x = (a as u32).wrapping_mul(0x9E37_79B1)
+        ^ (b as u32).wrapping_mul(0x85EB_CA77)
+        ^ (c as u32).wrapping_mul(0xC2B2_AE3D);
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x2C1B_3C6D);
+    x ^= x >> 12;
+    x = x.wrapping_mul(0x297A_2D39);
+    x ^= x >> 15;
+    (x >> 8) as f32 / (1u32 << 24) as f32
+}
+
+/// A grey, 0 black to 1 white.
+pub fn grey(level: f32) -> Color {
+    let value = (level.clamp(0.0, 1.0) * 238.0 + 8.0) as u8;
+    Color::rgb(value, value, value)
+}
+
+/// The character and brightness (0 to 1) for a cell of the skull that `lit` light reaches:
+/// denser for brighter, re-rolled now and then so the skull crawls.
+pub fn cell_glyph(lit: f32, column: i32, row: i32, seconds: f32) -> (char, f32) {
+    let glyphs = RAMP.len() as f32;
+    let tick = (seconds * (4.0 + 10.0 * hash(column, row, 1)) + hash(column, row, 2) * 7.0) as i32;
+    let roll = hash(column, row, tick);
+    let index = ((lit.powf(0.8) * 0.9 + (roll - 0.5) * 0.28) * glyphs).clamp(0.0, glyphs - 1.0);
+    let bright = (lit.powf(1.6) * 1.3 * (0.5 + 0.6 * hash(column, row, tick + 9))).min(1.0);
+    (RAMP[index as usize] as char, bright)
 }

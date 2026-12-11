@@ -166,7 +166,7 @@ impl Scene for Effects {
             _ => starfield(pixels, seconds),
         });
         let bar = Rect::new(area.x, area.bottom().saturating_sub(1), area.width, 1);
-        ui.fill(bar, Color::rgb(14, 16, 22));
+        ui.fill(bar, Color::rgb(10, 10, 10));
         let mut bar = bar.inset_by(1, 0);
         ui.text(
             bar.take_left(8),
