@@ -83,16 +83,17 @@ class Terminal {
     this.listen();
   }
 
-  // Puts the canvas in a heads-up frame with a status bar: the demo's name, and its size.
+  // Puts the canvas full width, under a line saying what it is, how big, and its colours.
   frame() {
-    const hud = document.createElement('div');
-    hud.className = 'hud';
+    const live = document.createElement('div');
+    live.className = 'live';
+    if (this.canvas.dataset.bare === '1') live.classList.add('bare');
     const bar = document.createElement('div');
-    bar.className = 'hud-bar';
+    bar.className = 'live-bar';
     const name = this.canvas.dataset.name || 'demo';
-    bar.innerHTML = `<span class="live">Live // ${name}</span><span><span class="size"></span> // <button class="palette" type="button"></button></span>`;
-    this.canvas.replaceWith(hud);
-    hud.append(bar, this.canvas);
+    bar.innerHTML = `<span class="name">Live // ${name}</span><span><span class="size"></span> // <button class="palette" type="button"></button></span>`;
+    this.canvas.replaceWith(live);
+    live.append(bar, this.canvas);
     this.sizeLabel = bar.querySelector('.size');
     this.paletteButton = bar.querySelector('button.palette');
     this.paletteButton.addEventListener('click', () => setPalette(!INDEXED));

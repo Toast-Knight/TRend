@@ -54,6 +54,16 @@
       <article><h3>An interface kit</h3><p>Menus, lists, tables, text fields, dialogs, charts and motion, in the same cells as live pictures, with the mouse throughout.</p></article>
     </section>
 
+    <section class="demo interlude" id="smear">
+      <div class="copy">
+        <span class="tag">00 // You win</span>
+        <h2>Nothing is wiped</h2>
+        <p>Skulls thrown across the screen, bouncing along the bottom. The screen is never cleared: each frame is stamped over the last, the way an old card game celebrated a win, so every skull leaves a smear. Each one is the 3D skull above, rendered again every frame as it spins and screams. Click to throw another.</p>
+      </div>
+      <canvas class="term" data-demo="7" data-name="smear" data-rows="26" tabindex="0" aria-label="Skulls drawn in characters bounce across the screen and leave smeared trails behind them. Click to throw another."></canvas>
+      <!-- snippet:smear site/demo/src/scenes/smear.rs -->
+    </section>
+
     <section class="demo" id="cells">
       <div class="copy">
         <span class="tag">01 // Cells</span>
@@ -147,6 +157,7 @@ trend-term = { git = "https://github.com/Toast-Knight/TRend" }</code></pre></div
   </main>
 
   <footer>
+    <canvas class="term" data-demo="8" data-name="chorus" data-rows="14" data-bare="1" tabindex="0" aria-label="A row of skulls drawn in characters, singing in turn and turning to look at the pointer. Click and they all scream."></canvas>
     <p class="sign">Toast <span>//</span> Knight</p>
     <p>TRend is open source under the Apache License 2.0. <a href="https://github.com/Toast-Knight/TRend">github.com/Toast-Knight/TRend</a></p>
     <p class="small">This page runs TRend as a <span data-wasm-size>WebAssembly module</span> with no other code but the few lines that draw its cells. The type demo uses VT323 (SIL Open Font License) and Karma Future (CC0).</p>

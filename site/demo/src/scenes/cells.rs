@@ -42,10 +42,7 @@ impl Cells {
         let camera = OrbitCamera::framing_mesh(&mesh, UpAxis::Y).unwrap_or_default();
         let style = RenderStyle {
             environment: Some(Arc::new(Environment::preset(EnvironmentPreset::Sunset))),
-            background: Background::Gradient {
-                top: [24, 30, 44],
-                bottom: [8, 9, 14],
-            },
+            background: Background::Solid([0, 0, 0]),
             ..RenderStyle::default()
         };
         Self {
@@ -71,7 +68,7 @@ impl Cells {
 impl Scene for Cells {
     fn frame(&mut self, ui: &mut Ui<'_, Dyn>, seconds: f32) {
         let area = ui.area();
-        let theme_background = Color::rgb(13, 16, 22);
+        let theme_background = Color::rgb(0, 0, 0);
         ui.fill(area, theme_background);
         for input in ui.mouse(area, "turn") {
             match input.action {

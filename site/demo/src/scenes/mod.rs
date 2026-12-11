@@ -10,12 +10,14 @@ use trend_ui::Ui;
 use crate::Dyn;
 
 mod cells;
+mod chorus;
 mod effects;
 mod hero;
 mod kit;
 mod model;
 mod motion;
 mod skull;
+mod smear;
 mod type_;
 
 /// One demo: what it draws each frame.
@@ -39,10 +41,12 @@ pub enum SceneKind {
     Motion,
     Type,
     Effects,
+    Smear,
+    Chorus,
 }
 
 impl SceneKind {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::Hero,
         Self::Cells,
         Self::Model,
@@ -50,6 +54,8 @@ impl SceneKind {
         Self::Motion,
         Self::Type,
         Self::Effects,
+        Self::Smear,
+        Self::Chorus,
     ];
 
     /// The demo the page means by `number`: its place in [`Self::ALL`].
@@ -66,6 +72,8 @@ impl SceneKind {
             Self::Motion => Box::new(motion::Lab::default()),
             Self::Type => Box::new(type_::Type::new()),
             Self::Effects => Box::new(effects::Effects::default()),
+            Self::Smear => Box::new(smear::Smear::new()),
+            Self::Chorus => Box::new(chorus::Chorus::new()),
         }
     }
 }
