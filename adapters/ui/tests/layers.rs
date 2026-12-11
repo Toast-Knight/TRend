@@ -591,8 +591,11 @@ fn cells_a_program_made_are_cut_and_lie_under_what_opens_later() {
         .fill(Cell::with_glyph('▄', Color::rgb(255, 0, 0), Color::DEFAULT));
     let mut ui = state.frame(&mut surface, &theme);
     ui.fill(Rect::new(0, 0, 10, 3), Color::rgb(0, 90, 0));
+    // A second row of another colour, as in a gradient.
+    ui.fill(Rect::new(0, 1, 10, 1), Color::rgb(0, 0, 90));
     ui.cells(0, 0, &made);
     ui.finish().unwrap();
-    assert_eq!(cell(&surface, 1, 1).background, Color::rgb(0, 90, 0));
+    assert_eq!(cell(&surface, 1, 0).background, Color::rgb(0, 90, 0));
+    assert_eq!(cell(&surface, 1, 1).background, Color::rgb(0, 0, 90));
     assert_eq!(cell(&surface, 1, 1).foreground, Color::rgb(255, 0, 0));
 }
