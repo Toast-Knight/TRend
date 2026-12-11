@@ -9,9 +9,9 @@
 const CELL_W = 9;   // CSS pixels: TRend's cells are twice as tall as wide.
 const CELL_H = 18;
 const DEFAULT = 0xff000000;
-const PAGE_BG = [13, 17, 23];
-const PAGE_FG = [201, 209, 217];
-const FONT = '"Cascadia Mono", "JetBrains Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace';
+const PAGE_BG = [0, 0, 0];
+const PAGE_FG = [214, 236, 242];
+const FONT = '"Share Tech Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace';
 
 const SPECIAL = {
   Enter: 1, Escape: 2, Tab: 3, Backspace: 4, ArrowLeft: 5, ArrowRight: 6, ArrowUp: 7,
@@ -56,9 +56,23 @@ class Terminal {
     this.handle = null;
     this.buttons = 0;
     this.last = null;
+    this.frame();
     this.measure();
     this.handle = this.exports.site_new(this.kind, this.columns, this.rows);
     this.listen();
+  }
+
+  // Puts the canvas in a heads-up frame with a status bar: the demo's name, and its size.
+  frame() {
+    const hud = document.createElement('div');
+    hud.className = 'hud';
+    const bar = document.createElement('div');
+    bar.className = 'hud-bar';
+    const name = this.canvas.dataset.name || 'demo';
+    bar.innerHTML = `<span class="live">Live // ${name}</span><span><span class="size"></span> // trend.wasm</span>`;
+    this.canvas.replaceWith(hud);
+    hud.append(bar, this.canvas);
+    this.sizeLabel = bar.querySelector('.size');
   }
 
   // Columns from the canvas's width on the page; rows from data-rows (or its height).
@@ -74,6 +88,7 @@ class Terminal {
     this.canvas.width = Math.round(this.columns * CELL_W * ratio);
     this.canvas.height = Math.round(this.rows * CELL_H * ratio);
     this.offsetX = (box.width - this.columns * CELL_W) / 2;
+    if (this.sizeLabel) this.sizeLabel.textContent = `${this.columns}×${this.rows} cells`;
     if (this.handle !== null) this.exports.site_resize(this.handle, this.columns, this.rows);
   }
 
@@ -243,7 +258,7 @@ async function start() {
     console.error('TRend demos could not start', error);
     return;
   }
-  document.documentElement.classList.add('live');
+  document.documentElement.classList.add('live-page');
   const terminals = canvases.map((canvas) => new Terminal(module, canvas));
   const watcher = new IntersectionObserver((entries) => {
     for (const entry of entries) {
@@ -267,6 +282,12 @@ async function start() {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+}
+
+// Headings that tear now and then (the copies are drawn by CSS from data-text).
+for (const heading of document.querySelectorAll('main h2')) {
+  heading.classList.add('glitch');
+  heading.dataset.text = heading.textContent;
 }
 
 // Copy buttons on the code blocks.
