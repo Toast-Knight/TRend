@@ -32,6 +32,8 @@ pub struct Host {
     style: scenes::Style,
     /// The cells, four numbers each, for the page: see [`Host::frame`].
     packed: Vec<u32>,
+    /// Colours as a 256-colour terminal shows them (the default), or in full.
+    indexed: bool,
 }
 
 impl Host {
@@ -48,6 +50,7 @@ impl Host {
             scene,
             style,
             packed: Vec::new(),
+            indexed: true,
         }
     }
 
@@ -79,8 +82,13 @@ impl Host {
         self.scene.frame(&mut ui, seconds);
         // Only an impossible size fails here; the last frame then stays up.
         let _ = ui.finish();
-        pack(self.surface.cells().cells(), &mut self.packed);
+        pack(self.surface.cells().cells(), self.indexed, &mut self.packed);
         &self.packed
+    }
+
+    /// Shows colours as a 256-colour terminal would (`true`, the default) or in full.
+    pub fn set_indexed(&mut self, indexed: bool) {
+        self.indexed = indexed;
     }
 
     /// The size in cells.
@@ -93,15 +101,16 @@ impl Host {
 /// The kit's look on the site: near-black, neon cyan and magenta, square corners, lively motion.
 pub fn hud_theme() -> Theme {
     let mut theme = Theme::dark().with_motion(Motions::lively());
-    theme.background = Color::rgb(5, 7, 10);
-    theme.panel = Color::rgb(11, 16, 21);
-    theme.text = Color::rgb(214, 236, 242);
-    theme.muted = Color::rgb(108, 134, 145);
-    theme.border = Color::rgb(36, 66, 78);
-    theme.accent = Color::rgb(0, 229, 255);
+    // Black and greys, with the two colours that stand out: all in the 256-colour palette.
+    theme.background = Color::rgb(0, 0, 0);
+    theme.panel = Color::rgb(18, 18, 18);
+    theme.text = Color::rgb(228, 228, 228);
+    theme.muted = Color::rgb(138, 138, 138);
+    theme.border = Color::rgb(68, 68, 68);
+    theme.accent = Color::rgb(95, 215, 255);
     theme.on_accent = Color::rgb(0, 0, 0);
-    theme.hover = Color::rgb(16, 38, 46);
-    theme.focus = Color::rgb(255, 42, 109);
+    theme.hover = Color::rgb(38, 38, 38);
+    theme.focus = Color::rgb(255, 0, 95);
     theme.glyphs.top_left = '┌';
     theme.glyphs.top_right = '┐';
     theme.glyphs.bottom_left = '└';
@@ -128,10 +137,12 @@ fn surface_for(style: scenes::Style, viewport: Viewport) -> Surface<Dyn> {
         .expect("a surface of at most 400 by 200 cells fits in memory")
 }
 
-fn pack(cells: &[Cell], out: &mut Vec<u32>) {
+fn pack(cells: &[Cell], indexed: bool, out: &mut Vec<u32>) {
     let colour = |color: Color| {
         if color == Color::DEFAULT {
             DEFAULT_COLOR
+        } else if indexed {
+            palette_rgb(trend::color::ansi256_index(color))
         } else {
             (u32::from(color.red) << 16) | (u32::from(color.green) << 8) | u32::from(color.blue)
         }
@@ -145,6 +156,25 @@ fn pack(cells: &[Cell], out: &mut Vec<u32>) {
             colour(cell.background),
             u32::from(cell.attributes),
         ]);
+    }
+}
+
+/// The colour a terminal shows for entry `index` of the 256-colour palette, as `0xRRGGBB`:
+/// TRend only picks from the 6 × 6 × 6 cube (16 to 231) and the greys (232 to 255).
+pub fn palette_rgb(index: u8) -> u32 {
+    const LEVELS: [u32; 6] = [0, 95, 135, 175, 215, 255];
+    match index {
+        16..=231 => {
+            let cube = u32::from(index - 16);
+            (LEVELS[(cube / 36) as usize] << 16)
+                | (LEVELS[(cube / 6 % 6) as usize] << 8)
+                | LEVELS[(cube % 6) as usize]
+        }
+        232..=255 => {
+            let grey = 8 + 10 * u32::from(index - 232);
+            (grey << 16) | (grey << 8) | grey
+        }
+        _ => 0x00C0_C0C0,
     }
 }
 
@@ -190,6 +220,13 @@ pub extern "C" fn site_resize(handle: u32, columns: u32, rows: u32) {
 #[unsafe(no_mangle)]
 pub extern "C" fn site_frame(handle: u32, seconds: f64) -> *const u32 {
     with_host(handle, |host| host.frame(seconds as f32).as_ptr()).unwrap_or(std::ptr::null())
+}
+
+/// Shows demo `handle`'s colours as a 256-colour terminal would (`indexed` 1, the default) or
+/// in full (0).
+#[unsafe(no_mangle)]
+pub extern "C" fn site_palette(handle: u32, indexed: u32) {
+    with_host(handle, |host| host.set_indexed(indexed != 0));
 }
 
 /// How many numbers the last frame of demo `handle` holds: four per cell.
