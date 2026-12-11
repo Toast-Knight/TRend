@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TRend: pixels, 3D and interfaces in any terminal</title>
+  <meta name="description" content="TRend is a Rust library that turns pixels into terminal output: five cell encoders, software 3D, scaled text and an interface kit. Every demo on this page is TRend itself, built for WebAssembly.">
+  <meta name="theme-color" content="#0d1117">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#top"><span class="mark" aria-hidden="true">▚</span> TRend</a>
+    <nav>
+      <a href="#cells">Cells</a>
+      <a href="#model">3D</a>
+      <a href="#kit">Interface</a>
+      <a href="#apps">Apps</a>
+      <a href="#start">Start</a>
+      <a class="github" href="https://github.com/Toast-Knight/TRend">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero demo">
+      <canvas class="term" data-demo="0" data-rows="28" tabindex="0" aria-label="TRend's name over moving colours, drawn by TRend in terminal cells. Move the pointer over it and click."></canvas>
+      <div class="loading" aria-hidden="true">Starting TRend…</div>
+      <div class="hero-text">
+        <p class="lead">TRend turns pixels into terminal output. You draw or decode a picture; TRend picks the characters and colours that show it best in a grid of cells, and writes only what changed since the last frame.</p>
+        <p class="note">Everything that moves on this page is <strong>TRend itself</strong>, compiled to WebAssembly. Its cells are drawn here exactly as a terminal would show them.</p>
+        <div class="actions">
+          <a class="button primary" href="#start">Get started</a>
+          <a class="button" href="https://github.com/Toast-Knight/TRend">Source on GitHub</a>
+        </div>
+        <ul class="facts">
+          <li>Rust 1.88+</li>
+          <li>Core with no dependencies</li>
+          <li>Windows, Linux and Android</li>
+          <li>Apache-2.0</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="features">
+      <article><h3>Five encoders</h3><p>Half blocks, quadrants, sextants, braille and shading. Each fits a cell's pixels with the characters and two colours that match them best.</p></article>
+      <article><h3>Only what changed</h3><p>A <code>Surface</code> keeps the last frame and writes just the cells that differ, in truecolor, 256, 16 colours or none.</p></article>
+      <article><h3>3D, text, media</h3><p>Optional crates draw glTF, OBJ, STL and PLY models with physically based light, set text in any TrueType font, and decode images, GIFs and video.</p></article>
+      <article><h3>An interface kit</h3><p>Menus, lists, tables, text fields, dialogs, charts and motion, in the same cells as live pictures, with the mouse throughout.</p></article>
+    </section>
+
+    <section class="demo" id="cells">
+      <div class="copy">
+        <h2>Pixels into cells</h2>
+        <p>One picture, four encoders. A half block shows two pixels a cell, each in its own colour. Quadrants and sextants show four and six, in the two colours that suit them best. Braille shows eight dots in one colour. Drag the model to turn it.</p>
+      </div>
+      <canvas class="term" data-demo="1" data-rows="30" tabindex="0" aria-label="A copper torus knot drawn four times: in half blocks, quadrants, sextants and braille. Drag to turn it."></canvas>
+      <!-- snippet:cells site/demo/src/scenes/cells.rs -->
+    </section>
+
+    <section class="demo" id="model">
+      <div class="copy">
+        <h2>3D in the terminal</h2>
+        <p><code>trend-3d</code> is a software renderer: physically based materials lit by their surroundings, shaded or as a wireframe. Drag to turn, use the wheel to zoom, and change the surroundings, the drawing and the encoder in the panel (P hides it).</p>
+      </div>
+      <canvas class="term" data-demo="2" data-rows="30" data-wheel="1" tabindex="0" aria-label="Ten metal and plastic spheres in a 3D viewer, with a panel of options. Drag to turn, wheel to zoom."></canvas>
+      <!-- snippet:model site/demo/src/scenes/model.rs -->
+    </section>
+
+    <section class="demo" id="kit">
+      <div class="copy">
+        <h2>An interface kit</h2>
+        <p><code>trend-ui</code> draws widgets in cells: each frame you say what is on the screen, and each widget says at once what was done with it. Click, type, open the menus, switch the tabs, and press the button.</p>
+      </div>
+      <canvas class="term" data-demo="3" data-rows="22" data-wheel="1" tabindex="0" aria-label="A small settings app made of TRend's widgets: menus, tabs, checkboxes, a slider, a text field, a list and charts."></canvas>
+      <!-- snippet:kit site/demo/src/scenes/kit.rs -->
+    </section>
+
+    <section class="demo" id="motion">
+      <div class="copy">
+        <h2>Motion</h2>
+        <p>Anything the kit draws can slide in from a side, fade up, or bounce: past its place, back out, in once more by less, then onto it. Pick a motion and watch the card arrive; the line below it is the code.</p>
+      </div>
+      <canvas class="term" data-demo="4" data-rows="20" tabindex="0" aria-label="The motion lab: choices on the left, a card arriving on a stage on the right."></canvas>
+      <!-- snippet:motion site/demo/src/scenes/motion.rs -->
+    </section>
+
+    <section class="demo" id="type">
+      <div class="copy">
+        <h2>Type</h2>
+        <p><code>trend-text</code> sets text in pixels: in its own pixel font, or in any TrueType or OpenType font. Write in the box.</p>
+      </div>
+      <canvas class="term" data-demo="5" data-rows="26" tabindex="0" aria-label="A text field, and what is written in it drawn large in three typefaces."></canvas>
+      <!-- snippet:type site/demo/src/scenes/type_.rs -->
+    </section>
+
+    <section class="demo" id="effects">
+      <div class="copy">
+        <h2>Every pixel, every frame</h2>
+        <p>Fire, a tunnel, metaballs and stars, worked out pixel by pixel each frame and handed to TRend. Change the encoder at the bottom to see the same picture in other characters.</p>
+      </div>
+      <canvas class="term" data-demo="6" data-rows="26" tabindex="0" aria-label="Old demo-scene effects in terminal cells, with a bar to change the effect and the encoder."></canvas>
+      <!-- snippet:fire site/demo/src/scenes/effects.rs -->
+    </section>
+
+    <section class="apps" id="apps">
+      <h2>Apps built on TRend</h2>
+      <p>Two programs in the repository show what a whole application looks like. Each builds against the library beside it.</p>
+      <div class="cards">
+        <article>
+          <img src="images/exploreminal.png" alt="ExploreMinal in the Frutiger Aero look: a glossy toolbar, a path bar, folders as cards and the ExploreMinal logo." loading="lazy" width="1620" height="828">
+          <h3>ExploreMinal</h3>
+          <p>A file explorer for the terminal: thumbnails of pictures, videos and 3D models, a photo and video viewer, a 3D model viewer with physically based light, Windows 98 and Frutiger Aero looks, and start-up music played by its own ProTracker player.</p>
+          <a href="https://github.com/Toast-Knight/TRend/tree/main/apps/exploreminal">apps/exploreminal</a>
+        </article>
+        <article>
+          <img src="images/beat.png" alt="TRend Beat: bars of colour moving to music, with menus and controls drawn by the interface kit." loading="lazy" width="1440" height="828">
+          <h3>TRend Beat</h3>
+          <p>A music visualizer: bars, mirrors, waves and rings drawn from the samples being played, under drawers and menus from the interface kit, with a motion lab to try every animation. It plays MP3, Ogg, FLAC, WAV and M4A.</p>
+          <a href="https://github.com/Toast-Knight/TRend/tree/main/apps/beat">apps/beat</a>
+        </article>
+      </div>
+    </section>
+
+    <section class="start" id="start">
+      <h2>Get started</h2>
+      <p>TRend is not on crates.io yet. Depend on it from the repository:</p>
+      <div class="code"><div class="code-head"><span>Cargo.toml</span><button class="copy" type="button">Copy</button></div><pre><code>[dependencies]
+trend = { git = "https://github.com/Toast-Knight/TRend" }
+trend-term = { git = "https://github.com/Toast-Knight/TRend" }</code></pre></div>
+      <p>Then this is a whole program: an animated picture that follows the terminal's size, a square that moves with the arrow keys, and a clean exit on Esc. Run it from a clone with <code>cargo run --release -p trend-term --example starter</code>.</p>
+      <!-- file:adapters/term/examples/starter.rs -->
+    </section>
+  </main>
+
+  <footer>
+    <p>TRend is open source under the Apache License 2.0. <a href="https://github.com/Toast-Knight/TRend">github.com/Toast-Knight/TRend</a></p>
+    <p class="small">This page runs TRend as a <span data-wasm-size>WebAssembly module</span> with no other code but the few lines that draw its cells. The type demo uses VT323 (SIL Open Font License) and Karma Future (CC0).</p>
+  </footer>
+  <script src="site.js" defer></script>
+</body>
+</html>

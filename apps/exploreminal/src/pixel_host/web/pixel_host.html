@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ExploreMinal pixel view</title>
+<style>
+  :root { color-scheme: dark; --bg: #121417; --panel: #1c1f24; --line: #2d323a; --text: #d9dee5; --dim: #8c95a1; --accent: #6cb6ff; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 system-ui, sans-serif; display: flex; flex-direction: column; }
+  header { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 14px; margin: 0; font-weight: 600; }
+  button { background: #272b32; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 3px 9px; font: inherit; cursor: pointer; }
+  button.on { border-color: var(--accent); color: var(--accent); }
+  #label { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40ch; }
+  #stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 10px; position: relative; }
+  canvas { max-width: 100%; max-height: 100%; aspect-ratio: 1600 / 960; background: #000; border: 1px solid var(--line); image-rendering: auto; }
+  #cpu { display: none; }
+  #idle { position: absolute; color: var(--dim); font-size: 15px; text-align: center; padding: 0 20px; }
+  footer { padding: 6px 14px; background: var(--panel); border-top: 1px solid var(--line); color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ExploreMinal pixel view</h1>
+  <span id="label">—</span>
+  <button id="gpuButton" class="on" title="Reconstruct on the GPU (WebGL2)">G · GPU</button>
+  <button id="cpuButton" title="Show the CPU reconstruction (reference / fallback)">C · CPU</button>
+</header>
+<div id="stage">
+  <canvas id="gl" width="1600" height="960"></canvas>
+  <canvas id="cpu" width="1600" height="960"></canvas>
+  <div id="idle">Connecting to ExploreMinal…</div>
+</div>
+<footer id="stats">TRend cells() → terminal · TRend pixels() + source_mapping().content() → this page</footer>
+<script src="/pixel_host.js"></script>
+</body>
+</html>

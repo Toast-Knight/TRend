@@ -688,6 +688,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "trend-site"
+version = "0.1.0"
+dependencies = [
+ "trend",
+ "trend-3d",
+ "trend-term",
+ "trend-text",
+ "trend-ui",
+]
+
+[[package]]
 name = "trend-term"
 version = "0.1.0"
 dependencies = [

@@ -6,6 +6,21 @@ All notable changes to TRend are documented here.
 
 ### Added
 
+- **The website** (`site/`), published on GitHub Pages by `.github/workflows/pages.yml`: live
+  demos that are TRend itself built for WebAssembly (`trend-site`), drawing encoders side by
+  side, a 3D viewer, the interface kit, its motion, scaled text and pixel effects into a page,
+  each with the code that draws it taken from the demo's source when the site is built.
+- **Two applications in `apps/`**: ExploreMinal, a file explorer, and TRend Beat, a music
+  visualizer. Each is a workspace of its own; a CI job lints and tests both on Linux and
+  Windows.
+- `trend-term` has a `terminal` feature, on by default, for `Session` and `FrameClock`. Without
+  it the crate is only its event and option types and does not need `crossterm`, so it builds
+  for WebAssembly.
+- `trend-ui` has a `terminal` feature, on by default, for `App`. Without it the kit draws into
+  any `Surface` and takes events from its host. It reads no clock where there is none (in
+  WebAssembly the host gives it the time with `UiState::set_clock`), and a double click is
+  timed by the interface's clock.
+
 - **`trend-ui`, a new optional crate under `adapters/ui`: an interface kit.** Every frame the
   program says what is on the screen, and each widget says at once what the person did with
   it. Layout is rectangles of cells (`Rect`, `Size`) that are split and cut. The widgets are

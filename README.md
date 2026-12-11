@@ -12,6 +12,10 @@ The core is a small Rust library with **no dependencies**. Everything else (term
 *The `showcase` example in a 120 × 36 terminal: `trend-3d` draws the ring, `trend-text` the
 title, `trend-term` runs the terminal, and the core turns the pixels into cells.*
 
+**See it live:** [toast-knight.github.io/TRend](https://toast-knight.github.io/TRend/) runs
+TRend in the browser, built for WebAssembly: encoders side by side, a 3D viewer, the interface
+kit and its motion, with the code that draws each one.
+
 ## Start in a few lines
 
 ```text
@@ -65,7 +69,7 @@ trend-term = { git = "https://github.com/Toast-Knight/TRend" }
 | [`trend-term`](adapters/term/) | The terminal itself: raw mode, the alternate screen, size and resize, keyboard with held keys, mouse, a frame clock, restore on exit and on panic | `crossterm` |
 | [`trend-3d`](adapters/3d/) | Software 3D: glTF/GLB, OBJ, STL and PLY loading, physically based materials, sky boxes, fog, orbit and first-person cameras | `trend` only |
 | [`trend-text`](adapters/text/) | Scaled text drawn as pixels: a built-in pixel font and a TrueType rasterizer | `trend` only |
-| [`trend-ui`](adapters/ui/) | An interface kit: layout, a theme, and widgets (lists, tables, trees, text fields, menus, dialogs, charts) that share the screen with live pictures, and a one-call program loop | `trend-term`, `trend-text` |
+| [`trend-ui`](adapters/ui/) | An interface kit: layout, a theme, and widgets (lists, tables, trees, text fields, menus, dialogs, charts) that share the screen with live pictures, and a one-call program loop | `trend-term`, `trend-text` (works without a terminal, in WebAssembly too) |
 | [`trend-ui-media`](adapters/ui-media/) | Thumbnails loaded in the background and kept ready, and zones of the interface that show an image, a 3D model, an animation or a video and handle their own mouse | `trend-ui`, `trend-media`, `trend-3d` |
 | `trend-image` | Bounded PNG, JPEG, BMP and TIFF decoding (WebP behind a feature); `load(path)` reads any of them | `png`, `jpeg-decoder`, `image` |
 | `trend-animation` | Bounded GIF decoding (animated WebP behind a feature) and timelines | `gif` |
@@ -153,6 +157,11 @@ An encoder decides how many pixels each terminal cell shows and which characters
 | `cargo run --release -p trend-external-renderer` | Borrowing another renderer's framebuffer without copying |
 | `cargo run --release --example frame_budget` | Where a 30 FPS frame's time goes |
 
+Two whole applications live in [`apps/`](apps/), each a workspace of its own built against the
+library beside it: [ExploreMinal](apps/exploreminal/), a file explorer with picture, video and
+3D viewers, and [TRend Beat](apps/beat/), a music visualizer built on the interface kit. Run
+either with `cargo run --release` in its folder.
+
 ## Repository layout
 
 | Path | Purpose |
@@ -160,6 +169,8 @@ An encoder decides how many pixels each terminal cell shows and which characters
 | `src/` | The dependency-free core and its C ABI |
 | `adapters/` | The optional crates in the table above |
 | `examples/` | Core examples, a first render, an external renderer, and Python hosts |
+| `apps/` | Two applications built on TRend: ExploreMinal and TRend Beat |
+| `site/` | The website: live demos built for WebAssembly, published on GitHub Pages |
 | `tools/` | The test viewer, the Python bridge, and a Windows GUI lab |
 | `tests/` | Golden, differential and regression tests, with their media fixtures |
 | `scripts/`, `packaging/` | Build, test, validation and packaging entry points |
