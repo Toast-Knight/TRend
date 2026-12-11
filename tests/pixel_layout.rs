@@ -301,7 +301,13 @@ fn encode_layout(
 fn normalized(frame: &PixelFrameView<'_>) -> PixelBuffer {
     let mut buffer = PixelBuffer::new(frame.width(), frame.height()).unwrap();
     let width = frame.width();
-    for (index, pixel) in buffer.pixels_mut().chunks_exact_mut(4).enumerate() {
+    for (index, pixel) in buffer
+        .pixels_mut()
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .enumerate()
+    {
         let (x, y) = (index as u32 % width, index as u32 / width);
         pixel.copy_from_slice(&frame.rgba(x, y).unwrap());
     }

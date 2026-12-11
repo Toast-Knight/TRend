@@ -67,7 +67,7 @@ fn encoder_hash(encoder: &dyn CellEncoder) -> u64 {
     let mut state = 0x9E37_79B9_u32;
     for round in 0..4 {
         let colors = 2 + round;
-        for pixel in pixels.pixels_mut().chunks_exact_mut(4) {
+        for pixel in pixels.pixels_mut().as_chunks_mut::<4>().0 {
             state ^= state << 13;
             state ^= state >> 17;
             state ^= state << 5;

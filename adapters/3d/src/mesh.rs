@@ -826,7 +826,7 @@ pub(crate) mod tests {
         let mut mesh = cube();
         mesh.compute_normals(DEFAULT_CREASE_DEGREES);
         // Every corner normal of a face equals the face's axis.
-        for (face, normals) in mesh.corner_normals.chunks_exact(3).enumerate() {
+        for (face, normals) in mesh.corner_normals.as_chunks::<3>().0.iter().enumerate() {
             for normal in normals {
                 assert!(
                     normal.iter().filter(|value| value.abs() > 0.999).count() == 1,

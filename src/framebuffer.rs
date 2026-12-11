@@ -634,7 +634,7 @@ mod tests {
                 let view = PixelFrameView::from_layout(&bytes, layout).unwrap();
                 let row = view.row(0).unwrap();
                 let decoded: Vec<[u8; 4]> = with_decoder!(view, D => {
-                    row.chunks_exact(4).map(decode::<D>).collect()
+                    row.as_chunks::<4>().0.iter().map(|pixel| decode::<D>(pixel)).collect()
                 });
                 for (x, pixel) in decoded.iter().enumerate() {
                     assert_eq!(

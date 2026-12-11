@@ -32,7 +32,13 @@ fn encode_block(encoder: &dyn CellEncoder, color: impl Fn(usize) -> Option<Color
     let grid = encoder.grid();
     let (width, height) = (u32::from(grid.columns), u32::from(grid.rows));
     let mut pixels = PixelBuffer::new(width, height).unwrap();
-    for (index, pixel) in pixels.pixels_mut().chunks_exact_mut(4).enumerate() {
+    for (index, pixel) in pixels
+        .pixels_mut()
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .enumerate()
+    {
         pixel.copy_from_slice(&match color(index) {
             Some(color) => [color.red, color.green, color.blue, 255],
             None => [0; 4],

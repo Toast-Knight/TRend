@@ -159,7 +159,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     );
     let mut file = std::fs::File::create(out)?;
     write!(file, "P6\n{width} {height}\n255\n")?;
-    for pixel in buffer.view().pixels().chunks_exact(4) {
+    for pixel in buffer.view().pixels().as_chunks::<4>().0 {
         file.write_all(&pixel[..3])?;
     }
     Ok(())

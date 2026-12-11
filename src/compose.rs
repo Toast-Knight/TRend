@@ -55,8 +55,8 @@ pub fn blend_over(
             let source_row =
                 &source_row[source_x as usize * 4..(source_x + area.width) as usize * 4];
             for (pixel, over) in target_row
-                .chunks_exact_mut(4)
-                .zip(source_row.chunks_exact(4))
+                .as_chunks_mut::<4>().0.iter_mut()
+                .zip(source_row.as_chunks::<4>().0.iter())
             {
                 blend_pixel(decode::<D>(over), pixel);
             }

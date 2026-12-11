@@ -30,7 +30,13 @@ const COLOR_UNICODE: TerminalCapabilities = TerminalCapabilities {
 
 fn gray_row(levels: &[u8]) -> PixelBuffer {
     let mut buffer = PixelBuffer::new(levels.len() as u32, 1).unwrap();
-    for (pixel, &level) in buffer.pixels_mut().chunks_exact_mut(4).zip(levels) {
+    for (pixel, &level) in buffer
+        .pixels_mut()
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .zip(levels)
+    {
         pixel.copy_from_slice(&[level, level, level, 255]);
     }
     buffer
