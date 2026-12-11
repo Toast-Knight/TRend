@@ -313,7 +313,19 @@ footer {
 }
 footer p { margin: 0.35rem 0; }
 footer .live { margin-bottom: 1.4rem; }
-.interlude .copy { text-align: left; }
+footer button.backdrop-switch {
+  font: 0.78rem var(--mono); letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer;
+  color: var(--cyan); background: none; border: 0; padding: 0;
+}
+footer button.backdrop-switch::before { content: "> "; color: var(--dim); }
+footer button.backdrop-switch:hover { color: #fff; }
+
+/* The background: skulls bouncing behind the whole page, dim, and out of the pointer's way. */
+canvas.term.backdrop {
+  position: fixed; left: 0; top: 0; width: 100vw; z-index: -1;
+  pointer-events: none; cursor: auto; opacity: 0.26;
+}
+.no-backdrop canvas.term.backdrop { display: none; }
 footer .sign { color: #fff; font: 400 2rem var(--term); letter-spacing: 0.35em; text-transform: uppercase; }
 footer .sign span { color: var(--magenta); }
 footer .small { font-size: 0.8rem; }

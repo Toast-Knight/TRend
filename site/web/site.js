@@ -72,15 +72,17 @@ class Terminal {
     this.context = canvas.getContext('2d', { alpha: false });
     this.kind = Number(canvas.dataset.demo);
     this.wheel = canvas.dataset.wheel === '1';
+    // A background behind the whole page: no label, no pointer, as big as the window.
+    this.backdrop = canvas.dataset.backdrop === '1';
     this.visible = false;
     this.handle = null;
     this.buttons = 0;
     this.last = null;
-    this.frame();
+    if (!this.backdrop) this.frame();
     this.measure();
     this.handle = this.exports.site_new(this.kind, this.columns, this.rows);
     this.applyPalette();
-    this.listen();
+    if (!this.backdrop) this.listen();
   }
 
   // Puts the canvas full width, under a line saying what it is, how big, and its colours.
@@ -101,11 +103,12 @@ class Terminal {
 
   // Shows the demo's colours as a 256-colour terminal would, or in full.
   applyPalette() {
+    if (this.handle !== null) this.exports.site_palette(this.handle, INDEXED ? 1 : 0);
+    if (!this.paletteButton) return;
     this.paletteButton.textContent = INDEXED ? '256 colours' : '24-bit colour';
     this.paletteButton.title = INDEXED
       ? 'Shown as a 256-colour terminal shows it. Click for full colour.'
       : 'Shown in full colour. Click for the 256-colour palette.';
-    if (this.handle !== null) this.exports.site_palette(this.handle, INDEXED ? 1 : 0);
   }
 
   // Columns from the canvas's width on the page; rows from data-rows (or its height).
@@ -114,7 +117,9 @@ class Terminal {
     const rows = Number(this.canvas.dataset.rows) || Math.floor(box.height / CELL_H);
     this.columns = Math.max(20, Math.floor(box.width / CELL_W));
     // On a narrow screen, fewer rows, so a demo is never much taller than it is wide.
-    this.rows = Math.max(12, Math.min(rows, Math.round(this.columns * 0.6)));
+    this.rows = this.backdrop
+      ? Math.max(12, Math.ceil(window.innerHeight / CELL_H))
+      : Math.max(12, Math.min(rows, Math.round(this.columns * 0.6)));
     const ratio = window.devicePixelRatio || 1;
     this.scale = ratio;
     this.canvas.style.height = `${this.rows * CELL_H}px`;
@@ -323,6 +328,29 @@ for (const heading of document.querySelectorAll('main h2')) {
   heading.classList.add('glitch');
   heading.dataset.text = heading.textContent;
 }
+
+// The background can be turned off; the choice is remembered in this browser when it can be.
+const backdropSwitch = document.querySelector('button.backdrop-switch');
+function showBackdrop(on) {
+  document.documentElement.classList.toggle('no-backdrop', !on);
+  if (backdropSwitch) backdropSwitch.textContent = `Background: ${on ? 'skulls' : 'off'}`;
+}
+let backdropOn = true;
+try {
+  backdropOn = localStorage.getItem('trend-backdrop') !== 'off';
+} catch (error) {
+  backdropOn = true;
+}
+showBackdrop(backdropOn);
+backdropSwitch?.addEventListener('click', () => {
+  backdropOn = !backdropOn;
+  showBackdrop(backdropOn);
+  try {
+    localStorage.setItem('trend-backdrop', backdropOn ? 'on' : 'off');
+  } catch (error) {
+    // Not remembered; it still applies now.
+  }
+});
 
 // Copy buttons on the code blocks.
 for (const button of document.querySelectorAll('button.copy')) {
