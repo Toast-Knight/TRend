@@ -10,8 +10,28 @@ const CELL_W = 9;   // CSS pixels: TRend's cells are twice as tall as wide.
 const CELL_H = 18;
 const DEFAULT = 0xff000000;
 const PAGE_BG = [0, 0, 0];
-const PAGE_FG = [214, 236, 242];
-const FONT = '"Share Tech Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace';
+const PAGE_FG = [228, 228, 228];
+const FONT = '"VT323", "Share Tech Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace';
+
+// Every demo, and whether colours are shown as a 256-colour terminal would (the default) or in
+// full. The choice is remembered in this browser when it can be.
+const TERMINALS = [];
+let INDEXED = true;
+try {
+  INDEXED = localStorage.getItem('trend-palette') !== 'full';
+} catch (error) {
+  INDEXED = true;
+}
+
+function setPalette(indexed) {
+  INDEXED = indexed;
+  try {
+    localStorage.setItem('trend-palette', indexed ? '256' : 'full');
+  } catch (error) {
+    // Not remembered; it still applies now.
+  }
+  for (const terminal of TERMINALS) terminal.applyPalette();
+}
 
 const SPECIAL = {
   Enter: 1, Escape: 2, Tab: 3, Backspace: 4, ArrowLeft: 5, ArrowRight: 6, ArrowUp: 7,
@@ -59,6 +79,7 @@ class Terminal {
     this.frame();
     this.measure();
     this.handle = this.exports.site_new(this.kind, this.columns, this.rows);
+    this.applyPalette();
     this.listen();
   }
 
@@ -69,10 +90,21 @@ class Terminal {
     const bar = document.createElement('div');
     bar.className = 'hud-bar';
     const name = this.canvas.dataset.name || 'demo';
-    bar.innerHTML = `<span class="live">Live // ${name}</span><span><span class="size"></span> // trend.wasm</span>`;
+    bar.innerHTML = `<span class="live">Live // ${name}</span><span><span class="size"></span> // <button class="palette" type="button"></button></span>`;
     this.canvas.replaceWith(hud);
     hud.append(bar, this.canvas);
     this.sizeLabel = bar.querySelector('.size');
+    this.paletteButton = bar.querySelector('button.palette');
+    this.paletteButton.addEventListener('click', () => setPalette(!INDEXED));
+  }
+
+  // Shows the demo's colours as a 256-colour terminal would, or in full.
+  applyPalette() {
+    this.paletteButton.textContent = INDEXED ? '256 colours' : '24-bit colour';
+    this.paletteButton.title = INDEXED
+      ? 'Shown as a 256-colour terminal shows it. Click for full colour.'
+      : 'Shown in full colour. Click for the 256-colour palette.';
+    if (this.handle !== null) this.exports.site_palette(this.handle, INDEXED ? 1 : 0);
   }
 
   // Columns from the canvas's width on the page; rows from data-rows (or its height).
@@ -159,8 +191,8 @@ class Terminal {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.textBaseline = 'middle';
     g.textAlign = 'center';
-    const font = `${Math.round(14 * s)}px ${FONT}`;
-    const bold = `bold ${Math.round(14 * s)}px ${FONT}`;
+    const font = `${Math.round(19 * s)}px ${FONT}`;
+    const bold = `bold ${Math.round(19 * s)}px ${FONT}`;
     let current = '';
     for (let row = 0; row < this.rows; row++) {
       const y = Math.round(row * h);
@@ -260,6 +292,7 @@ async function start() {
   }
   document.documentElement.classList.add('live-page');
   const terminals = canvases.map((canvas) => new Terminal(module, canvas));
+  TERMINALS.push(...terminals);
   const watcher = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       const terminal = terminals.find((t) => t.canvas === entry.target);

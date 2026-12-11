@@ -15,6 +15,7 @@ mod hero;
 mod kit;
 mod model;
 mod motion;
+mod skull;
 mod type_;
 
 /// One demo: what it draws each frame.
@@ -58,7 +59,7 @@ impl SceneKind {
 
     pub(crate) fn make(self) -> Box<dyn Scene> {
         match self {
-            Self::Hero => Box::new(hero::Hero::default()),
+            Self::Hero => Box::new(hero::Hero::new()),
             Self::Cells => Box::new(cells::Cells::new()),
             Self::Model => Box::new(model::ModelView::new()),
             Self::Kit => Box::new(kit::Kit::default()),
