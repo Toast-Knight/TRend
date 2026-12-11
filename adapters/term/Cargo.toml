@@ -10,12 +10,30 @@ keywords = ["terminal", "tui", "input", "raw-mode", "crossterm"]
 categories = ["command-line-interface"]
 publish = false
 
+[features]
+# The terminal: `Session` and `FrameClock`, through crossterm. Without it the crate is only the
+# plain event and option types, for a host that is not a terminal (a web page, a test).
+default = ["terminal"]
+terminal = ["dep:crossterm"]
+
 [dependencies]
 # The terminal backend. None of its types appear in this crate's public API, so it can be
 # replaced without changing programs that use trend-term.
-crossterm = "0.29.0"
+crossterm = { version = "0.29.0", optional = true }
 trend = { path = "../.." }
 
 [dev-dependencies]
 trend-3d = { path = "../3d" }
 trend-text = { path = "../text" }
+
+[[example]]
+name = "shapes"
+required-features = ["terminal"]
+
+[[example]]
+name = "starter"
+required-features = ["terminal"]
+
+[[example]]
+name = "showcase"
+required-features = ["terminal"]

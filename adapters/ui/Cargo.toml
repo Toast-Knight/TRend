@@ -10,9 +10,20 @@ keywords = ["terminal", "tui", "widgets", "interface", "rendering"]
 categories = ["command-line-interface", "gui"]
 publish = false
 
+[features]
+# `App`, which runs a terminal for you. Without it the kit draws into any surface and takes its
+# events from its host (WebAssembly in a page, a test).
+default = ["terminal"]
+terminal = ["trend-term/terminal"]
+
 [dependencies]
 trend = { path = "../.." }
-# For the event types the widgets read, and for `App`, which runs the terminal for you.
-trend-term = { path = "../term" }
+# For the event types the widgets read, and (with the `terminal` feature) for `App`, which runs
+# the terminal for you.
+trend-term = { path = "../term", default-features = false }
 # The built-in pixel font: for `Ui::big_text`, and for a scaled interface, whose text is drawn.
 trend-text = { path = "../text" }
+
+[[example]]
+name = "gallery"
+required-features = ["terminal"]
