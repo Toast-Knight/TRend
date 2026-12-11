@@ -72,7 +72,7 @@ fn render(
 /// (min_x, max_x_exclusive, min_y, max_y_exclusive) of pixels with alpha > 0.
 fn visible_bounds(pixels: &PixelBuffer) -> (u32, u32, u32, u32) {
     let mut bounds = (u32::MAX, 0, u32::MAX, 0);
-    for (index, pixel) in pixels.pixels().chunks_exact(4).enumerate() {
+    for (index, pixel) in pixels.pixels().as_chunks::<4>().0.iter().enumerate() {
         if pixel[3] != 0 {
             let x = index as u32 % pixels.width();
             let y = index as u32 / pixels.width();

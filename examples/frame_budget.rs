@@ -115,7 +115,7 @@ fn scene3d(mut pixels: PixelViewMut<'_>, aspect_width: f32, time: f32) {
     for y in 0..height {
         let row = pixels.row_mut(y);
         let fy = y as f32 + 0.5;
-        for (x, pixel) in row.chunks_exact_mut(4).enumerate() {
+        for (x, pixel) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let fx = x as f32 + 0.5;
             let mut color = if fy < horizon {
                 let t = fy / horizon;
@@ -383,7 +383,7 @@ fn main() {
                     for y in 0..height {
                         let target = (height - 1 - y) as usize * stride;
                         let source = app_scene.view().row(y).expect("row");
-                        for (x, pixel) in source.chunks_exact(4).enumerate() {
+                        for (x, pixel) in source.as_chunks::<4>().0.iter().enumerate() {
                             readback[target + x * 4..target + x * 4 + 4]
                                 .copy_from_slice(&[pixel[2], pixel[1], pixel[0], pixel[3]]);
                         }

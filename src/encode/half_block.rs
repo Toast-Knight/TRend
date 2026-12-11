@@ -44,8 +44,8 @@ impl CellEncoder for HalfBlock {
                 let row = cells.row_mut(cell_y);
                 for ((cell, upper), lower) in row
                     .iter_mut()
-                    .zip(upper.chunks_exact(4))
-                    .zip(lower.chunks_exact(4))
+                    .zip(upper.as_chunks::<4>().0.iter())
+                    .zip(lower.as_chunks::<4>().0.iter())
                 {
                     *cell = half_block_cell(
                         visible_color(decode::<D>(upper)),

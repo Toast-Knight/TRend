@@ -37,7 +37,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let (width, height) = (pixels.width() as f32, pixels.height() as f32);
             // A background made one pixel at a time: each row is plain RGBA bytes.
             for y in 0..pixels.height() {
-                for (x, pixel) in pixels.row_mut(y).chunks_exact_mut(4).enumerate() {
+                for (x, pixel) in pixels
+                    .row_mut(y)
+                    .as_chunks_mut::<4>()
+                    .0
+                    .iter_mut()
+                    .enumerate()
+                {
                     let (u, v) = (x as f32 / width, y as f32 / height);
                     let wave = (u * 9.0 + time).sin() + (v * 7.0 - time * 0.7).cos();
                     let color = |phase: f32| (127.0 + 120.0 * (wave + phase).sin()) as u8;

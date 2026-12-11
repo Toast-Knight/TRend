@@ -33,7 +33,7 @@ fn parse_binary(bytes: &[u8], limits: ModelLimits) -> Result<Mesh, ModelError> {
         triangles: Vec::with_capacity(count),
         ..Mesh::default()
     };
-    for record in bytes[84..].chunks_exact(50) {
+    for record in bytes[84..].as_chunks::<50>().0 {
         let base = mesh.positions.len() as u32;
         for corner in 0..3 {
             let offset = 12 + corner * 12;

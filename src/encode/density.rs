@@ -98,7 +98,7 @@ impl CellEncoder for Density {
                     continue;
                 };
                 let row = cells.row_mut(cell_y);
-                for (cell, pixel) in row.iter_mut().zip(line.chunks_exact(4)) {
+                for (cell, pixel) in row.iter_mut().zip(line.as_chunks::<4>().0.iter()) {
                     *cell = match visible_color(decode::<D>(pixel)) {
                         None => Cell::default(),
                         Some(color) => {

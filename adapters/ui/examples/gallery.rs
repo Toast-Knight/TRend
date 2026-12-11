@@ -200,7 +200,13 @@ fn planet(
     let radius = (width * shape).min(height) * 0.42;
     let (from_x, from_y) = [(-0.55, -0.45), (0.55, -0.45), (0.0, -0.75)][light.min(2)];
     for y in 0..pixels.height() {
-        for (x, pixel) in pixels.row_mut(y).chunks_exact_mut(4).enumerate() {
+        for (x, pixel) in pixels
+            .row_mut(y)
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
             let (dx, dy) = (
                 (x as f32 + 0.5 - width / 2.0) * shape / radius,
                 (y as f32 + 0.5 - height / 2.0) / radius,

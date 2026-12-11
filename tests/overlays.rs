@@ -251,7 +251,7 @@ fn attributes_survive_every_mode_and_option() {
 
 fn solid(width: u32, height: u32, rgba: [u8; 4]) -> PixelBuffer {
     let mut buffer = PixelBuffer::new(width, height).unwrap();
-    for pixel in buffer.pixels_mut().chunks_exact_mut(4) {
+    for pixel in buffer.pixels_mut().as_chunks_mut::<4>().0 {
         pixel.copy_from_slice(&rgba);
     }
     buffer
@@ -295,7 +295,13 @@ fn any_source_layout_blends_like_its_straight_rgba_equivalent() {
     let (width, height) = (7_u32, 5_u32);
     let straight = {
         let mut buffer = PixelBuffer::new(width, height).unwrap();
-        for (index, pixel) in buffer.pixels_mut().chunks_exact_mut(4).enumerate() {
+        for (index, pixel) in buffer
+            .pixels_mut()
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
             let alpha = (index * 37 % 256) as u8;
             pixel.copy_from_slice(&[200, (index * 11) as u8, 40, alpha]);
         }
@@ -349,7 +355,13 @@ fn a_hud_over_a_surface_updates_only_what_changed() {
         surface
             .draw(|mut pixels, spec| {
                 for y in 0..spec.height() {
-                    for (x, pixel) in pixels.row_mut(y).chunks_exact_mut(4).enumerate() {
+                    for (x, pixel) in pixels
+                        .row_mut(y)
+                        .as_chunks_mut::<4>()
+                        .0
+                        .iter_mut()
+                        .enumerate()
+                    {
                         pixel.copy_from_slice(&[(x * 9) as u8, (y * 20) as u8, 120, 255]);
                     }
                 }

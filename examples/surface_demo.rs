@@ -98,7 +98,13 @@ fn photo() -> PixelBuffer {
     let mut photo = PixelBuffer::new(256, 160).expect("fixed size");
     let mut view = photo.view_mut();
     for y in 0..160 {
-        for (x, pixel) in view.row_mut(y).chunks_exact_mut(4).enumerate() {
+        for (x, pixel) in view
+            .row_mut(y)
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
             let x = x as u32;
             let (dx, dy) = (x as i32 - 128, y as i32 - 80);
             let ring = ((dx * dx + dy * dy) as u32 / 64).is_multiple_of(2);

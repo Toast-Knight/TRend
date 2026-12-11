@@ -301,7 +301,13 @@ fn surface_steady_state_does_not_allocate() {
             surface
                 .draw(|mut pixels, spec| {
                     for y in 0..spec.height() {
-                        for (x, pixel) in pixels.row_mut(y).chunks_exact_mut(4).enumerate() {
+                        for (x, pixel) in pixels
+                            .row_mut(y)
+                            .as_chunks_mut::<4>()
+                            .0
+                            .iter_mut()
+                            .enumerate()
+                        {
                             pixel.copy_from_slice(&[x as u8 ^ t, y as u8, t, 255]);
                         }
                     }
@@ -366,7 +372,13 @@ fn overlays_do_not_allocate() {
     )
     .unwrap();
     let mut sprite = PixelBuffer::new(9, 7).unwrap();
-    for (index, pixel) in sprite.pixels_mut().chunks_exact_mut(4).enumerate() {
+    for (index, pixel) in sprite
+        .pixels_mut()
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .enumerate()
+    {
         pixel.copy_from_slice(&[255, index as u8, 0, (index * 13) as u8]);
     }
     let (readback_bytes, readback_layout) = readback(9, 7);

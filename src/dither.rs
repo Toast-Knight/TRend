@@ -42,7 +42,13 @@ pub fn ordered_4x4_region(
     }
     for row in 0..target.height() {
         let y = origin_y.wrapping_add(row);
-        for (column, pixel) in target.row_mut(row).chunks_exact_mut(4).enumerate() {
+        for (column, pixel) in target
+            .row_mut(row)
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
             if pixel[3] == 0 {
                 continue;
             }

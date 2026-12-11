@@ -292,7 +292,7 @@ mod tests {
         let pixels = renderer.pixels();
         let mut opaque = 0;
         for row in pixels.chunks_exact(info.stride) {
-            for pixel in row[..70 * 4].chunks_exact(4) {
+            for pixel in row[..70 * 4].as_chunks::<4>().0 {
                 // Premultiplied: no channel exceeds alpha.
                 assert!(pixel[..3].iter().all(|&channel| channel <= pixel[3]));
                 opaque += usize::from(pixel[3] == 255);

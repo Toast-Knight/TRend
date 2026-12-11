@@ -355,14 +355,21 @@ fn is_greyscale(texture: &Texture) -> bool {
     let pixels = texture.pixels();
     let step = (pixels.len() / 4 / 4096).max(1) * 4;
     pixels
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .step_by(step / 4)
         .all(|texel| texel[0].abs_diff(texel[1]) < 8 && texel[1].abs_diff(texel[2]) < 8)
 }
 
 /// True when some texels are clearly see-through (leaves, hair cards, decals).
 fn has_cutouts(texture: &Texture) -> bool {
-    texture.pixels().chunks_exact(4).any(|texel| texel[3] < 128)
+    texture
+        .pixels()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .any(|texel| texel[3] < 128)
 }
 
 /// The file name in a texture statement, past options such as `-bm 0.5` or `-s 1 1 1`. Returns the

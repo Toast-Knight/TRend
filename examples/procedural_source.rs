@@ -122,7 +122,13 @@ fn draw_native(spec: &RasterSpec, time: f32, mut target: PixelViewMut<'_>) {
     );
 
     for row in 0..height {
-        for (column, pixel) in target.row_mut(row).chunks_exact_mut(4).enumerate() {
+        for (column, pixel) in target
+            .row_mut(row)
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
             let (px, py) = ((column as f32 + 0.5) * pixel_width, row as f32 + 0.5);
             let plasma = ((px * 0.35 + time).sin()
                 + (py * 0.5 - time * 1.3).sin()
@@ -171,7 +177,7 @@ impl AppFramebuffer {
         let square_y = (horizon as f32 - size - bounce * size * 0.8) as u32;
         for y in 0..self.height {
             let row = &mut self.pixels[y as usize * self.stride..][..self.width as usize * 4];
-            for (x, pixel) in row.chunks_exact_mut(4).enumerate() {
+            for (x, pixel) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                 let x = x as u32;
                 let inside_square = x >= square_x
                     && x < square_x + size as u32

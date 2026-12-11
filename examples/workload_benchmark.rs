@@ -140,7 +140,13 @@ fn sprite_damage(width: u32, height: u32, time: u32) -> PixelRect {
 
 fn fill(mut target: PixelViewMut<'_>, color: impl Fn(u32, u32) -> [u8; 4]) {
     for y in 0..target.height() {
-        for (x, pixel) in target.row_mut(y).chunks_exact_mut(4).enumerate() {
+        for (x, pixel) in target
+            .row_mut(y)
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
             pixel.copy_from_slice(&color(x as u32, y));
         }
     }
@@ -543,7 +549,13 @@ fn output_and_surface(size: (u16, u16), frames: u32) {
                 if damage_only {
                     let mut region = pixels.sub(damage).unwrap();
                     for y in 0..damage.height {
-                        for (x, pixel) in region.row_mut(y).chunks_exact_mut(4).enumerate() {
+                        for (x, pixel) in region
+                            .row_mut(y)
+                            .as_chunks_mut::<4>()
+                            .0
+                            .iter_mut()
+                            .enumerate()
+                        {
                             let (x, y) = (damage.x + x as u32, damage.y + y);
                             pixel.copy_from_slice(&ui_at(x, y, width, height, frame));
                         }

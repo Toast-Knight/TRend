@@ -777,7 +777,13 @@ impl Builder {
         };
         let mut triangles = Vec::new();
         match mode {
-            4 => triangles.extend(indices.chunks_exact(3).map(|t| [t[0], t[1], t[2]])),
+            4 => triangles.extend(
+                indices
+                    .as_chunks::<3>()
+                    .0
+                    .iter()
+                    .map(|t| [t[0], t[1], t[2]]),
+            ),
             5 => {
                 for index in 0..indices.len().saturating_sub(2) {
                     let (a, b, c) = (indices[index], indices[index + 1], indices[index + 2]);

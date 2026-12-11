@@ -66,7 +66,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         // A dark gradient background.
         for y in 0..height {
             let shade = 20 + (y * 30 / height.max(1)) as u8;
-            for pixel in pixels.row_mut(y).chunks_exact_mut(4) {
+            for pixel in pixels.row_mut(y).as_chunks_mut::<4>().0 {
                 pixel.copy_from_slice(&[shade, shade + 4, shade + 10, 255]);
             }
         }
@@ -92,8 +92,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             let view = pixels.as_view();
             let mut out = format!("P6\n{width} {height}\n255\n").into_bytes();
             for y in 0..height as usize {
-                for pixel in
-                    view.pixels()[y * view.stride()..][..width as usize * 4].chunks_exact(4)
+                for pixel in view.pixels()[y * view.stride()..][..width as usize * 4]
+                    .as_chunks::<4>()
+                    .0
                 {
                     out.extend_from_slice(&pixel[..3]);
                 }

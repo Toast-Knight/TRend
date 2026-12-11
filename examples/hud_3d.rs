@@ -82,7 +82,7 @@ fn render(pixels: &mut PixelViewMut<'_>, spec: &RasterSpec, depth: &mut Vec<f32>
     for y in 0..height {
         let t = y as f32 / height as f32;
         let row = pixels.row_mut(y as u32);
-        for (x, pixel) in row.chunks_exact_mut(4).enumerate() {
+        for (x, pixel) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let color = if t < 0.62 {
                 [
                     (20.0 + 40.0 * t) as u8,
@@ -182,7 +182,13 @@ fn radar(spec: &RasterSpec, size: u32, time: f32) -> PixelBuffer {
     let sweep = time * 2.0;
     let mut view = sprite.view_mut();
     for y in 0..size {
-        for (x, pixel) in view.row_mut(y).chunks_exact_mut(4).enumerate() {
+        for (x, pixel) in view
+            .row_mut(y)
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
             let dx = (x as f32 + 0.5) * pixel_width - center;
             let dy = y as f32 + 0.5 - center;
             let radius = (dx * dx + dy * dy).sqrt() / center;
