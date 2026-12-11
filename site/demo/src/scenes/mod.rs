@@ -9,6 +9,7 @@ use trend_ui::Ui;
 
 use crate::Dyn;
 
+mod bounce;
 mod cells;
 mod chorus;
 mod effects;
@@ -17,7 +18,6 @@ mod kit;
 mod model;
 mod motion;
 mod skull;
-mod smear;
 mod type_;
 
 /// One demo: what it draws each frame.
@@ -41,7 +41,7 @@ pub enum SceneKind {
     Motion,
     Type,
     Effects,
-    Smear,
+    Bounce,
     Chorus,
 }
 
@@ -54,7 +54,7 @@ impl SceneKind {
         Self::Motion,
         Self::Type,
         Self::Effects,
-        Self::Smear,
+        Self::Bounce,
         Self::Chorus,
     ];
 
@@ -72,7 +72,7 @@ impl SceneKind {
             Self::Motion => Box::new(motion::Lab::default()),
             Self::Type => Box::new(type_::Type::new()),
             Self::Effects => Box::new(effects::Effects::default()),
-            Self::Smear => Box::new(smear::Smear::new()),
+            Self::Bounce => Box::new(bounce::Bounce::new()),
             Self::Chorus => Box::new(chorus::Chorus::new()),
         }
     }
