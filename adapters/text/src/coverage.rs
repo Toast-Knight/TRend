@@ -105,6 +105,33 @@ impl Accumulator {
         }
     }
 
+    pub(crate) fn cubic(
+        &mut self,
+        from: (f32, f32),
+        first: (f32, f32),
+        second: (f32, f32),
+        to: (f32, f32),
+    ) {
+        // How far the control points stray from the straight line, for how many steps.
+        let stray = |a: (f32, f32), b: (f32, f32), c: (f32, f32)| {
+            ((a.0 - 2.0 * b.0 + c.0).powi(2) + (a.1 - 2.0 * b.1 + c.1).powi(2)).sqrt()
+        };
+        let deviation = stray(from, first, second).max(stray(first, second, to));
+        let steps = ((deviation * 3.0).sqrt().ceil() as usize).clamp(1, 48);
+        let mut previous = from;
+        for step in 1..=steps {
+            let t = step as f32 / steps as f32;
+            let u = 1.0 - t;
+            let (a, b, c, d) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t);
+            let point = (
+                a * from.0 + b * first.0 + c * second.0 + d * to.0,
+                a * from.1 + b * first.1 + c * second.1 + d * to.1,
+            );
+            self.line(previous, point);
+            previous = point;
+        }
+    }
+
     /// The coverage of every pixel, 0 to 255.
     pub(crate) fn finish(self) -> Vec<u8> {
         let mut sum = 0.0_f32;
