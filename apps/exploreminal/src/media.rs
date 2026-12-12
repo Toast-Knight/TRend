@@ -271,12 +271,17 @@ struct ViewerJob {
 #[derive(Debug)]
 enum ViewerCommand {
     Update(ViewerJob),
-    Close,
+    /// Stops playback. The sink, if any, is set idle by the worker once any frame it was still
+    /// drawing is done, so that a late frame cannot land on the pixel view after the close.
+    Close(Option<PixelSink>),
 }
 
-fn send_viewer_close(jobs: &SyncSender<ViewerCommand>) {
-    let _ = jobs.send(ViewerCommand::Close);
+fn send_viewer_close(jobs: &SyncSender<ViewerCommand>, sink: Option<PixelSink>) {
+    let _ = jobs.send(ViewerCommand::Close(sink));
 }
+
+const VIEWER_CLOSED_STATUS: &str =
+    "The media viewer is closed. Open an image or video in ExploreMinal.";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct ViewerRenderIdentity {
@@ -827,10 +832,10 @@ impl MediaViewer {
 
     pub fn close(&mut self) {
         if let Some(jobs) = &self.jobs {
-            send_viewer_close(jobs);
+            send_viewer_close(jobs, self.pixel_sink.clone());
         }
         if let Some(sink) = &self.pixel_sink {
-            sink.idle("The media viewer is closed. Open an image or video in ExploreMinal.");
+            sink.idle(VIEWER_CLOSED_STATUS);
         }
         self.path = None;
         self.latest = None;
@@ -1193,16 +1198,22 @@ fn media_viewer_worker(jobs: Receiver<ViewerCommand>, results: Sender<ViewerResu
     // What the photo on screen was last drawn for: a still photo is drawn once, not every frame.
     let mut drawn: Option<ViewerRenderIdentity> = None;
     while let Ok(command) = jobs.recv() {
-        let ViewerCommand::Update(job) = command else {
-            audio.stop();
-            drawn = None;
-            active_path = None;
-            session = None;
-            paused = false;
-            seek_revision = 0;
-            last_position = Duration::ZERO;
-            force_audio_sync = false;
-            continue;
+        let job = match command {
+            ViewerCommand::Update(job) => job,
+            ViewerCommand::Close(sink) => {
+                if let Some(sink) = sink {
+                    sink.idle(VIEWER_CLOSED_STATUS);
+                }
+                audio.stop();
+                drawn = None;
+                active_path = None;
+                session = None;
+                paused = false;
+                seek_revision = 0;
+                last_position = Duration::ZERO;
+                force_audio_sync = false;
+                continue;
+            }
         };
         let opened = if active_path.as_ref() != Some(&job.path) {
             audio.stop();
@@ -1977,8 +1988,11 @@ mod tests {
     #[test]
     fn viewer_close_sends_explicit_worker_close_command() {
         let (sender, receiver) = mpsc::sync_channel(1);
-        send_viewer_close(&sender);
-        assert!(matches!(receiver.recv().unwrap(), ViewerCommand::Close));
+        send_viewer_close(&sender, None);
+        assert!(matches!(
+            receiver.recv().unwrap(),
+            ViewerCommand::Close(None)
+        ));
     }
 
     #[test]
