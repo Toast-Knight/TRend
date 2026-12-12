@@ -64,7 +64,7 @@
         <h2>Pixels into cells</h2>
         <p>One picture, four encoders. A half block shows two pixels a cell, each in its own colour. Quadrants and sextants show four and six, in the two colours that suit them best. Braille shows eight dots in one colour. Drag the model to turn it.</p>
       </div>
-      <canvas class="term" data-demo="1" data-name="cells" data-rows="30" tabindex="0" aria-label="A copper torus knot drawn four times: in half blocks, quadrants, sextants and braille. Drag to turn it."></canvas>
+      <canvas class="term" data-demo="1" data-name="cells" data-encoder="half block, quadrant, sextant, braille" data-rows="30" tabindex="0" aria-label="A copper torus knot drawn four times: in half blocks, quadrants, sextants and braille. Drag to turn it."></canvas>
       <!-- snippet:cells site/demo/src/scenes/cells.rs -->
     </section>
 
@@ -74,7 +74,7 @@
         <h2>3D in the terminal</h2>
         <p><code>trend-3d</code> is a software renderer: physically based materials lit by their surroundings, shaded or as a wireframe. Drag to turn, use the wheel to zoom, and change the surroundings, the drawing and the encoder in the panel (P hides it).</p>
       </div>
-      <canvas class="term" data-demo="2" data-name="3d" data-rows="30" data-wheel="1" tabindex="0" aria-label="Ten metal and plastic spheres in a 3D viewer, with a panel of options. Drag to turn, wheel to zoom."></canvas>
+      <canvas class="term" data-demo="2" data-name="3d" data-encoder="half block (switch in the panel)" data-rows="30" data-wheel="1" tabindex="0" aria-label="Ten metal and plastic spheres in a 3D viewer, with a panel of options. Drag to turn, wheel to zoom."></canvas>
       <!-- snippet:model site/demo/src/scenes/model.rs -->
     </section>
 
@@ -84,7 +84,7 @@
         <h2>An interface kit</h2>
         <p><code>trend-ui</code> draws widgets in cells: each frame you say what is on the screen, and each widget says at once what was done with it. Click, type, open the menus, switch the tabs, and press the button.</p>
       </div>
-      <canvas class="term" data-demo="3" data-name="interface" data-rows="22" data-wheel="1" tabindex="0" aria-label="A small settings app made of TRend's widgets: menus, tabs, checkboxes, a slider, a text field, a list and charts."></canvas>
+      <canvas class="term" data-demo="3" data-name="interface" data-encoder="text cells" data-rows="22" data-wheel="1" tabindex="0" aria-label="A small settings app made of TRend's widgets: menus, tabs, checkboxes, a slider, a text field, a list and charts."></canvas>
       <!-- snippet:kit site/demo/src/scenes/kit.rs -->
     </section>
 
@@ -94,7 +94,7 @@
         <h2>Motion</h2>
         <p>Anything the kit draws can slide in from a side, fade up, or bounce: past its place, back out, in once more by less, then onto it. Pick a motion and watch the card arrive; the line below it is the code.</p>
       </div>
-      <canvas class="term" data-demo="4" data-name="motion" data-rows="20" tabindex="0" aria-label="The motion lab: choices on the left, a card arriving on a stage on the right."></canvas>
+      <canvas class="term" data-demo="4" data-name="motion" data-encoder="text cells" data-rows="20" tabindex="0" aria-label="The motion lab: choices on the left, a card arriving on a stage on the right."></canvas>
       <!-- snippet:motion site/demo/src/scenes/motion.rs -->
     </section>
 
@@ -104,7 +104,7 @@
         <h2>Type</h2>
         <p><code>trend-text</code> sets text in pixels: in its own pixel font, or in any TrueType or OpenType font. Write in the box.</p>
       </div>
-      <canvas class="term" data-demo="5" data-name="type" data-rows="26" tabindex="0" aria-label="A text field, and what is written in it drawn large in three typefaces."></canvas>
+      <canvas class="term" data-demo="5" data-name="type" data-encoder="half block" data-rows="26" tabindex="0" aria-label="A text field, and what is written in it drawn large in three typefaces."></canvas>
       <!-- snippet:type site/demo/src/scenes/type_.rs -->
     </section>
 
@@ -114,7 +114,7 @@
         <h2>Every pixel, every frame</h2>
         <p>Fire, a tunnel, metaballs and stars, worked out pixel by pixel each frame and handed to TRend. Change the encoder at the bottom to see the same picture in other characters.</p>
       </div>
-      <canvas class="term" data-demo="6" data-name="effects" data-rows="26" tabindex="0" aria-label="Old demo-scene effects in terminal cells, with a bar to change the effect and the encoder."></canvas>
+      <canvas class="term" data-demo="6" data-name="effects" data-encoder="half block (switch at the bottom)" data-rows="26" tabindex="0" aria-label="Old demo-scene effects in terminal cells, with a bar to change the effect and the encoder."></canvas>
       <!-- snippet:fire site/demo/src/scenes/effects.rs -->
     </section>
 

@@ -197,12 +197,43 @@ main { width: min(1180px, 100% - 7rem); margin: 0 auto; }
 .live-bar .name { color: #b4b4b4; }
 .live-bar .size { color: var(--muted); }
 .live-bar .name::before { content: "● "; color: var(--magenta); animation: blink 1.2s steps(1) infinite; }
-.live-bar button.palette {
+.live-bar .state { color: var(--dim); margin-right: auto; }
+.console.active .live-bar .state { color: var(--cyan); }
+.live-bar .controls { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; align-items: baseline; }
+.live-bar .group { display: inline-flex; gap: 0.15rem; align-items: baseline; }
+.live-bar .label { color: var(--dim); margin-right: 0.35rem; }
+.live-bar .group button {
   font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer;
-  color: var(--cyan); background: none; border: 0; padding: 0;
+  color: var(--muted); background: none; border: 0; padding: 0.1rem 0.3rem;
 }
-.live-bar button.palette::before { content: "> "; color: var(--dim); }
-.live-bar button.palette:hover { color: #fff; }
+.live-bar .group button:hover { color: #fff; }
+.live-bar .group button[aria-pressed="true"] { color: #000; background: var(--cyan); }
+.live-bar .zoom { color: #fff; min-width: 2ch; text-align: center; }
+
+/* A console's screen: the demo, a boot log over it until it has started, and a prompt to
+   click it until it takes input. */
+.live .screen { position: relative; }
+.console:not(.active) canvas.term { cursor: pointer; }
+.boot {
+  position: absolute; inset: 0; z-index: 3; margin: 0; overflow: hidden;
+  padding: 1.2rem clamp(1.2rem, 4vw, 3rem);
+  background: #000; color: #a8a8a8;
+  font: 1.02rem/1.55 var(--mono); letter-spacing: 0.04em; white-space: pre;
+}
+.boot.done { animation: boot-out 0.5s steps(8, end) forwards; }
+@keyframes boot-out {
+  0% { clip-path: inset(0 0 0 0); filter: brightness(1.8); }
+  100% { clip-path: inset(100% 0 0 0); filter: none; }
+}
+.hint {
+  position: absolute; left: 50%; bottom: 1.2rem; z-index: 2; transform: translateX(-50%);
+  padding: 0.15rem 0.7rem; pointer-events: none;
+  font: 1.35rem var(--term); letter-spacing: 0.22em; text-transform: uppercase; color: #fff;
+  background: rgba(0, 0, 0, 0.85); box-shadow: 0 0 22px 16px rgba(0, 0, 0, 0.85);
+  opacity: 0; transition: opacity 0.2s;
+}
+.console.booted:not(.active) .hint { opacity: 1; animation: hint-blink 1.8s steps(1) infinite; }
+@keyframes hint-blink { 70% { color: var(--cyan); } }
 .live.bare .live-bar { display: none; }
 /* Clear of the words running down the sides. */
 @media (min-width: 901px) and (max-width: 1500px) { .live { padding-inline: 2.6rem; } }
