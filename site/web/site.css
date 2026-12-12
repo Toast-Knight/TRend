@@ -224,6 +224,17 @@ canvas.term {
 
 /* The top of the page. */
 section.demo.hero { margin: 0; padding-top: clamp(1.2rem, 3vw, 2.2rem); }
+/* The top: see-through, with a dark glow only behind the skull, partly see-through too. */
+.hero canvas.term { position: relative; z-index: 1; background: transparent; }
+.hero .live::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: radial-gradient(ellipse 30% 58% at 50% 46%, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.55) 55%, transparent 100%);
+}
+@media (min-width: 900px) {
+  .hero .live::before {
+    background: radial-gradient(ellipse 22% 56% at 31% 54%, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.55) 55%, transparent 100%);
+  }
+}
 .hero-text { max-width: 820px; margin: 2rem auto 0; text-align: center; }
 .kicker { font: 0.85rem var(--mono); letter-spacing: 0.3em; text-transform: uppercase; color: var(--magenta); margin: 0 0 0.8rem; }
 .lead { font-size: clamp(1.1rem, 2vw, 1.35rem); margin: 0 0 0.9rem; font-weight: 600; color: #fff; }
