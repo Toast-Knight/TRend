@@ -87,13 +87,13 @@ pub enum DecodeError {
     FrameLimit,
     /// The animation needs more bytes than the limits allow.
     ByteLimit,
-    /// A size does not fit in memory arithmetic.
+    /// A frame's size multiplies out to more bytes than the machine can count.
     SizeOverflow,
     /// The frame index is past the last frame, or the decoder returned a frame that does not fit the canvas.
     InvalidFrame,
     /// The frames' timings do not make a valid timeline.
     Timeline(TimelineError),
-    /// The decoded pixels could not be viewed as a frame.
+    /// The decoded pixels do not add up to a frame; the error inside says how.
     Frame(FrameError),
 }
 
@@ -165,6 +165,8 @@ struct FrameMetadata {
     duration: Duration,
 }
 
+/// What to do to the canvas before the next frame is drawn. GIF frames leave instructions for
+/// cleaning up after themselves, and they are carried out late.
 #[derive(Debug)]
 enum PendingDisposal {
     Keep,
@@ -433,6 +435,8 @@ impl AnimationDecoder {
             DisposalMethod::Previous => {
                 PendingDisposal::Previous(previous.ok_or(DecodeError::InvalidFrame)?)
             }
+            // "Any" means the file did not say. Leaving the frame alone is what everything else
+            // does, so files have come to depend on it.
             DisposalMethod::Any | DisposalMethod::Keep => PendingDisposal::Keep,
         };
         self.current_frame = Some(self.current_frame.map_or(0, |index| index + 1));
@@ -475,6 +479,8 @@ pub fn decode_gif_streaming(
         if frames.len() >= limits.max_frames {
             return Err(DecodeError::FrameLimit);
         }
+        // A GIF may ask for no delay at all. It gets the minimum instead, as browsers learned
+        // to do.
         let duration =
             Duration::from_millis(u64::from(frame.delay) * 10).max(limits.minimum_frame_duration);
         if duration.is_zero() {

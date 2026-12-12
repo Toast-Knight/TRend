@@ -186,7 +186,7 @@ pub enum MediaError {
     Animation(AnimationError),
     /// A video could not be opened or decoded.
     Video(VideoError),
-    /// Decoded pixels could not be viewed as a frame.
+    /// Decoded pixels do not add up to a frame; the error inside says how.
     Frame(FrameError),
     /// The file's extension is not one this crate opens.
     UnsupportedExtension(String),

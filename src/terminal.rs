@@ -277,7 +277,7 @@ impl AnsiPresenter {
         }
     }
 
-    /// The terminal capabilities output is written for.
+    /// What the terminal is taken to be capable of.
     pub const fn capabilities(&self) -> TerminalCapabilities {
         self.capabilities
     }
@@ -584,6 +584,8 @@ struct ColorPen {
     palette_memo: [Option<(Color, Color)>; 2],
 }
 
+/// Writes one cell: a colour change if the terminal needs telling, then the character.
+/// Returns how many colour sequences that took, because somebody is always counting.
 fn write_cell(
     bytes: &mut Vec<u8>,
     capabilities: TerminalCapabilities,
@@ -659,6 +661,8 @@ fn write_cell(
     }
     let mut encoded = [0; 4];
     let glyph = char::from_u32(cell.glyph).unwrap_or(' ');
+    // A terminal without Unicode gets ASCII as it is and `#` for everything else. Not pretty,
+    // but honest.
     let glyph = if cell.glyph == Cell::WIDE_TAIL {
         // Only reached where wide characters are not drawn: the second
         // column of the `#` that stands for one.

@@ -68,7 +68,7 @@ pub enum DecodeError {
     DimensionLimit,
     /// The picture needs more bytes than the limits allow.
     ByteLimit,
-    /// The picture's size does not fit in memory arithmetic.
+    /// The picture's size multiplies out to more bytes than the machine can count.
     SizeOverflow,
     /// The picture's pixel layout is one this crate does not convert.
     UnsupportedColorType,
@@ -77,7 +77,7 @@ pub enum DecodeError {
     UnsupportedAnimation,
     /// The decoder returned a different number of bytes than the picture's size calls for.
     InvalidDecodedLength,
-    /// The decoded pixels could not be viewed as a frame.
+    /// The decoded pixels do not add up to a frame; the error inside says how.
     Frame(FrameError),
     /// [`decode`] did not recognise the data as a format this build can decode.
     UnknownFormat,

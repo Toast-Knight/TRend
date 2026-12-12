@@ -84,7 +84,7 @@ pub enum GeometryError {
     ZeroDimension,
     /// The zoom is zero percent.
     ZeroZoom,
-    /// A size does not fit in the arithmetic.
+    /// The sizes multiply out to more than the numbers can hold. Something is absurdly large.
     SizeOverflow,
 }
 
@@ -605,6 +605,8 @@ fn aligned_offset(
         return Ok(base);
     }
 
+    // Pan only means something once the picture overflows, and it cannot pull an edge inside
+    // the viewport. `difference` is negative here, which is why the clamp reads backwards.
     Ok(base.saturating_sub(pan).clamp(difference, 0))
 }
 

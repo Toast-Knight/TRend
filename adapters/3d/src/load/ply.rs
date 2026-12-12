@@ -345,6 +345,7 @@ fn read_faces(
                 {
                     found_indices = true;
                     let length = body.value(*count)?;
+                    // A polygon with more than 1024 corners is a damaged file or a dare.
                     if !(0.0..=1024.0).contains(&length) {
                         return Err(parse_error(0, "face has too many corners"));
                     }

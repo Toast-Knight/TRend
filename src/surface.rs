@@ -146,7 +146,7 @@ impl<E: CellEncoder> Surface<E> {
         self.cell_aspect
     }
 
-    /// The terminal capabilities output is written for.
+    /// What the terminal is taken to be capable of.
     pub const fn capabilities(&self) -> TerminalCapabilities {
         self.presenter.capabilities()
     }

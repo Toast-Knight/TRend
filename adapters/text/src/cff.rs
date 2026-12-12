@@ -138,6 +138,8 @@ fn local_subroutines(data: &[u8], size: usize, offset: usize) -> Index {
         .unwrap_or_default()
 }
 
+/// Subroutine numbers are stored shifted by an amount that depends on how many there are, so
+/// that small fonts get one-byte calls. Thrifty, if not obvious.
 fn bias(count: usize) -> i32 {
     if count < 1240 {
         107
@@ -291,6 +293,7 @@ struct Machine<'a> {
 impl Machine<'_> {
     /// Drops the width an operator's arguments may start with: it comes first when there is
     /// one more argument than the operator takes (`odd` for the stem operators' pairs).
+    /// The format never says whether a width is there. You find out by counting.
     fn drop_width(&mut self, takes_even: bool, takes: usize) {
         if self.width_seen {
             return;
@@ -330,8 +333,12 @@ impl Machine<'_> {
         self.pen = end;
     }
 
+    /// Runs a Type 2 charstring: a small stack machine from 1990s Adobe in which a byte is a
+    /// number, a command, or the first half of either, depending on its value. Hints are
+    /// counted and thrown away; everything else moves the pen.
     fn run(&mut self, program: &[u8]) {
         self.depth += 1;
+        // Ten calls deep is the format's own limit. A font that wants more is not drawing a letter.
         if self.depth > 10 {
             self.done = true;
             return;
@@ -382,6 +389,7 @@ impl Machine<'_> {
                     self.drop_width(true, 0);
                     self.stems += self.stack.len() / 2;
                     self.stack.clear();
+                    // The mask that follows is one bit per stem: the only reason they were counted.
                     at += self.stems.div_ceil(8);
                 }
                 21 => {
@@ -503,6 +511,8 @@ impl Machine<'_> {
                     at += 1;
                     let values = std::mem::take(&mut self.stack);
                     let get = |index: usize| values.get(index).copied().unwrap_or(0.0);
+                    // The flex family: pairs of curves that a hinting rasteriser may flatten into
+                    // a line. Nothing here hints, so they stay curves.
                     match b1 {
                         // flex
                         35 => {
@@ -535,8 +545,11 @@ impl Machine<'_> {
                         _ => {}
                     }
                 }
+                // Not an operator this reader knows. Forget the arguments and carry on.
                 _ => self.stack.clear(),
             }
+            // The format allows 48 numbers on the stack. Twice that is all the benefit of the
+            // doubt on offer.
             if self.stack.len() > 96 {
                 self.stack.clear();
             }
