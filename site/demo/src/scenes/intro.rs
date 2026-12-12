@@ -9,7 +9,7 @@ use trend_ui::Ui;
 
 use super::Scene;
 use super::dots::{Dots, Texture, bayer, blank};
-use super::hero::{CYAN, PINK};
+use super::hero::{CYAN, PINK, brand};
 use super::skull::{Pose, Skull, grey, hash};
 use crate::Dyn;
 
@@ -163,7 +163,17 @@ impl Scene for Intro {
             let maker = "// TOAST KNIGHT";
             let y = ((cy + height as f32 * 0.31) / 4.0) as i32;
             let x = (i32::from(columns) - name.len() as i32) / 2;
-            write(&mut self.frame, columns, x, y, name, grey(1.0));
+            for (offset, letter) in name.chars().enumerate() {
+                let along = offset as f32 / (name.len() - 1) as f32;
+                write(
+                    &mut self.frame,
+                    columns,
+                    x + offset as i32,
+                    y,
+                    &letter.to_string(),
+                    brand(along, 1.0),
+                );
+            }
             let x = (i32::from(columns) - maker.len() as i32) / 2;
             write(&mut self.frame, columns, x, y + 1, maker, PINK);
         }

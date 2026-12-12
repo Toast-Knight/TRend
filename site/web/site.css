@@ -47,6 +47,7 @@
   --cyan: #5fd7ff;
   --magenta: #ff005f;
   --yellow: #ffd700;
+  --orange: #ff8700;
   --mono: "Share Tech Mono", "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
   --term: "VT323", "Share Tech Mono", Consolas, monospace;
   /* The widest a demo gets. */
@@ -142,8 +143,10 @@ h3 { font: 400 1.6rem/1.1 var(--term); margin: 0 0 0.35rem; text-transform: uppe
   background: linear-gradient(#000, rgba(0, 0, 0, 0));
 }
 .brand { color: #fff; font: 400 1.9rem/1 var(--term); letter-spacing: 0.14em; text-transform: uppercase; }
-.brand .mark { color: var(--magenta); }
-.brand:hover { text-shadow: none; color: var(--text); }
+/* TRend's own colours, orange into yellow. */
+.brand { background: linear-gradient(90deg, var(--orange), var(--yellow)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.brand .mark { color: var(--orange); -webkit-text-fill-color: var(--orange); }
+.brand:hover { text-shadow: none; filter: brightness(1.2); }
 .top nav { display: flex; gap: clamp(0.8rem, 2vw, 1.6rem); flex-wrap: wrap; justify-content: flex-end; align-items: center; }
 .top nav a { color: var(--muted); font: 0.9rem var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
 .top nav a::before { content: "/ "; color: var(--dim); }
@@ -187,10 +190,12 @@ main { width: min(1180px, 100% - 7rem); margin: 0 auto; }
 }
 .live-bar {
   display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap;
-  padding: 0 clamp(1rem, 4vw, 3rem) 0.4rem;
+  padding: 0.3rem clamp(1rem, 4vw, 3rem) 0.4rem;
+  background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.88) 6%, rgba(0, 0, 0, 0.88) 94%, transparent);
   font: 0.78rem var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim);
 }
-.live-bar .name { color: var(--muted); }
+.live-bar .name { color: #b4b4b4; }
+.live-bar .size { color: var(--muted); }
 .live-bar .name::before { content: "● "; color: var(--magenta); animation: blink 1.2s steps(1) infinite; }
 .live-bar button.palette {
   font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer;
@@ -273,7 +278,16 @@ section.demo.hero { margin: 0; padding-top: clamp(1.2rem, 3vw, 2.2rem); }
 
 section.demo { margin: clamp(4rem, 9vw, 7rem) 0; }
 section.demo .copy { max-width: 780px; margin-bottom: 1.6rem; }
-section.demo .copy p { color: var(--muted); margin: 0; }
+section.demo .copy p { color: #b4b4b4; margin: 0; }
+
+/* Behind each block of words, a dark backing that fades out at its edges, so the background
+   never shows through the text. It sits over the background and under the words. */
+main section .copy, .features, .apps, .start, .hero-text { position: relative; }
+main section .copy::before, .features::before, .apps::before, .start::before, .hero-text::before {
+  content: ""; position: absolute; inset: -0.6rem -1.4rem; z-index: -1; pointer-events: none;
+  background: rgba(0, 0, 0, 0.86);
+  box-shadow: 0 0 46px 34px rgba(0, 0, 0, 0.86);
+}
 
 /* Code: plain text under a line saying where it is from. */
 .code { margin-top: 1.4rem; }
@@ -349,7 +363,9 @@ footer button.backdrop-switch:hover { color: #fff; }
 canvas.term.backdrop {
   position: fixed; left: 0; top: 0; width: 100vw; z-index: -1;
   pointer-events: none; cursor: auto; opacity: 0.22;
-  -webkit-mask-image: none; mask-image: none;
+  /* Fainter in the middle of the screen, where the reading happens. */
+  -webkit-mask-image: radial-gradient(ellipse 55% 65% at 50% 50%, rgba(0, 0, 0, 0.35), #000 100%);
+  mask-image: radial-gradient(ellipse 55% 65% at 50% 50%, rgba(0, 0, 0, 0.35), #000 100%);
 }
 .no-backdrop canvas.term.backdrop, .no-backdrop canvas.term.drop { display: none; }
 
