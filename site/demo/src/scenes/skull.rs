@@ -133,8 +133,11 @@ impl Skull {
             .iter()
             .chain(&jaw.dark)
             .map(|&dark| {
-                let bone = 1.0 - f32::from(dark) / 255.0;
-                let shade = |value: f32| (6.0 + (value - 6.0) * bone * bone) as u8;
+                // Anything more than a little dark goes fully black, so the eyes, nose and
+                // mouth read as holes.
+                let t = ((f32::from(dark) - 30.0) / 90.0).clamp(0.0, 1.0);
+                let bone = 1.0 - t * t * (3.0 - 2.0 * t);
+                let shade = |value: f32| (value * bone) as u8;
                 [shade(170.0), shade(166.0), shade(158.0), 255]
             })
             .collect();
@@ -242,7 +245,7 @@ impl Skull {
         let style = RenderStyle {
             background: Background::Solid([0, 0, 0]),
             exposure: 0.6,
-            environment_strength: 0.45,
+            environment_strength: 0.3,
             light: Light {
                 color: [255, 255, 255],
                 intensity: 1.8,
