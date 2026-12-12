@@ -1,12 +1,15 @@
 # The skull on the website
 
-`skull.bin` is the skull at the top of the website: the *Human Skull – Range of Motion of the
-Jaw bone* model, as prepared by Toast Knight's glyph skull project (the front-facing skull, with
-its jaw hinged), simplified to 7,000 triangles for the skull and 1,800 for the jaw. Each vertex
-also carries how dark it is, so that the eye sockets, the nose and the inside of the mouth come
-out black.
+`skull.bin` is the skull used across the website (the top of the page, the intro, the background,
+the falling skulls and the footer): **Realistic Skull With Animation** by Miguel Adão
+(@theauditor), <https://sketchfab.com/3d-models/realistic-skull-with-animation-f18b6609047d4183a4d7c72abca9e553>,
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Source and licence of the original model: **to be confirmed before this is published.**
+Changes made here: the skull and its jaw were scaled and centred to the site's frame, simplified to
+8,500 triangles for the skull and 2,000 for the jaw, given a hinge at the jaw's condyles, and given a
+darkness per vertex (from ambient occlusion and from how far each point sits inside the skull's
+outer shell), so that the eye sockets, the nose and the inside of the mouth come out black. The
+textures are not used.
 
 ## Format
 
