@@ -578,6 +578,182 @@ for (const canvas of document.querySelectorAll('canvas.term:not([data-backdrop])
 // with short slices of the glitch and a stutter in the song now and then. Browsers play sound
 // only after a click or key, so with sound on the intro waits for one. The choice is
 // remembered in this browser when it can be.
+// A data-bending glitch, made from scratch: back-to-back blocks of crushed random-byte noise,
+// tiny stuck loops (which ring with harmonics), low crushed buzz and short dropouts, cut hard
+// against each other so every join clicks, with the two channels mostly independent. The same
+// seed always gives the same sound.
+function makeGlitch(sampleRate, seconds, seed = 7) {
+  let state = seed >>> 0 || 1;
+  const random = () => {
+    state ^= state << 13; state >>>= 0;
+    state ^= state >>> 17;
+    state ^= state << 5; state >>>= 0;
+    return state / 4294967296;
+  };
+  const length = Math.floor(sampleRate * seconds);
+  const channels = [new Float32Array(length), new Float32Array(length)];
+  const crush = (value, bits) => {
+    const steps = 2 ** bits;
+    return Math.round(value * steps) / steps;
+  };
+  // A strip of crushed, sample-held random bytes, the raw material the skipping blocks read.
+  const tape = new Float32Array(sampleRate);
+  {
+    let held = 0;
+    let bits = 4;
+    let hold = 1;
+    for (let i = 0; i < tape.length; i++) {
+      if (i % 2048 === 0) { bits = 2 + Math.floor(random() * 5); hold = 1 + Math.floor(random() ** 2 * 4); }
+      if (i % hold === 0) held = crush(random() * 2 - 1, bits);
+      tape[i] = held;
+    }
+  }
+  // One block of `count` samples into `out` from `start`.
+  function block(out, start, count) {
+    const kind = random();
+    const level = 0.55 + random() * 0.45;
+    const bits = 2 + Math.floor(random() * 5);
+    const hold = 1 + Math.floor(random() ** 3 * 8);
+    if (kind < 0.04) {
+      // A dropout, nearly silent.
+      for (let i = 0; i < count; i++) out[start + i] = (random() - 0.5) * 0.01;
+    } else if (kind < 0.8) {
+      // A skipping buffer: a read head over a strip of crushed data, replaying a tiny loop a
+      // few times, then jumping (often to a loop of a similar size, so a pitch lingers).
+      let grain = Math.max(6, Math.floor(sampleRate * (0.0003 + random() ** 1.7 * 0.007)));
+      let i = 0;
+      while (i < count) {
+        const from = Math.floor(random() * (tape.length - grain));
+        const repeats = 2 + Math.floor(random() ** 2 * 9);
+        const speed = random() < 0.25 ? 2 : 1;
+        for (let r = 0; r < repeats && i < count; r++) {
+          for (let k = 0; k < grain && i < count; k++, i++) out[start + i] = tape[from + Math.min(grain - 1, k * speed)] * level;
+        }
+        grain = random() < 0.6
+          ? Math.max(6, Math.floor(grain * (0.75 + random() * 0.6)))
+          : Math.max(6, Math.floor(sampleRate * (0.0003 + random() ** 1.7 * 0.007)));
+      }
+    } else if (kind < 0.94) {
+      // Low crushed buzz: a pulse wave, sample-held.
+      const period = Math.floor(sampleRate / (45 + random() * 360));
+      const width = 0.1 + random() * 0.5;
+      let held = 0;
+      for (let i = 0; i < count; i++) {
+        if (i % hold === 0) held = (i % period) / period < width ? 1 : -1;
+        out[start + i] = crush(held * 0.85, bits) * level * 0.8;
+      }
+    } else {
+      // Raw data: random bytes, held and crushed, now and then stuttering.
+      let held = 0;
+      const stutter = random() < 0.7 ? Math.floor(sampleRate * (0.003 + random() * 0.03)) : 0;
+      const slow = hold + 1;
+      for (let i = 0; i < count; i++) {
+        if (stutter && i >= stutter && Math.floor(i / stutter) % 2) {
+          out[start + i] = out[start + i - stutter];
+          continue;
+        }
+        if (i % slow === 0) held = crush(random() * 2 - 1, bits);
+        out[start + i] = held * level;
+      }
+    }
+  }
+  for (let c = 0; c < 2; c++) {
+    let at = 0;
+    while (at < length) {
+      const count = Math.min(length - at, Math.floor(sampleRate * (0.012 + random() ** 2.2 * 0.35)));
+      block(channels[c], at, count);
+      at += count;
+    }
+  }
+  // Now and then both channels cut out together for a moment, so the cuts click.
+  let gap = Math.floor(sampleRate * (0.3 + random() * 1.4));
+  while (gap < length) {
+    const span = Math.floor(sampleRate * (0.015 + random() ** 2 * 0.11));
+    const floor = 0.04 + random() * 0.3;
+    for (let i = gap; i < Math.min(length, gap + span); i++) {
+      channels[0][i] *= floor;
+      channels[1][i] *= floor;
+    }
+    gap += span + Math.floor(sampleRate * (1 + random() * 3.2));
+  }
+  // Slow sections, a couple of seconds each, some darker and some brighter: a lowpass that
+  // glides between them.
+  {
+    const marks = [];
+    for (let t = 0; t < length; t += Math.floor(sampleRate * (1.4 + random() * 2.8))) {
+      marks.push([t, 2200 + random() ** 0.7 * 15000]);
+    }
+    marks.push([length, marks[marks.length - 1][1]]);
+    for (const data of channels) {
+      let y = 0;
+      let m = 0;
+      for (let i = 0; i < length; i++) {
+        while (i >= marks[m + 1][0]) m++;
+        const [t0, f0] = marks[m];
+        const glide = Math.min(1, (i - t0) / (sampleRate * 0.5));
+        // Glides from the last section's cutoff to this one's over half a second.
+        const cutoff = f0 + (marks[Math.max(0, m - 1)][1] - f0) * (1 - glide);
+        const a = 1 - Math.exp((-2 * Math.PI * Math.min(cutoff, 20000)) / sampleRate);
+        y += a * (data[i] - y);
+        data[i] = y;
+      }
+    }
+  }
+  // Shape it like the original: little below a few hundred hertz, most energy from 1 to 8 kHz,
+  // rolling off above about 11 kHz. Then even out the level.
+  const biquad = (data, type, frequency, q) => {
+    const w = (2 * Math.PI * frequency) / sampleRate;
+    const alpha = Math.sin(w) / (2 * q);
+    const cos = Math.cos(w);
+    let b0, b1, b2;
+    let a0 = 1 + alpha, a1 = -2 * cos, a2 = 1 - alpha;
+    if (type === 'high') { b0 = (1 + cos) / 2; b1 = -(1 + cos); b2 = (1 + cos) / 2; }
+    else if (type === 'low') { b0 = (1 - cos) / 2; b1 = 1 - cos; b2 = (1 - cos) / 2; }
+    else {
+      // A peak, `type` decibels at `frequency`.
+      const a = 10 ** (type / 40);
+      b0 = 1 + alpha * a; b1 = -2 * cos; b2 = 1 - alpha * a;
+      a0 = 1 + alpha / a; a2 = 1 - alpha / a;
+    }
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < data.length; i++) {
+      const x = data[i];
+      const y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+      x2 = x1; x1 = x; y2 = y1; y1 = y;
+      data[i] = y;
+    }
+  };
+  // The channels share a little of each other, as the original's do.
+  const [left, right] = channels;
+  for (let i = 0; i < length; i++) {
+    const l = left[i];
+    left[i] = l + 0.1 * right[i];
+    right[i] = right[i] + 0.1 * l;
+  }
+  for (const data of channels) {
+    biquad(data, 'high', 520, 0.6);
+    biquad(data, 'high', 170, 0.7);
+    biquad(data, 4.5, 3600, 0.7);
+    biquad(data, 'low', 12500, 0.7);
+  }
+  // As loud as the original (an average of about -20 dB), never clipping.
+  let peak = 0;
+  let power = 0;
+  for (const data of channels) for (let i = 0; i < length; i++) {
+    peak = Math.max(peak, Math.abs(data[i]));
+    power += data[i] * data[i];
+  }
+  const rms = Math.sqrt(power / (2 * length)) || 1;
+  const gain = 0.125 / rms;
+  // A soft clip above 0.7, so the loudest bits round off under 0.95 instead of being turned down.
+  for (const data of channels) for (let i = 0; i < length; i++) {
+    const v = data[i] * gain;
+    const size = Math.abs(v);
+    data[i] = size <= 0.7 ? v : Math.sign(v) * (0.7 + 0.25 * Math.tanh((size - 0.7) / 0.25));
+  }
+  return channels;
+}
+
 const Sound = {
   context: null,
   master: null,
@@ -600,12 +776,20 @@ const Sound = {
     this.master = this.context.createGain();
     this.master.gain.value = this.on ? 1 : 0;
     this.master.connect(this.context.destination);
-    this.loading = Promise.all(
-      [['glitch', 'audio/glitch.mp3'], ['music', 'audio/beach-awakening.mp3']].map(async ([name, path]) => {
-        const bytes = await (await fetch(path)).arrayBuffer();
-        this.buffers[name] = await new Promise((done, fail) => this.context.decodeAudioData(bytes, done, fail));
-      }),
-    ).catch((error) => console.warn('The sound could not be loaded', error));
+    // The glitch is made here, not loaded: twelve seconds of it, once the page has settled.
+    const glitch = new Promise((done) => setTimeout(() => {
+      const [left, right] = makeGlitch(this.context.sampleRate, 12);
+      const buffer = this.context.createBuffer(2, left.length, this.context.sampleRate);
+      buffer.copyToChannel(left, 0);
+      buffer.copyToChannel(right, 1);
+      this.buffers.glitch = buffer;
+      done();
+    }, 60));
+    const music = (async () => {
+      const bytes = await (await fetch('audio/beach-awakening.mp3')).arrayBuffer();
+      this.buffers.music = await new Promise((done, fail) => this.context.decodeAudioData(bytes, done, fail));
+    })();
+    this.loading = Promise.all([glitch, music]).catch((error) => console.warn('The sound could not be loaded', error));
   },
   // Under the intro, `length` seconds long, then the music.
   async intro(length) {
