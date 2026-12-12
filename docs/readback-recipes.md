@@ -143,7 +143,7 @@ in memory as B, G, R, A: that is `PixelFormat::Bgra8`.
 Formats TRend does not read — 24-bit RGB, 16-bit 565, YUV, 10-bit, and
 floating point — are converted by the host, ideally by the producer itself
 (ask the GPU or `sws_scale` for BGRA). The cost of reading a foreign layout
-in place is small: in M6 a BGRA, bottom-up, premultiplied frame encodes in
+in place is small: a BGRA, bottom-up, premultiplied frame encodes in
 about the same time as straight RGBA (see [benchmarks.md](benchmarks.md)).
 
 ### Showing part of a larger framebuffer

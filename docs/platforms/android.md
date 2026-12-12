@@ -93,7 +93,7 @@ their `pkg-config`, libvpx, and OpenH264 dependencies remain guarded by
 ## Verified Capability Matrix
 
 "Cross" means compilation and final ARM64 ELF linking were verified. "Runtime"
-means the project maintainer has exercised the packaged viewer on Android.
+means the packaged viewer has been run on an Android device.
 
 | Capability | Windows | Linux | Android ARM64 | Notes |
 | --- | --- | --- | --- | --- |

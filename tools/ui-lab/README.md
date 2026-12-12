@@ -1,4 +1,4 @@
-# TRend Native UI Laboratory
+# TRend UI lab (Windows)
 
 This Windows-only lab exercises TRend as an embedded rendering component rather
 than a terminal application. It displays PNG, JPEG, and animated GIF cards and

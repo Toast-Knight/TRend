@@ -114,13 +114,13 @@ for their own borders and controls.
 
 | Component | Windows | Linux | Android | Runtime dependency |
 | --- | --- | --- | --- | --- |
-| `trend` core | Tested (x64) | Tested (x64, Debian under WSL2) | Device-checked by the maintainer | Rust standard library only |
-| `trend-term` | Run by the maintainer | Tested in a pseudo-terminal | Not tested | `crossterm` |
-| `trend-3d`, `trend-text` | Run by the maintainer through the examples | Tested (x64) | Not tested | none besides the core |
-| `trend-ui-media` | Not yet run | Tested without a terminal and in a pseudo-terminal | Not tested | the media, image and 3D adapters |
-| `trend-audio` (outside the workspace) | Not yet run | Mixer tested; output built but not heard | Not built | none; `cpal` with feature `device` |
-| `trend-ui` | Not yet run | Tested in a pseudo-terminal | Not tested | `trend-term`; `trend-text` for big text |
-| PNG, JPEG, GIF (BMP and TIFF decoders are included) | Tested | Tested | Images and animation device-checked | Rust decoder crates |
+| `trend` core | Tested (x64) | Tested (x64) | Checked on a device | Rust standard library only |
+| `trend-term` | Tested, and run in Windows Terminal | Tested | Not tested | `crossterm` |
+| `trend-3d`, `trend-text` | Tested, and run through the examples | Tested (x64) | Not tested | none besides the core |
+| `trend-ui-media` | Tested | Tested | Not tested | the media, image and 3D adapters |
+| `trend-audio` (outside the workspace) | Mixer tested; output used by TRend Beat | Mixer tested; output not yet tried | Not built | none; `cpal` with feature `device` |
+| `trend-ui` | Tested, and run through the apps | Tested | Not tested | `trend-term`; `trend-text` for big text |
+| PNG, JPEG, GIF (BMP and TIFF decoders are included) | Tested | Tested | Images and animation checked on a device | Rust decoder crates |
 | WebP (feature `webp`) | Experimental; tested | Experimental | Not tested | `image-webp` |
 | MP4/H.264 | Tested, through Media Foundation | No backend | Not implemented | Windows system decoders |
 | WebM and MKV | Experimental (features `webm`, `mkv`) | Experimental (`linux-webm`, `linux-mkv`, `linux-h264`) | Not implemented | Media Foundation; libvpx and OpenH264 |
@@ -128,11 +128,11 @@ for their own borders and controls.
 
 macOS and ARM desktops have not been tested. There is no FFmpeg
 dependency and no audio decoding. FAST, BALANCED and QUALITY in the tools map to nearest,
-bilinear and area sampling. [development-status.md](development-status.md) records what has
-been verified and when; the platform pages under [platforms/](platforms/windows.md) have the
+bilinear and area sampling. [development-status.md](development-status.md) lists what has
+been verified; the platform pages under [platforms/](platforms/windows.md) have the
 details.
 
-## Python Laboratory
+## The Python example
 
 The stdlib-only Python TUI under `examples/python-tui` is an example
 consumer. Python owns its terminal session, panels, keys, selection, resize
@@ -140,9 +140,9 @@ polling, capability options, latest-request queue, and bridge process lifetime.
 The optional Rust bridge owns one selected decoder and invokes the real TRend
 pipeline. The bridge has no UI policy and is not part of the core library.
 
-This arrangement proves that an unrelated application can request a preview
-without becoming TRend. It does not make Python a TRend dependency: consumers
-may use Rust, the C ABI, or another binding/bridge.
+It shows that a program in another language can ask TRend for a preview and keep its own
+interface. Python is not a TRend dependency: programs can use Rust, the C ABI, or a bridge of
+their own.
 
 ## Limitations
 

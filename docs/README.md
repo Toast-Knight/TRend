@@ -18,23 +18,12 @@ Each optional crate has its own README: [`trend-term`](../adapters/term/README.m
 
 ## Working on TRend
 
+- [Project status](development-status.md): what works, where it has been tested, and what
+  comes next.
 - [Testing](testing.md), [benchmarks](benchmarks.md), [packaging](packaging.md) and
   [releasing](releasing.md).
-- [Development status](development-status.md): what is verified, recent changes, next work.
+- [Changelog](../CHANGELOG.md).
 
 ## Design notes
 
-Proposals for work that is planned or partly built:
-
-- [`trend-term` design](design/trend-term-design.md)
-- [C ABI version 2 design](design/ffi-v2-design.md)
-
-## History
-
-Records of how the project got here. They describe the repository as it was when they were
-written and are not kept up to date:
-
-- [Architecture audit](history/architecture-audit.md) and
-  [architecture proposal](history/architecture-proposal.md)
-- [Phase 0 plan](history/phase-0-plan.md) and the [roadmap that followed it](history/architecture-roadmap.md)
-- [Repository audit and cleanup plan](history/repository-audit.md)
+- [C ABI version 2](design/ffi-v2-design.md): a proposal that is not built yet.

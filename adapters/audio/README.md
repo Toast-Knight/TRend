@@ -51,6 +51,5 @@ one.
   choice and hand the samples to `Sound::from_samples` or to a stream.
 - **No effects**: no panning, filters, reverb or 3D placement. Volume, speed, looping, fades.
 - **A sound is held whole in memory.** For something long, feed a stream instead.
-- **The output has not been heard here.** It was built and its mixer tested on Linux, in a
-  container with no sound device; the same output code runs in two of the private apps this
-  crate was drawn from.
+- **Lightly tested.** The mixer is covered by tests. The device output is used on Windows by
+  [TRend Beat](../../apps/beat/); it has not been tried on Linux or macOS sound systems yet.
