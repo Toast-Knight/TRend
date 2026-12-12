@@ -18,6 +18,9 @@ pub struct Chorus {
     /// Where each skull is looking (yaw, pitch), eased toward the pointer.
     looks: Vec<(f32, f32)>,
     scream: Option<f32>,
+    /// The page asked them to breathe out a quote (signal 3); started on the next frame.
+    exhale_asked: bool,
+    exhale: Option<f32>,
     last: f32,
     frame: CellFrame,
     /// Each skull's light from its last render. Half the skulls are rendered each frame, in
@@ -33,6 +36,8 @@ impl Chorus {
             pointer: None,
             looks: Vec::new(),
             scream: None,
+            exhale_asked: false,
+            exhale: None,
             last: 0.0,
             frame: CellFrame::default(),
             lights: Vec::new(),
@@ -42,6 +47,12 @@ impl Chorus {
 }
 
 impl Scene for Chorus {
+    fn signal(&mut self, code: u32, _values: [i32; 4]) {
+        if code == 3 {
+            self.exhale_asked = true;
+        }
+    }
+
     fn frame(&mut self, ui: &mut Ui<'_, Dyn>, seconds: f32) {
         let area = ui.area();
         let (columns, rows) = (area.width, area.height);
@@ -54,6 +65,10 @@ impl Scene for Chorus {
             }
         }
         let screaming = self.scream.map(|at| seconds - at).filter(|age| *age < 1.2);
+        if std::mem::take(&mut self.exhale_asked) {
+            self.exhale = Some(seconds);
+        }
+        let exhaling = self.exhale.map(|at| seconds - at).filter(|age| *age < 1.8);
 
         // As many skulls as fit, each in a square space (a cell is twice as tall as wide).
         let tall = rows.max(1);
@@ -100,6 +115,12 @@ impl Scene for Chorus {
                 y: 1.2 * sing,
                 ..Pose::default()
             };
+            if let Some(age) = exhaling {
+                // Mouths open slowly and heads tip up, as the quote rises out of them.
+                let open = (age / 0.5).min(1.0) * (1.0 - ((age - 1.2) / 0.6).clamp(0.0, 1.0));
+                pose.jaw = pose.jaw.max(0.05 + 0.32 * open);
+                pose.pitch -= 0.35 * open;
+            }
             if let Some(age) = screaming {
                 let open = (age / 0.15).min(1.0) * (1.0 - ((age - 0.9) / 0.3).clamp(0.0, 1.0));
                 pose.jaw = 0.05 + 0.45 * open;

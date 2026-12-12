@@ -409,21 +409,49 @@ footer {
   font: 0.9rem var(--mono); letter-spacing: 0.06em;
 }
 footer p { margin: 0.35rem 0; }
-/* Quotes above the footer's skulls, typed out one at a time. */
-footer .quotes { margin: 2rem auto 0.4rem; max-width: 62rem; min-height: 15.5rem; display: flex; align-items: flex-end; justify-content: center; }
-footer .quote-now { margin: 0; padding: 0 1rem; }
+/* The quotes' own space: solid black so nothing behind shows through, sitting on the row of
+   skulls. A quote rises out from behind the skulls and sinks back behind them; the skulls are
+   drawn on top, and the stage hides whatever has sunk below them. */
+footer .quote-stage {
+  position: relative; overflow: hidden; margin: 3rem calc(-1 * clamp(1rem, 4vw, 3rem)) 1.6rem;
+  padding-top: 3rem;
+  background: linear-gradient(to bottom, transparent, #000 3rem);
+}
+footer .quote-stage .live { position: relative; z-index: 2; margin-bottom: 0; }
+footer .quote-stage .live canvas { background: #000; }
+footer .quotes {
+  position: relative; z-index: 1; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem);
+  max-width: 60rem; display: flex; align-items: flex-end; justify-content: center;
+  /* Set by the page script to fit the longest quote, so the space never jumps. */
+  height: var(--quote-height, 16rem);
+}
+footer .quote-now { margin: 0 0 1.6rem; will-change: transform; }
 footer .quote-text {
-  margin: 0; color: #e4e4e4; white-space: pre-line;
-  font: 400 clamp(1.35rem, 2.4vw, 2rem)/1.25 var(--term), "Courier New", monospace; letter-spacing: 0.02em;
+  margin: 0; color: #f2f2f2; white-space: pre-line; text-wrap: balance;
+  font: 400 clamp(1.4rem, 2.3vw, 2.05rem)/1.32 var(--term), "Courier New", monospace; letter-spacing: 0.02em;
+  text-shadow: 0 0 2px #000, 0 0 10px #000;
 }
 footer .quote-text::before { content: "“"; color: var(--orange); }
-footer .quote-text.done::after { content: "”"; color: var(--orange); }
-footer .quote-text:not(.done)::after { content: "█"; color: var(--cyan); animation: quote-caret 0.8s steps(1) infinite; }
-footer .quote-who { margin-top: 0.7rem; color: var(--dim); font: 0.82rem var(--mono); letter-spacing: 0.12em; text-transform: uppercase; min-height: 1.2em; }
+footer .quote-text::after { content: "”"; color: var(--orange); }
+footer .quote-text:empty::before, footer .quote-text:empty::after { content: ""; }
+footer .quote-who {
+  margin: 0.9rem 0 0; color: var(--muted); font: 0.84rem/1.5 var(--mono); letter-spacing: 0.12em;
+  text-transform: uppercase; min-height: 1.3em;
+}
 footer .quote-who::before { content: "// "; color: var(--magenta); }
 footer .quote-who:empty::before { content: ""; }
-@keyframes quote-caret { 50% { opacity: 0; } }
-@media (max-width: 700px) { footer .quotes { min-height: 19rem; } }
+footer .quote-now.rising { animation: quote-rise 1.5s cubic-bezier(0.16, 0.9, 0.3, 1) both; }
+footer .quote-now.sinking { animation: quote-sink 1.2s cubic-bezier(0.6, 0, 0.85, 0.4) both; }
+footer .quote-now.down { transform: translateY(var(--quote-travel, 22rem)); }
+@keyframes quote-rise {
+  from { transform: translateY(var(--quote-travel, 22rem)); filter: brightness(2.2); }
+  70% { filter: none; }
+  to { transform: none; }
+}
+@keyframes quote-sink { from { transform: none; } to { transform: translateY(var(--quote-travel, 22rem)); } }
+@media (prefers-reduced-motion: reduce) {
+  footer .quote-now.rising, footer .quote-now.sinking { animation-duration: 0.01s; }
+}
 footer .live { margin-bottom: 1.4rem; }
 footer button.backdrop-switch {
   font: 0.78rem var(--mono); letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer;

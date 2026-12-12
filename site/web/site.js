@@ -1166,15 +1166,19 @@ function animateSprites(now) {
 }
 if (!STILL_SPRITES) requestAnimationFrame(animateSprites);
 
-// Quotes above the footer's skulls: each is typed out, held long enough to read, broken up into
-// noise and replaced by the next. They only run while the footer is on screen.
+// Quotes in their own space above the footer's skulls. Each rises out from behind the skulls
+// (which open their mouths and look up as it comes), settles as its scrambled letters resolve,
+// stays long enough to read slowly, then sinks back behind them for the next. They only run
+// while the space is on screen.
 const quoteBox = document.querySelector('footer .quotes');
 if (quoteBox) {
   const list = [...quoteBox.querySelectorAll('.quote-list li')].map((item) => ({
     text: item.querySelector('q').textContent, who: item.querySelector('cite').innerHTML,
   }));
+  const card = quoteBox.querySelector('.quote-now');
   const shown = quoteBox.querySelector('.quote-text');
   const who = quoteBox.querySelector('.quote-who');
+  const stage = quoteBox.closest('.quote-stage');
   const order = [0, ...list.slice(1).map((_, i) => i + 1).sort(() => Math.random() - 0.5)];
   let turn = 0;
   let visible = false;
@@ -1182,39 +1186,67 @@ if (quoteBox) {
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
   const whileHidden = async () => { while (!visible) await wait(250); };
   const noise = (c) => (c === ' ' || c === '\n' ? c : NOISE[Math.floor(Math.random() * NOISE.length)]);
+  // The space is as tall as the longest quote needs, and a quote travels from just below the
+  // skulls, so it always starts and ends hidden behind them.
+  function fit() {
+    const keep = [shown.textContent, who.innerHTML];
+    let tallest = 0;
+    for (const quote of list) {
+      shown.textContent = quote.text;
+      who.innerHTML = quote.who;
+      tallest = Math.max(tallest, card.offsetHeight);
+    }
+    [shown.textContent, who.innerHTML] = keep;
+    quoteBox.style.setProperty('--quote-height', `${tallest + 40}px`);
+  }
+  // Just far enough down that the whole quote is behind the skulls.
+  const travel = () => quoteBox.style.setProperty('--quote-travel', `${card.offsetHeight + 34}px`);
+  fit();
+  addEventListener('resize', fit);
+  document.fonts?.ready.then(fit);
+  function breathe() {
+    const chorus = TERMINALS.find((t) => t.canvas.dataset.name === 'chorus');
+    if (chorus && chorus.handle !== null) chorus.exports.site_signal(chorus.handle, 3, 0, 0, 0, 0);
+  }
   async function cycle() {
     running = true;
+    card.classList.add('down');
     for (;;) {
       await whileHidden();
       const quote = list[order[turn++ % order.length]];
-      shown.classList.remove('done');
-      who.innerHTML = '';
-      // Typed in, with a few scrambled letters running just ahead of the cursor.
-      for (let i = 0; i <= quote.text.length; i += 1) {
-        const ahead = [...quote.text.slice(i, i + 3)].map(noise).join('');
-        shown.textContent = quote.text.slice(0, i) + ahead;
-        await wait(quote.text[i - 1] === '\n' ? 240 : 24 + Math.random() * 22);
-      }
-      shown.textContent = quote.text;
-      shown.classList.add('done');
       who.innerHTML = quote.who;
-      await wait(4200 + quote.text.length * 42);
-      await whileHidden();
-      // Broken up into noise, from the end back.
-      const letters = [...quote.text];
-      for (let step = 0; step < 14; step += 1) {
-        const keep = Math.floor(letters.length * (1 - step / 13));
-        shown.textContent = letters.slice(0, keep).map((c) => (Math.random() < step / 14 ? noise(c) : c)).join('');
+      shown.textContent = quote.text;
+      travel();
+      breathe();
+      card.classList.remove('down', 'sinking');
+      card.classList.add('rising');
+      // Scrambled on the way up, resolving left to right as it settles.
+      const started = performance.now();
+      for (;;) {
+        const done = Math.min(1, (performance.now() - started) / 1500);
+        const fixed = Math.floor(quote.text.length * Math.min(1, done * 1.25));
+        shown.textContent = quote.text.slice(0, fixed) + [...quote.text.slice(fixed)].map(noise).join('');
+        if (done >= 1) break;
         await wait(40);
       }
+      shown.textContent = quote.text;
+      // Long enough to read slowly: about nine seconds plus a little for every letter.
+      await wait(9000 + quote.text.length * 55);
+      await whileHidden();
+      card.classList.remove('rising');
+      card.classList.add('sinking');
+      await wait(1250);
+      card.classList.remove('sinking');
+      card.classList.add('down');
       shown.textContent = '';
-      await wait(500);
+      who.innerHTML = '';
+      await wait(700);
     }
   }
   new IntersectionObserver((entries) => {
     visible = entries.some((entry) => entry.isIntersecting);
     if (visible && !running) cycle();
-  }, { threshold: 0.2 }).observe(quoteBox);
+  }, { threshold: 0.35 }).observe(stage);
 }
 
 // Headings that tear now and then (the copies are drawn by CSS from data-text).
