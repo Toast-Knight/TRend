@@ -59,6 +59,9 @@ impl Hero {
     }
 }
 
+/// How far the jaw is open while the skull rests.
+pub const REST_JAW: f32 = 0.02;
+
 /// What the page tells the top when the intro hands its skull over.
 pub const ARRIVED: u32 = 2;
 
@@ -120,11 +123,6 @@ impl Scene for Hero {
 
         // The pose: idling and talking to itself, turning toward the pointer, laughing at a
         // click.
-        let talk = {
-            let u = seconds / 4.0;
-            let wave = |k: f32, p: f32| (TAU * (k * u + p)).sin();
-            (0.55 * wave(13.0, 0.0) + 0.35 * wave(7.0, 0.2) + 0.25 * wave(19.0, 0.6) + 0.1).max(0.0)
-        };
         let mut target = (
             0.22 * (TAU * seconds / 11.0).sin() + 0.05 * (TAU * seconds / 3.7).sin(),
             0.05 * (TAU * seconds / 7.0).sin(),
@@ -140,7 +138,8 @@ impl Scene for Hero {
         self.look.0 += (target.0 - self.look.0) * ease;
         self.look.1 += (target.1 - self.look.1) * ease;
         let mut pose = Pose {
-            jaw: 0.02 + 0.2 * talk,
+            // The mouth stays shut while it rests; it opens only to laugh.
+            jaw: REST_JAW,
             pitch: self.look.1,
             yaw: self.look.0,
             roll: 0.04 * (TAU * seconds / 9.0).sin() - 0.08 * self.look.0,
