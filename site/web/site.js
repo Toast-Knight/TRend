@@ -17,8 +17,9 @@ const FONT = '"VT323", "Share Tech Mono", "Cascadia Mono", "JetBrains Mono", Men
 const TERMINALS = [];
 // The colour modes a console offers, by the number TRend takes: full, 256, 16, none.
 const COLOURS = ['24-bit', '256', '16', 'Mono'];
-// Where a zoomed console looks: the four corners and the middle.
-const VIEWS = ['TL', 'TR', 'C', 'BL', 'BR'];
+// A console's quality: how big its cells are next to the usual size. Smaller cells are more
+// of them, for finer detail.
+const QUALITIES = [['Low', 1.5], ['Med', 1], ['High', 2 / 3]];
 const STILL = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const SPECIAL = {
@@ -71,7 +72,10 @@ class Terminal {
     this.active = !this.console;
     this.colours = 1;
     this.zoom = 1;
-    this.view = 2;
+    this.quality = 1;
+    // Where a zoomed console looks, as a share of its width and height: it follows the pointer.
+    this.lookX = 0.5;
+    this.lookY = 0.5;
     // A background behind the whole page: no label, no pointer, as big as the window.
     this.backdrop = canvas.dataset.backdrop === '1';
     this.visible = false;
@@ -104,10 +108,10 @@ class Terminal {
         this.showControls();
       });
     }
-    for (const button of bar.querySelectorAll('[data-view]')) {
+    for (const button of bar.querySelectorAll('[data-quality]')) {
       button.addEventListener('click', () => {
-        this.view = Number(button.dataset.view);
-        if (this.zoom === 1) this.zoom = 2;
+        this.quality = Number(button.dataset.quality);
+        this.measure();
         this.showControls();
       });
     }
@@ -120,8 +124,8 @@ class Terminal {
     for (const button of this.live.querySelectorAll('[data-colours]')) {
       button.setAttribute('aria-pressed', String(Number(button.dataset.colours) === this.colours));
     }
-    for (const button of this.live.querySelectorAll('[data-view]')) {
-      button.setAttribute('aria-pressed', String(this.zoom > 1 && Number(button.dataset.view) === this.view));
+    for (const button of this.live.querySelectorAll('[data-quality]')) {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.quality) === this.quality));
     }
     const zoom = this.live.querySelector('.zoom');
     if (zoom) zoom.textContent = `${this.zoom}×`;
@@ -133,13 +137,17 @@ class Terminal {
     this.showControls();
   }
 
-  // The part of the screen on show, in cells: all of it, or a zoomed corner or middle.
+  // The part of the screen on show, in cells: all of it, or, zoomed in, the part the pointer
+  // is over (its left edge shows the left side, and so on).
   window() {
     const width = this.columns / this.zoom;
     const height = this.rows / this.zoom;
-    const across = [0, this.columns - width, (this.columns - width) / 2, 0, this.columns - width][this.view];
-    const down = [0, 0, (this.rows - height) / 2, this.rows - height, this.rows - height][this.view];
-    return { x: across, y: down, width, height };
+    return {
+      x: this.lookX * (this.columns - width),
+      y: this.lookY * (this.rows - height),
+      width,
+      height,
+    };
   }
 
   // The console boots: a short log types out over a black screen, which then wipes away to show
@@ -207,18 +215,23 @@ class Terminal {
   // Columns from the canvas's width on the page; rows from data-rows (or its height).
   measure() {
     const box = this.canvas.getBoundingClientRect();
-    const rows = Number(this.canvas.dataset.rows) || Math.floor(box.height / CELL_H);
-    this.columns = Math.max(20, Math.floor(box.width / CELL_W));
+    // The cells' size for the console's quality; the console stays the same size on the page.
+    const size = QUALITIES[this.quality][1];
+    this.cw = CELL_W * size;
+    this.ch = CELL_H * size;
+    const usual = Number(this.canvas.dataset.rows) || Math.floor(box.height / CELL_H);
     // On a narrow screen, fewer rows, so a demo is never much taller than it is wide.
+    const height = Math.max(12, Math.min(usual, Math.round(Math.floor(box.width / CELL_W) * 0.6))) * CELL_H;
+    this.columns = Math.max(10, Math.floor(box.width / this.cw));
     this.rows = this.backdrop
-      ? Math.max(12, Math.ceil(window.innerHeight / CELL_H))
-      : Math.max(12, Math.min(rows, Math.round(this.columns * 0.6)));
+      ? Math.max(12, Math.ceil(window.innerHeight / this.ch))
+      : Math.max(6, Math.round(height / this.ch));
     const ratio = window.devicePixelRatio || 1;
     this.scale = ratio;
-    this.canvas.style.height = `${this.rows * CELL_H}px`;
-    this.canvas.width = Math.round(this.columns * CELL_W * ratio);
-    this.canvas.height = Math.round(this.rows * CELL_H * ratio);
-    this.offsetX = (box.width - this.columns * CELL_W) / 2;
+    this.canvas.style.height = `${this.rows * this.ch}px`;
+    this.canvas.width = Math.round(this.columns * this.cw * ratio);
+    this.canvas.height = Math.round(this.rows * this.ch * ratio);
+    this.offsetX = (box.width - this.columns * this.cw) / 2;
     if (this.sizeLabel) this.sizeLabel.textContent = `${this.columns}×${this.rows} cells`;
     if (this.handle !== null) this.exports.site_resize(this.handle, this.columns, this.rows);
   }
@@ -257,6 +270,12 @@ class Terminal {
       mouse(2, which(event), event);
     });
     canvas.addEventListener('pointermove', (event) => {
+      // Zoomed in, the view follows the pointer, whether or not the console has been clicked.
+      if (this.zoom > 1) {
+        const box = canvas.getBoundingClientRect();
+        this.lookX = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
+        this.lookY = Math.max(0, Math.min(1, (event.clientY - box.top) / box.height));
+      }
       if (!this.active) return;
       const [x, y] = this.cellAt(event);
       const key = `${x},${y}`;
@@ -311,8 +330,8 @@ class Terminal {
     }
     const g = this.context;
     const s = this.scale;
-    const w = CELL_W * s;
-    const h = CELL_H * s;
+    const w = this.cw * s;
+    const h = this.ch * s;
     // Zoomed in, only part of the screen is drawn, larger.
     const view = this.window();
     g.setTransform(this.zoom, 0, 0, this.zoom, -this.zoom * view.x * w, -this.zoom * view.y * h);
@@ -322,8 +341,9 @@ class Terminal {
     const lastColumn = Math.min(this.columns, Math.ceil(view.x + view.width));
     g.textBaseline = 'middle';
     g.textAlign = 'center';
-    const font = `${Math.round(19 * s)}px ${FONT}`;
-    const bold = `bold ${Math.round(19 * s)}px ${FONT}`;
+    const size = Math.round(19 * s * (this.ch / CELL_H));
+    const font = `${size}px ${FONT}`;
+    const bold = `bold ${size}px ${FONT}`;
     let current = '';
     for (let row = firstRow; row < lastRow; row++) {
       const y = Math.round(row * h);
@@ -525,7 +545,7 @@ function wrap(canvas) {
       + `<span class="group"><span class="label">Colour</span>${buttons(COLOURS, 'colours')}</span>`
       + '<span class="group"><span class="label">Zoom</span><button type="button" data-zoom="-1" aria-label="Zoom out">−</button>'
       + '<span class="zoom">1×</span><button type="button" data-zoom="1" aria-label="Zoom in">+</button></span>'
-      + `<span class="group"><span class="label">View</span>${buttons(VIEWS, 'view')}</span></span>`;
+      + `<span class="group"><span class="label">Quality</span>${buttons(QUALITIES.map(([label]) => label), 'quality')}</span></span>`;
   } else {
     bar.innerHTML = `<span class="name">Live // ${name}</span><span class="size"></span>`;
   }
