@@ -590,8 +590,8 @@ const SOUNDTRACK = {
   loopStart: 13.4, loopEnd: 333.6778, firstLoud: 574,
   hits: [4.6, 4.852, 5.663, 6.498, 7.214, 7.877, 8.807, 40.763, 52.648, 64.17, 83.685, 96.81, 108.25, 128.024, 142.836, 157.748, 173.266, 184.908, 204.116, 204.372, 219.683, 235.572, 254.057, 265.541, 265.8, 274.758, 290.28, 308.805, 318.591],
 };
-// Everything the page plays goes through one master volume, at half of full.
-const SOUND_VOLUME = 0.5;
+// Everything the page plays goes through one master volume, at 40% of full.
+const SOUND_VOLUME = 0.4;
 const Sound = {
   context: null,
   master: null,
@@ -660,7 +660,10 @@ const Sound = {
     if (!this.buffers.music || this.started) return;
     const now = this.context.currentTime;
     const gain = this.play(now, 0);
-    gain.gain.value = 0.7;
+    // The glitch rises in rather than starting at full level: slowly at first, then faster.
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(0.12, now + 0.6);
+    gain.gain.linearRampToValueAtTime(0.7, now + 1.5);
   },
   // The music on its own (sound turned on after the intro): the loop, fading in.
   music() {
