@@ -1186,24 +1186,8 @@ if (quoteBox) {
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
   const whileHidden = async () => { while (!visible) await wait(250); };
   const noise = (c) => (c === ' ' || c === '\n' ? c : NOISE[Math.floor(Math.random() * NOISE.length)]);
-  // The space is as tall as the longest quote needs, and a quote travels from just below the
-  // skulls, so it always starts and ends hidden behind them.
-  function fit() {
-    const keep = [shown.textContent, who.innerHTML];
-    let tallest = 0;
-    for (const quote of list) {
-      shown.textContent = quote.text;
-      who.innerHTML = quote.who;
-      tallest = Math.max(tallest, card.offsetHeight);
-    }
-    [shown.textContent, who.innerHTML] = keep;
-    quoteBox.style.setProperty('--quote-height', `${tallest + 40}px`);
-  }
   // Just far enough down that the whole quote is behind the skulls.
-  const travel = () => quoteBox.style.setProperty('--quote-travel', `${card.offsetHeight + 34}px`);
-  fit();
-  addEventListener('resize', fit);
-  document.fonts?.ready.then(fit);
+  const travel = () => quoteBox.style.setProperty('--quote-travel', `${card.offsetHeight + 30}px`);
   function breathe() {
     const chorus = TERMINALS.find((t) => t.canvas.dataset.name === 'chorus');
     if (chorus && chorus.handle !== null) chorus.exports.site_signal(chorus.handle, 3, 0, 0, 0, 0);
