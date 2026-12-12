@@ -153,31 +153,34 @@ trend-term = { git = "https://github.com/Toast-Knight/TRend" }</code></pre></div
   </main>
 
   <footer>
-    <!-- Rotating quotes. The first is shown first; the rest follow in a shuffled order. Add or
-         remove <li> lines freely: each needs a <q> (line breaks are kept) and a <cite>. -->
-    <figure class="quotes" aria-live="polite">
-      <blockquote class="quote-now"><p class="quote-text"></p><p class="quote-who"></p></blockquote>
-      <ol class="quote-list" hidden>
-        <li><q>We live our days to wander, and our wandering builds the days we live. We can build a better today... or Tomorrow.</q> <cite>Toast Dev</cite></li>
-        <li><q>If you have built castles in the air, your work need not be lost; that is where they should be. Now put the foundations under them.</q> <cite>Henry David Thoreau, <i>Walden</i> (1854)</cite></li>
-        <li><q>Great things are done by a series of small things brought together.</q> <cite>Vincent van Gogh, letter to his brother Theo (1882)</cite></li>
-        <li><q>When we build, let us think that we build for ever.</q> <cite>John Ruskin, <i>The Seven Lamps of Architecture</i> (1849)</cite></li>
-        <li><q>Fine art is that in which the hand, the head, and the heart of man go together.</q> <cite>John Ruskin, <i>The Two Paths</i> (1859)</cite></li>
-        <li><q>To exist is to change, to change is to mature, to mature is to go on creating oneself endlessly.</q> <cite>Henri Bergson, <i>Creative Evolution</i> (1907)</cite></li>
-        <li><q>And God saw every thing that he had made, and, behold, it was very good.</q> <cite>Genesis 1:31, King James Version</cite></li>
-        <li><q>The creation of a thousand forests is in one acorn.</q> <cite>Ralph Waldo Emerson, “History” (1841)</cite></li>
-        <li><q>I must Create a System, or be enslav&#x27;d by another Mans.</q> <cite>William Blake, <i>Jerusalem</i> (1804)</cite></li>
-        <li><q>Я вас любил: любовь ещё, быть может,
-В душе моей угасла не совсем;
-Но пусть она вас больше не тревожит;
-Я не хочу печалить вас ничем.
-Я вас любил безмолвно, безнадежно,
-То робостью, то ревностью томим;
-Я вас любил так искренно, так нежно,
-Как дай вам Бог любимой быть другим.</q> <cite>Alexander Pushkin, “Я вас любил” (“I Loved You”, 1829)</cite></li>
-      </ol>
-    </figure>
-    <canvas class="term" data-demo="8" data-name="chorus" data-rows="14" data-bare="1" tabindex="0" aria-label="A row of skulls drawn in characters, singing in turn and turning to look at the pointer. Click and they all scream."></canvas>
+    <!-- Quotes, in their own space above the skulls: each rises out of the skulls, stays a while,
+         then sinks back behind them. The first is shown first; the rest follow in a shuffled order.
+         Add or remove <li> lines freely: each needs a <q> (line breaks are kept) and a <cite>. -->
+    <div class="quote-stage">
+      <figure class="quotes" aria-live="polite">
+        <blockquote class="quote-now"><p class="quote-text"></p><p class="quote-who"></p></blockquote>
+        <ol class="quote-list" hidden>
+          <li><q>We live our days to wander, and our wandering builds the days we live. We can build a better today... or Tomorrow.</q> <cite>Toast Dev</cite></li>
+          <li><q>If you have built castles in the air, your work need not be lost; that is where they should be. Now put the foundations under them.</q> <cite>Henry David Thoreau, <i>Walden</i> (1854)</cite></li>
+          <li><q>Great things are done by a series of small things brought together.</q> <cite>Vincent van Gogh, letter to his brother Theo (1882)</cite></li>
+          <li><q>When we build, let us think that we build for ever.</q> <cite>John Ruskin, <i>The Seven Lamps of Architecture</i> (1849)</cite></li>
+          <li><q>Fine art is that in which the hand, the head, and the heart of man go together.</q> <cite>John Ruskin, <i>The Two Paths</i> (1859)</cite></li>
+          <li><q>To exist is to change, to change is to mature, to mature is to go on creating oneself endlessly.</q> <cite>Henri Bergson, <i>Creative Evolution</i> (1907)</cite></li>
+          <li><q>And God saw every thing that he had made, and, behold, it was very good.</q> <cite>Genesis 1:31, King James Version</cite></li>
+          <li><q>The creation of a thousand forests is in one acorn.</q> <cite>Ralph Waldo Emerson, “History” (1841)</cite></li>
+          <li><q>I must Create a System, or be enslav&#x27;d by another Mans.</q> <cite>William Blake, <i>Jerusalem</i> (1804)</cite></li>
+          <li><q>I loved you: and perhaps this love
+has not yet wholly died within my soul;
+but let it trouble you no more;
+I would not sadden you at all.
+I loved you wordlessly, past hope,
+now torn by shyness, now by jealousy;
+I loved you so sincerely, so tenderly,
+may God grant someone else will love you so.</q> <cite>Alexander Pushkin, “Я вас любил” (1829), translated from the Russian</cite></li>
+        </ol>
+      </figure>
+      <canvas class="term" data-demo="8" data-name="chorus" data-rows="14" data-bare="1" tabindex="0" aria-label="A row of skulls drawn in characters, singing in turn and turning to look at the pointer. Click and they all scream."></canvas>
+    </div>
     <p><button class="backdrop-switch" type="button">Background: on</button></p>
     <p class="sign">Toast <span>//</span> Knight</p>
     <p>TRend is open source under the Apache License 2.0. <a href="https://github.com/Toast-Knight/TRend">github.com/Toast-Knight/TRend</a></p>
