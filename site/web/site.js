@@ -364,16 +364,10 @@ function wrap(canvas) {
 }
 for (const canvas of document.querySelectorAll('canvas.term:not([data-backdrop])')) wrap(canvas);
 
-// The intro: TRend's own boot sequence over the page, which dissolves to show it. It plays once
-// a visit, and not at all for people who prefer less motion. A click, key or scroll skips it.
+// The intro: TRend's own boot sequence over the page, which dissolves to show it. It plays
+// every time the page opens, but not for people who prefer less motion. A click, key or scroll
+// skips it.
 const introCanvas = document.querySelector('canvas.term.intro');
-let seenIntro = false;
-try {
-  seenIntro = sessionStorage.getItem('trend-intro') === 'seen';
-  sessionStorage.setItem('trend-intro', 'seen');
-} catch (error) {
-  seenIntro = false;
-}
 function endIntro() {
   if (!introCanvas || !introCanvas.isConnected) return;
   const terminal = TERMINALS.find((t) => t.canvas === introCanvas);
@@ -383,7 +377,7 @@ function endIntro() {
   revealVisible();
 }
 if (introCanvas) {
-  if (seenIntro || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     introCanvas.remove();
   } else {
     document.documentElement.classList.add('intro-playing');
