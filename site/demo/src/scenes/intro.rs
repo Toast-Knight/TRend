@@ -4,14 +4,14 @@
 //! a time, while the skull shrinks and glides to where the skull at the top of the page sits, so
 //! one becomes the other. It lasts about 3.8 seconds; the page takes it away then.
 
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::PI;
 
 use trend::{Cell, CellFrame, Color};
 use trend_ui::{Ease, Ui};
 
 use super::Scene;
 use super::dots::{Dots, Texture, bayer, blank};
-use super::hero::brand;
+use super::hero::{REST_JAW, brand};
 use super::skull::{Pose, Skull, cell_glyph, grey, hash};
 use crate::Dyn;
 
@@ -59,9 +59,8 @@ fn write(frame: &mut CellFrame, columns: u16, x: i32, y: i32, text: &str, color:
 
 /// The pose the top skull starts in, so the hand-over does not jump.
 fn resting() -> Pose {
-    let talk = (0.35 * (TAU * 0.2).sin() + 0.25 * (TAU * 0.6).sin() + 0.1).max(0.0);
     Pose {
-        jaw: 0.02 + 0.2 * talk,
+        jaw: REST_JAW,
         ..Pose::default()
     }
 }
