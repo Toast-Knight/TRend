@@ -4,7 +4,39 @@ All notable changes to TRend are documented here.
 
 ## Unreleased
 
+## 0.1.2 - 2026-12-12
+
+A frame can now leave the terminal: as a picture, or as text a file can hold. Everything here
+adds to 0.1.1; nothing was removed or changed in meaning.
+
 ### Added
+
+- **Cells into pixels.** `trend::paint_cells` paints a frame of cells as a picture: blanks,
+  half blocks, quadrants, sextants, Braille dots, eighth blocks and shades as shapes, edge to
+  edge, with reverse, dim, underline and strikethrough honoured. Letters need a font, so they
+  are handed to a function you give; `trend_text::paint_cells` is the same call with the
+  letters drawn. `CellPaint` sets the cell size and what the terminal's default colours are.
+  A picture encoded by `HalfBlock`, `Quadrant`, `Sextant` or `Braille` and painted back at one
+  pixel a part is the same picture.
+- `trend::block_shape` and `shade_quarters`: which parts of a block character are lit. They
+  are the encoders' character tables read the other way.
+- **Cells as text.** `trend::plain_text` gives a frame as lines with no escape sequences, and
+  `trend::ansi_text` gives it with ANSI colour at the depth you name and no cursor movement:
+  every line sets its own colours and ends by restoring the terminal's, so it can be saved to
+  a file and shown with `cat`.
+- `trend::shown_cell` and `shown_cells`: a cell as a terminal of a given colour depth shows
+  it, which is the rule the presenter applies as it writes.
+- `trend::color::ansi256_rgb` and `ansi16_rgb` turn a palette number back into its colour, and
+  `trend::color::luminance` is public.
+
+### Fixed
+
+- In a browser (the `wasm32-unknown-unknown` target), `AnsiPresenter::render_at` and the
+  `Surface` methods ending in `_parallel` stopped the program: the first asked for a clock and
+  the others for threads, and a browser gives WebAssembly neither. `render_at` now reports
+  zero for its two times there, and the parallel methods do their bands one after another.
+
+### Applications
 
 - ExploreMinal has a fourth look, TRend, after the project's website: black, greys and white
   with cyan and pink, square boxes with their corners picked out, a halftone edge to the page
