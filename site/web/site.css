@@ -351,7 +351,14 @@ canvas.term.backdrop {
   pointer-events: none; cursor: auto; opacity: 0.22;
   -webkit-mask-image: none; mask-image: none;
 }
-.no-backdrop canvas.term.backdrop { display: none; }
+.no-backdrop canvas.term.backdrop, .no-backdrop canvas.term.drop { display: none; }
+
+/* Now and then a skull drops down the screen, over the background but under the page. */
+canvas.term.drop {
+  position: fixed; left: 0; top: 0; width: 100vw; z-index: -1;
+  pointer-events: none; cursor: auto; opacity: 0.6; background: transparent;
+  -webkit-mask-image: none; mask-image: none;
+}
 
 /* The intro, over everything: black until TRend draws it, then see-through where it has
    dissolved. */

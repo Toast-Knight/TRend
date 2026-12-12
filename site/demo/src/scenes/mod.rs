@@ -12,6 +12,7 @@ use crate::Dyn;
 mod cells;
 mod chorus;
 mod dots;
+mod drop;
 mod effects;
 mod hero;
 mod intro;
@@ -31,6 +32,11 @@ pub trait Scene {
     fn style(&self) -> Style {
         Style::HalfBlock
     }
+
+    /// Whether cells it leaves empty show the page behind, rather than the theme's black.
+    fn see_through(&self) -> bool {
+        false
+    }
 }
 
 /// The demos, by the number the page asks for.
@@ -46,10 +52,11 @@ pub enum SceneKind {
     Signal,
     Chorus,
     Intro,
+    Drop,
 }
 
 impl SceneKind {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Hero,
         Self::Cells,
         Self::Model,
@@ -60,6 +67,7 @@ impl SceneKind {
         Self::Signal,
         Self::Chorus,
         Self::Intro,
+        Self::Drop,
     ];
 
     /// The demo the page means by `number`: its place in [`Self::ALL`].
@@ -78,6 +86,7 @@ impl SceneKind {
             Self::Effects => Box::new(effects::Effects::default()),
             Self::Signal => Box::new(signal::Signal::new()),
             Self::Intro => Box::new(intro::Intro::new()),
+            Self::Drop => Box::new(drop::Drop::new()),
             Self::Chorus => Box::new(chorus::Chorus::new()),
         }
     }

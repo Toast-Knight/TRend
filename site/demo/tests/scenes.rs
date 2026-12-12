@@ -45,12 +45,21 @@ fn every_demo_draws_takes_input_and_resizes() {
                 });
             }
         }
-        let cells = host.frame(2.5);
-        assert!(
-            drawn(cells) > 100 * 32 / 2,
-            "{kind:?} drew {}",
-            drawn(cells)
-        );
+        // See-through scenes leave much of the screen to the page; the falling skull draws
+        // nothing until its first skull drops.
+        let (at, least) = match kind {
+            SceneKind::Hero | SceneKind::Intro => (2.5, 200),
+            SceneKind::Drop => (5.0, 50),
+            _ => (2.5, 100 * 32 / 2),
+        };
+        // Time moves on a frame at a time, as on the page.
+        let mut seconds = 2.0;
+        while seconds < at {
+            host.frame(seconds);
+            seconds += 1.0 / 30.0;
+        }
+        let cells = host.frame(at);
+        assert!(drawn(cells) > least, "{kind:?} drew {}", drawn(cells));
         host.resize(60, 20);
         assert_eq!(host.frame(2.6).len(), 60 * 20 * 4, "{kind:?}");
         assert_eq!(host.size(), (60, 20));
