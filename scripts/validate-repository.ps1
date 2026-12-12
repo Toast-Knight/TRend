@@ -43,7 +43,7 @@ try {
     }
 
     $documentation = Get-ChildItem -Recurse -File -Filter '*.md' |
-        Where-Object { $_.FullName -notmatch '[\\/](target|dist|Builds Organized|android-ndk-r27d)[\\/]' }
+        Where-Object { $_.FullName -notmatch '[\\/](target|dist|maintainer|Builds Organized|android-ndk-r27d)[\\/]' }
     $brokenLinks = @()
     foreach ($file in $documentation) {
         $text = Get-Content -Raw -LiteralPath $file.FullName

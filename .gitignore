@@ -32,6 +32,16 @@ Thumbs.db
 # Local AI maintainer instructions
 /AGENTS.md
 
-# Local-only applications built on the library. The repository is the library itself: the
-# core, the optional crates under adapters/, examples and tools.
-/apps/
+# Applications built on the library. Those in the repository are named here; any other folder
+# under apps/ is local and stays out of git.
+/apps/*
+!/apps/beat/
+!/apps/exploreminal/
+/apps/*/target/
+/apps/*/dist/
+
+# The website, as built by site/build.py
+/site/dist/
+
+# Local working notes
+/maintainer/

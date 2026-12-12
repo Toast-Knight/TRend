@@ -1,0 +1,1 @@
+powershell cargo run --release

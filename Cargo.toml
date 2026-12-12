@@ -25,6 +25,7 @@ members = [
 	"examples/external-renderer/host",
 	"examples/external-renderer/renderer",
 	"examples/first-render",
+	"site/demo",
 	"tools/python-tui-bridge",
 	"tools/test-viewer",
 	"tools/ui-lab",

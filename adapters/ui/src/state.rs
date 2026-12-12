@@ -1,7 +1,9 @@
 //! What the interface remembers between frames.
 
 use std::collections::HashMap;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Instant;
 
 use trend::{CellEncoder, Surface};
 use trend_term::{Event, Key, KeyState, Modifiers, MouseAction, MouseButton};
@@ -97,7 +99,8 @@ pub struct UiState {
     next_scale: Option<u32>,
     /// Whether Tab moves the keyboard between widgets.
     tab_focus: bool,
-    last_click: Option<(Instant, (u16, u16))>,
+    /// When ([`Self::now`]) and where the last single click was.
+    last_click: Option<(f32, (u16, u16))>,
     pub(crate) wheel: i32,
     pub(crate) focus: Option<u64>,
     /// The widgets that could take the keyboard last frame, in the order they were made.
@@ -119,7 +122,7 @@ pub struct UiState {
     theme: Option<Theme>,
     /// Each message with when it was shown, in the interface's seconds.
     pub(crate) toasts: Vec<(String, f32)>,
-    pub(crate) started: Instant,
+    pub(crate) started: Wall,
     /// A clock of the program's own, in place of the real one.
     clock: Option<f32>,
     /// How far along each named motion is.
@@ -189,7 +192,7 @@ impl UiState {
             copied: None,
             theme: None,
             toasts: Vec::new(),
-            started: Instant::now(),
+            started: Wall::start(),
             clock: None,
             motions: HashMap::new(),
             tweens: HashMap::new(),
@@ -233,9 +236,9 @@ impl UiState {
                     MouseAction::Up(MouseButton::Left) => {
                         if let Some(down) = self.held.take() {
                             self.click = Some((down, at));
-                            let now = Instant::now();
+                            let now = self.now();
                             self.double = self.last_click.is_some_and(|(when, place)| {
-                                place == at && now.duration_since(when) < DOUBLE_CLICK
+                                place == at && now - when < DOUBLE_CLICK.as_secs_f32()
                             });
                             // A third click starts over, so three quick clicks are not two
                             // double clicks.
@@ -350,8 +353,7 @@ impl UiState {
 
     /// Seconds since this was made, or what [`Self::set_clock`] last said.
     pub(crate) fn now(&self) -> f32 {
-        self.clock
-            .unwrap_or_else(|| self.started.elapsed().as_secs_f32())
+        self.clock.unwrap_or_else(|| self.started.seconds())
     }
 
     /// Sets the interface's clock by hand: from now on its time is `seconds`, until this is
@@ -444,5 +446,31 @@ impl UiState {
             .retain(|_, motion| std::mem::take(&mut motion.seen));
         self.tweens
             .retain(|_, tween| std::mem::take(&mut tween.seen));
+    }
+}
+
+/// The real clock, where a program can read one. WebAssembly in a browser has none that Rust
+/// can read on its own, so there it always says 0 and the interface's time is what
+/// [`UiState::set_clock`] last said: the page passes its own clock in each frame.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Wall {
+    #[cfg(not(target_arch = "wasm32"))]
+    started: Instant,
+}
+
+impl Wall {
+    pub(crate) fn start() -> Self {
+        Self {
+            #[cfg(not(target_arch = "wasm32"))]
+            started: Instant::now(),
+        }
+    }
+
+    /// Seconds since [`Self::start`]; always 0 where there is no clock to read.
+    pub(crate) fn seconds(&self) -> f32 {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self.started.elapsed().as_secs_f32();
+        #[cfg(target_arch = "wasm32")]
+        0.0
     }
 }

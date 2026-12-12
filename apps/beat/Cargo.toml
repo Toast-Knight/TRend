@@ -1,0 +1,34 @@
+[package]
+name = "trend-beat"
+version = "0.1.0"
+edition = "2024"
+description = "A small music visualizer in the terminal, drawn by TRend, with trend-ui's menus and motion to play with"
+license = "Apache-2.0"
+publish = false
+
+# Standalone: not a member of the TRend workspace this folder sits inside.
+[workspace]
+
+[dependencies]
+trend = { path = "../.." }
+trend-text = { path = "../../adapters/text" }
+trend-term = { path = "../../adapters/term" }
+trend-ui = { path = "../../adapters/ui" }
+trend-audio = { path = "../../adapters/audio" }
+# Reads the music: MP3, Ogg Vorbis, FLAC, WAV and AAC in MP4, in plain Rust.
+symphonia = { version = "0.5", default-features = false, features = ["mp3", "ogg", "vorbis", "flac", "wav", "pcm", "aac", "isomp4"] }
+
+[features]
+# Sound through the system's audio output (WASAPI on Windows, ALSA on Linux, Core Audio on macOS).
+# Without it (`--no-default-features`) the pictures still move to the music, silently.
+default = ["sound"]
+sound = ["trend-audio/device"]
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+opt-level = 3
+strip = "symbols"
+
+[profile.dev]
+opt-level = 1

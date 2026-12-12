@@ -1,0 +1,20 @@
+[package]
+name = "trend-site"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "The live demos on TRend's website: TRend built for WebAssembly, drawn into a page"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+# A WebAssembly module for the page, and a Rust library for the tests.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+trend = { path = "../.." }
+trend-3d = { path = "../../adapters/3d" }
+trend-text = { path = "../../adapters/text" }
+# Without their terminal parts: the page is the screen, and passes its own events in.
+trend-term = { path = "../../adapters/term", default-features = false }
+trend-ui = { path = "../../adapters/ui", default-features = false }

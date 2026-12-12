@@ -1,0 +1,545 @@
+/* TRend's website: a terminal after dark. Black, greys and white, built of characters, with
+   two colours that stand out (cyan and hot pink), all from the 256-colour palette. Square
+   edges, cut corners, scan lines and halftone dots. */
+
+@font-face {
+  font-family: "VT323";
+  src: url("fonts/vt323-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Chakra Petch";
+  src: url("fonts/chakra-petch-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Chakra Petch";
+  src: url("fonts/chakra-petch-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Chakra Petch";
+  src: url("fonts/chakra-petch-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Share Tech Mono";
+  src: url("fonts/share-tech-mono-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --bg: #000000;
+  --bg-raised: #121212;
+  --bg-code: #080808;
+  --line: #262626;
+  --line-bright: #4e4e4e;
+  --text: #e4e4e4;
+  --muted: #8a8a8a;
+  --dim: #585858;
+  /* The colours that stand out: 256-colour entries 81 and 197, and 220 now and then. */
+  --cyan: #5fd7ff;
+  --magenta: #ff005f;
+  --yellow: #ffd700;
+  --orange: #ff8700;
+  --mono: "Share Tech Mono", "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  --term: "VT323", "Share Tech Mono", Consolas, monospace;
+  /* The widest a demo gets. */
+  --live-max: 1440px;
+  --sans: "Chakra Petch", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; border-radius: 0 !important; }
+
+html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+body {
+  margin: 0;
+  color: var(--text);
+  font: 17px/1.6 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  background-color: var(--bg);
+}
+html, body { overflow-x: clip; }
+/* A dark halo behind the words, so the background never fights them. */
+main p, main h2, main h3, main li, .tag, footer p { text-shadow: 0 0 6px #000, 0 0 14px #000, 0 0 24px #000; }
+
+/* Halftone dots at the edges of the screen, over everything, like an old monitor. */
+body::before {
+  content: "";
+  position: fixed; inset: 0; z-index: 49; pointer-events: none;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.09) 1px, transparent 1.6px);
+  background-size: 6px 6px;
+  -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 55%, #000 100%);
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 55%, #000 100%);
+}
+
+/* Scan lines over everything, very faint. */
+body::after {
+  content: "";
+  position: fixed; inset: 0; z-index: 50; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 3px);
+  mix-blend-mode: multiply;
+}
+
+::selection { background: var(--cyan); color: #000; }
+
+a { color: var(--cyan); text-decoration: none; }
+a:hover { color: #fff; text-shadow: 0 0 8px rgba(95, 215, 255, 0.6); }
+
+code { font-family: var(--mono); font-size: 0.92em; color: #fff; }
+
+h2 {
+  font: 400 clamp(2.6rem, 6vw, 4.2rem)/0.95 var(--term); margin: 0 0 0.7rem;
+  text-transform: uppercase; letter-spacing: 0.04em; color: #fff;
+}
+h3 { font: 400 1.6rem/1.1 var(--term); margin: 0 0 0.35rem; text-transform: uppercase; letter-spacing: 0.06em; color: #fff; }
+
+/* A heading that tears now and then. */
+.glitch { position: relative; display: inline-block; }
+.glitch::before, .glitch::after {
+  content: attr(data-text);
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  overflow: hidden; pointer-events: none;
+}
+.glitch::before { color: var(--magenta); transform: translate(-2px, 0); clip-path: inset(0 0 60% 0); opacity: 0.8; animation: tear 4.2s infinite steps(1); }
+.glitch::after { color: var(--cyan); transform: translate(2px, 0); clip-path: inset(55% 0 0 0); opacity: 0.8; animation: tear 3.1s infinite reverse steps(1); }
+@keyframes tear {
+  0%, 86%, 100% { transform: translate(0, 0); clip-path: inset(0 0 100% 0); }
+  88% { transform: translate(-4px, 0); clip-path: inset(10% 0 55% 0); }
+  90% { transform: translate(4px, 0); clip-path: inset(60% 0 12% 0); }
+  92% { transform: translate(-2px, 0); clip-path: inset(30% 0 40% 0); }
+  94% { transform: translate(3px, 0); clip-path: inset(80% 0 2% 0); }
+}
+
+/* A small label over a section: [ 01 ] // CELLS. */
+.tag {
+  display: block; width: fit-content; margin-bottom: 0.6rem;
+  font: 0.85rem var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted);
+}
+.tag::before { content: "[ "; color: var(--dim); }
+.tag::after { content: " ]"; color: var(--dim); }
+.cursor::after { content: "_"; color: var(--cyan); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* The bar at the top. */
+.top {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 0.75rem clamp(1rem, 4vw, 3rem);
+  background: #000;
+}
+/* The bar fades into the page below it, without an edge. */
+.top::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 28px; pointer-events: none;
+  background: linear-gradient(#000, rgba(0, 0, 0, 0));
+}
+.brand { color: #fff; font: 400 1.9rem/1 var(--term); letter-spacing: 0.14em; text-transform: uppercase; }
+/* TRend's own colours, orange into yellow. */
+.brand { background: linear-gradient(90deg, var(--orange), var(--yellow)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.brand .mark { color: var(--orange); -webkit-text-fill-color: var(--orange); }
+.brand:hover { text-shadow: none; filter: brightness(1.2); }
+.top nav { display: flex; gap: clamp(0.8rem, 2vw, 1.6rem); flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+.top nav a { color: var(--muted); font: 0.9rem var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.top nav a::before { content: "/ "; color: var(--dim); }
+.top nav a:hover { color: #fff; }
+.top nav .github {
+  color: #fff;
+}
+.top nav .github::before { content: "> "; color: var(--magenta); }
+.top nav button.sound {
+  font: 0.9rem var(--mono); letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer;
+  color: var(--muted); background: none; border: 0; padding: 0;
+}
+.top nav button.sound::before { content: "♪ "; color: var(--orange); }
+.top nav button.sound:hover { color: #fff; }
+
+/* Before the intro, a prompt to click: browsers play sound only after one. */
+.gate {
+  position: fixed; inset: 0; z-index: 201; display: grid; place-content: center; gap: 0.6rem;
+  text-align: center; background: #000; cursor: pointer;
+}
+/* Hidden unless the page decided (in its head) that it is needed. */
+.gate { display: none; }
+.intro-gated .gate { display: grid; }
+.gate p { margin: 0; }
+.gate-name { font: 1.2rem var(--mono); letter-spacing: 0.4em; text-transform: uppercase; color: var(--muted); }
+.gate-name span { color: var(--orange); }
+.gate-go { font: 2.6rem var(--term); letter-spacing: 0.2em; text-transform: uppercase; color: #fff; animation: blink 1.2s steps(1) infinite; }
+.gate-note { font: 0.85rem var(--mono); letter-spacing: 0.12em; color: var(--dim); }
+.intro-playing body { overflow: hidden; }
+
+/* When the music glitches, the page jolts for a moment. */
+.glitching main { animation: jolt 0.24s steps(3) 1; }
+@keyframes jolt {
+  0% { transform: translateX(3px); filter: contrast(1.3); }
+  50% { transform: translateX(-2px); }
+  100% { transform: none; filter: none; }
+}
+.top nav .github:hover { color: var(--cyan); text-shadow: none; }
+
+main { width: min(1180px, 100% - 7rem); margin: 0 auto; }
+
+/* Words that scroll for ever up the left edge and down the right. */
+.rail {
+  position: fixed; top: 0; bottom: 0; z-index: 5; width: 2.6rem;
+  overflow: hidden; pointer-events: none;
+  display: flex; justify-content: center; align-items: flex-start;
+}
+.rail.left { left: 0; }
+.rail.right { right: 0; }
+.rail span {
+  flex: none; height: max-content;
+  writing-mode: vertical-rl; white-space: nowrap;
+  font: 0.95rem var(--mono); letter-spacing: 0.45em; text-transform: uppercase;
+  color: #3a3a3a;
+  animation: rail-up 150s linear infinite;
+}
+.rail.right span { animation-name: rail-down; transform: rotate(180deg); }
+.rail span b { color: var(--cyan); font-weight: 400; opacity: 0.7; }
+.rail.right span b { color: var(--magenta); }
+@keyframes rail-up { from { translate: 0 0; } to { translate: 0 -50%; } }
+@keyframes rail-down { from { translate: 0 -50%; } to { translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .rail span { animation: none; } }
+
+/* A live terminal: the whole width of the screen, black on black, so it has no edges. A line
+   of small text above says what it is. */
+.live {
+  position: relative;
+  /* Wide, but never so wide that the widgets stretch: centred, at most --live-max. */
+  width: min(100vw, var(--live-max)); margin-left: calc(50% - min(50vw, var(--live-max) / 2));
+}
+.live-bar {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap;
+  padding: 0.3rem clamp(1rem, 4vw, 3rem) 0.4rem;
+  background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.88) 6%, rgba(0, 0, 0, 0.88) 94%, transparent);
+  font: 0.78rem var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim);
+}
+.live-bar .name { color: #b4b4b4; }
+.live-bar .size { color: var(--muted); }
+.live-bar .name::before { content: "● "; color: var(--magenta); animation: blink 1.2s steps(1) infinite; }
+.live-bar .state { color: var(--dim); margin-right: auto; }
+.console.active .live-bar .state { color: var(--cyan); }
+.live-bar .controls { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; align-items: baseline; }
+.live-bar .group { display: inline-flex; gap: 0.15rem; align-items: baseline; }
+.live-bar .label { color: var(--dim); margin-right: 0.35rem; }
+.live-bar .group button {
+  font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer;
+  color: var(--muted); background: none; border: 0; padding: 0.1rem 0.3rem;
+}
+.live-bar .group button:hover { color: #fff; }
+.live-bar .group button[aria-pressed="true"] { color: #000; background: var(--cyan); }
+.live-bar .zoom { color: #fff; min-width: 2ch; text-align: center; }
+
+/* A console's screen: the demo, a boot log over it until it has started, and a prompt to
+   click it until it takes input. */
+.live .screen { position: relative; }
+.console:not(.active) canvas.term { cursor: pointer; }
+.boot {
+  position: absolute; inset: 0; z-index: 3; margin: 0; overflow: hidden;
+  padding: 1.2rem clamp(1.2rem, 4vw, 3rem);
+  background: #000; color: #a8a8a8;
+  font: 1.02rem/1.55 var(--mono); letter-spacing: 0.04em; white-space: pre;
+}
+.boot.done { animation: boot-out 0.5s steps(8, end) forwards; }
+@keyframes boot-out {
+  0% { clip-path: inset(0 0 0 0); filter: brightness(1.8); }
+  100% { clip-path: inset(100% 0 0 0); filter: none; }
+}
+.hint {
+  position: absolute; left: 50%; bottom: 1.2rem; z-index: 2; transform: translateX(-50%);
+  padding: 0.15rem 0.7rem; pointer-events: none;
+  font: 1.35rem var(--term); letter-spacing: 0.22em; text-transform: uppercase; color: #fff;
+  background: rgba(0, 0, 0, 0.85); box-shadow: 0 0 22px 16px rgba(0, 0, 0, 0.85);
+  opacity: 0; transition: opacity 0.2s;
+}
+.console.booted:not(.active) .hint { opacity: 1; animation: hint-blink 1.8s steps(1) infinite; }
+@keyframes hint-blink { 70% { color: var(--cyan); } }
+.live.bare .live-bar { display: none; }
+/* Clear of the words running down the sides. */
+@media (min-width: 901px) and (max-width: 1500px) { .live { padding-inline: 2.6rem; } }
+canvas.term {
+  display: block;
+  width: 100%;
+  background: #000;
+  /* Soft sides, so a demo melts into the page rather than ending at a line. */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  outline: none;
+  touch-action: none;
+  cursor: crosshair;
+}
+.demo { position: relative; }
+.loading, .demo.failed::after {
+  position: absolute; left: 0; right: 0; top: 2rem; height: 120px;
+  display: grid; place-items: center;
+  color: var(--text); font: 1.4rem var(--term); letter-spacing: 0.15em; text-transform: uppercase;
+  pointer-events: none;
+}
+.live-page .loading { display: none; }
+.demo.failed::after { content: "// signal lost: the live demo could not start in this browser"; color: var(--magenta); }
+
+/* The top of the page. */
+section.demo.hero { margin: 0; padding-top: clamp(1.2rem, 3vw, 2.2rem); }
+/* The top: see-through, with a dark glow only behind the skull, partly see-through too. */
+.hero canvas.term { position: relative; z-index: 1; background: transparent; }
+.hero .live::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: radial-gradient(ellipse 30% 58% at 50% 46%, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.55) 55%, transparent 100%);
+}
+@media (min-width: 900px) {
+  .hero .live::before {
+    background: radial-gradient(ellipse 22% 56% at 31% 54%, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.55) 55%, transparent 100%);
+  }
+}
+.hero-text { max-width: 820px; margin: 2rem auto 0; text-align: center; }
+.kicker { font: 0.85rem var(--mono); letter-spacing: 0.3em; text-transform: uppercase; color: var(--magenta); margin: 0 0 0.8rem; }
+.lead { font-size: clamp(1.1rem, 2vw, 1.35rem); margin: 0 0 0.9rem; font-weight: 600; color: #fff; }
+.note { color: var(--muted); margin: 0 0 1.6rem; }
+.note strong { color: #fff; font-weight: 600; background: var(--magenta); padding: 0 0.3em; }
+.actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+.button {
+  display: inline-block; padding: 0.3rem 0;
+  font: 400 1.7rem/1 var(--term); letter-spacing: 0.12em; text-transform: uppercase;
+  color: #fff; background: none;
+}
+.button::before { content: "> "; color: var(--dim); }
+.button::after { content: "_"; color: transparent; }
+.button:hover { color: #fff; text-shadow: none; }
+.button:hover::after { color: currentColor; animation: blink 1s steps(1) infinite; }
+.button.primary { color: var(--cyan); }
+.button.primary::before { color: var(--magenta); }
+.actions { gap: 2.4rem; }
+.facts { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 1.4rem; padding: 0; margin: 1.8rem 0 0; }
+.facts li { font: 0.8rem var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.facts li + li::before { content: "// "; color: var(--dim); margin-left: -0.9rem; }
+
+.features {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 2.2rem 2.6rem;
+  margin: clamp(3rem, 8vw, 6rem) 0;
+  counter-reset: feature;
+}
+.features article { counter-increment: feature; }
+.features article::before {
+  content: "0" counter(feature) " //";
+  display: block; margin-bottom: 0.3rem;
+  font: 0.8rem var(--mono); color: var(--magenta); letter-spacing: 0.14em;
+}
+.features h3 { color: #fff; }
+.features p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+
+section.demo { margin: clamp(4rem, 9vw, 7rem) 0; }
+section.demo .copy { max-width: 780px; margin-bottom: 1.6rem; }
+section.demo .copy p { color: #b4b4b4; margin: 0; }
+
+/* Behind each block of words, a dark backing that fades out at its edges, so the background
+   never shows through the text. It sits over the background and under the words. */
+main section .copy, .features, .apps, .start, .hero-text { position: relative; }
+main section .copy::before, .features::before, .apps::before, .start::before, .hero-text::before {
+  content: ""; position: absolute; inset: -0.6rem -1.4rem; z-index: -1; pointer-events: none;
+  background: rgba(0, 0, 0, 0.86);
+  box-shadow: 0 0 46px 34px rgba(0, 0, 0, 0.86);
+}
+
+/* Code: plain text under a line saying where it is from. */
+.code { margin-top: 1.4rem; }
+.code-head {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+  padding: 0 0 0.4rem;
+  font: 0.8rem var(--mono); letter-spacing: 0.06em; color: var(--dim);
+}
+.code-head span::before { content: "// "; color: var(--magenta); }
+.code-head a { color: var(--dim); }
+.code-head a:hover { color: var(--cyan); }
+.code pre {
+  margin: 0; padding: 1rem 1.3rem; overflow-x: auto;
+  border-left: 1px solid var(--line-bright);
+  /* A dark backing that fades out at its edges instead of ending in a box. */
+  background: rgba(3, 3, 3, 0.94);
+  box-shadow: 0 0 28px 14px rgba(3, 3, 3, 0.9);
+}
+.code pre code { background: none; border: 0; padding: 0; font-size: 1.02rem; line-height: 1.6; color: #d0d0d0; }
+button.copy {
+  font: 1.15rem/1 var(--term); letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--cyan); background: rgba(95, 215, 255, 0.08);
+  border: 1px solid rgba(95, 215, 255, 0.55);
+  padding: 0.25rem 0.8rem; cursor: pointer;
+}
+button.copy::before { content: "⧉ "; }
+button.copy:hover { color: #000; background: var(--cyan); border-color: var(--cyan); }
+
+.k { color: var(--magenta); }
+.s { color: #a8a8a8; }
+.c { color: #767676; font-style: italic; }
+.n { color: var(--yellow); }
+.t { color: var(--cyan); }
+.m { color: #ffffff; }
+.f { color: #ffffff; }
+
+/* Apps. */
+.apps { margin: clamp(4rem, 9vw, 7rem) 0; }
+.apps > p { color: var(--muted); max-width: 780px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 3rem 2.6rem; margin-top: 2rem; }
+.cards article { display: flex; flex-direction: column; }
+.cards img {
+  width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; object-position: left top;
+  display: block; background: #000;
+  filter: grayscale(1) contrast(1.25) brightness(0.9);
+  transition: filter 0.3s;
+  -webkit-mask-image: linear-gradient(#000 70%, transparent);
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+.cards article:hover img { filter: none; }
+.cards h3 { margin: 0.4rem 0 0.3rem; color: #fff; }
+.cards p { margin: 0 0 0.8rem; color: var(--muted); font-size: 0.95rem; flex: 1; }
+.cards a { font: 0.85rem var(--mono); letter-spacing: 0.08em; }
+.cards a::before { content: "> "; color: var(--magenta); }
+
+.start { margin: clamp(4rem, 9vw, 7rem) 0; max-width: 940px; }
+.start > p { color: var(--muted); }
+
+footer {
+  padding: 2rem clamp(1rem, 4vw, 3rem) 3rem;
+  text-align: center; color: var(--muted);
+  font: 0.9rem var(--mono); letter-spacing: 0.06em;
+}
+footer p { margin: 0.35rem 0; }
+/* The quotes' own space: solid black so nothing behind shows through, sitting on the row of
+   skulls. A quote rises out from behind the skulls and sinks back behind them; the skulls are
+   drawn on top, and the stage hides whatever has sunk below them. */
+footer .quote-stage { position: relative; overflow: hidden; margin-top: 2rem; }
+footer .quote-stage .live { position: relative; z-index: 2; }
+footer .quotes {
+  position: relative; z-index: 1; margin: 0 auto; max-width: 62rem; min-height: 15.5rem;
+  display: flex; align-items: flex-end; justify-content: center;
+}
+/* A see-through dark box behind each quote, moving with it. */
+footer .quote-now {
+  margin: 0 0 1.2rem; padding: 1.1rem clamp(1rem, 3vw, 2.2rem) 1rem; will-change: transform;
+  background: rgba(6, 6, 6, 0.62); border: 1px solid rgba(255, 255, 255, 0.07);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+}
+footer .quote-now.down { visibility: hidden; }
+footer .quote-text {
+  margin: 0; color: #f2f2f2; white-space: pre-line; text-wrap: balance;
+  font: 400 clamp(1.4rem, 2.3vw, 2.05rem)/1.32 var(--term), "Courier New", monospace; letter-spacing: 0.02em;
+  text-shadow: 0 0 2px #000, 0 0 10px #000;
+}
+footer .quote-text::before { content: "“"; color: var(--orange); }
+footer .quote-text::after { content: "”"; color: var(--orange); }
+footer .quote-text:empty::before, footer .quote-text:empty::after { content: ""; }
+footer .quote-who {
+  margin: 0.9rem 0 0; color: var(--muted); font: 0.84rem/1.5 var(--mono); letter-spacing: 0.12em;
+  text-transform: uppercase; min-height: 1.3em;
+}
+footer .quote-who::before { content: "// "; color: var(--magenta); }
+footer .quote-who:empty::before { content: ""; }
+footer .quote-now.rising { animation: quote-rise 1.5s cubic-bezier(0.16, 0.9, 0.3, 1) both; }
+footer .quote-now.sinking { animation: quote-sink 1.2s cubic-bezier(0.6, 0, 0.85, 0.4) both; }
+footer .quote-now.down { transform: translateY(var(--quote-travel, 22rem)); }
+@media (max-width: 700px) { footer .quotes { min-height: 19rem; } }
+@keyframes quote-rise {
+  from { transform: translateY(var(--quote-travel, 22rem)); filter: brightness(2.2); }
+  70% { filter: none; }
+  to { transform: none; }
+}
+@keyframes quote-sink { from { transform: none; } to { transform: translateY(var(--quote-travel, 22rem)); } }
+@media (prefers-reduced-motion: reduce) {
+  footer .quote-now.rising, footer .quote-now.sinking { animation-duration: 0.01s; }
+}
+footer .live { margin-bottom: 1.4rem; }
+footer button.backdrop-switch {
+  font: 0.78rem var(--mono); letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer;
+  color: var(--cyan); background: none; border: 0; padding: 0;
+}
+footer button.backdrop-switch::before { content: "> "; color: var(--dim); }
+footer button.backdrop-switch:hover { color: #fff; }
+
+/* The background: skulls bouncing behind the whole page, dim, and out of the pointer's way. */
+canvas.term.backdrop {
+  position: fixed; left: 0; top: 0; width: 100vw; z-index: -1;
+  pointer-events: none; cursor: auto; opacity: 0.22;
+  /* Fainter in the middle of the screen, where the reading happens. */
+  -webkit-mask-image: radial-gradient(ellipse 55% 65% at 50% 50%, rgba(0, 0, 0, 0.35), #000 100%);
+  mask-image: radial-gradient(ellipse 55% 65% at 50% 50%, rgba(0, 0, 0, 0.35), #000 100%);
+}
+.no-backdrop canvas.term.backdrop, .no-backdrop canvas.term.drop { display: none; }
+
+/* Now and then a skull drops down the screen, over the background but under the page. */
+canvas.term.drop {
+  position: fixed; left: 0; top: 0; width: 100vw; z-index: -1;
+  pointer-events: none; cursor: auto; opacity: 0.6; background: transparent;
+  -webkit-mask-image: none; mask-image: none;
+}
+
+/* The intro, over everything: black until TRend draws it, then see-through where it has
+   dissolved. */
+canvas.term.intro {
+  position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 200;
+  background: #000; pointer-events: none; cursor: auto;
+  -webkit-mask-image: none; mask-image: none;
+}
+
+/* Coming in as they are scrolled to: a stepped wipe from the left with a jolt and a flash, and
+   demos and code scanning in from the top. Hidden only when JavaScript will show them. */
+@media (prefers-reduced-motion: no-preference) {
+  .js :is(.hero-text > *, .features article, main section .copy > *, main section:not(.hero) .live,
+    .code, .apps > :not(.cards), .cards article, .start > *, footer > *):not(.in) {
+    opacity: 0;
+  }
+  .reveal.in { animation: wipe-in 0.55s steps(9, end) both; }
+  .live.reveal.in, .code.reveal.in { animation: scan-in 0.8s steps(14, end) both; }
+}
+@keyframes wipe-in {
+  0% { opacity: 1; clip-path: inset(0 100% 0 0); transform: translateX(-10px); filter: brightness(2.4); }
+  35% { transform: translateX(4px); }
+  60% { transform: translateX(-2px); filter: brightness(1.4); }
+  100% { opacity: 1; clip-path: inset(0 0 0 0); transform: none; filter: none; }
+}
+@keyframes scan-in {
+  0% { opacity: 1; clip-path: inset(0 0 100% 0); filter: brightness(2.2); }
+  100% { opacity: 1; clip-path: inset(0 0 0 0); filter: none; }
+}
+footer .sign { color: #fff; font: 400 2rem var(--term); letter-spacing: 0.35em; text-transform: uppercase; }
+footer .sign span { color: var(--magenta); }
+footer .small { font-size: 0.8rem; }
+
+@media (max-width: 900px) {
+  .rail { display: none; }
+  main { width: min(1180px, 100% - 2rem); }
+}
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  .top nav a:not(.github) { display: none; }
+}
+
+/* Pixel-art things in the margins, on screens wide enough to have margins. */
+main > section { position: relative; }
+.critter {
+  position: absolute; z-index: 2; display: none; cursor: pointer;
+  image-rendering: pixelated; image-rendering: crisp-edges;
+  /* Hidden by transparency, not clipping, so the page can still tell when it is in view. */
+  opacity: 0;
+}
+.critter.left { right: calc(100% + 1.6rem); }
+.critter.right { left: calc(100% + 1.6rem); }
+@media (min-width: 1360px) { .critter { display: block; } }
+.critter.awake { opacity: 1; animation: pixel-in 0.6s steps(6, end) both, bob 1.6s steps(2) 0.6s infinite; }
+.critter.awake:hover { animation: wiggle 0.36s steps(3) infinite; filter: brightness(1.3) drop-shadow(0 0 6px rgba(255, 255, 255, 0.35)); }
+.critter.gone { visibility: hidden; }
+@keyframes pixel-in { from { clip-path: inset(0 0 100% 0); filter: brightness(2.5); } to { clip-path: inset(0 0 0 0); filter: none; } }
+@keyframes bob { 50% { transform: translateY(-4px); } }
+@keyframes wiggle { 0% { transform: rotate(-9deg) scale(1.12); } 50% { transform: rotate(8deg) scale(1.12); } 100% { transform: rotate(-4deg) scale(1.12); } }
+canvas.crumbs { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 60; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .critter.awake, .critter.awake:hover { animation: none; }
+}

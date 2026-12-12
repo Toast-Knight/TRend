@@ -559,6 +559,18 @@ impl<E: CellEncoder> Ui<'_, E> {
                 style.foreground = mix(ground, style.foreground, part);
                 Op::Text { x, y, text, style }
             }
+            Op::Cells(rect, mut cells) => {
+                // Row by row, as their see-through cells took the colour behind each row.
+                let across = usize::from(rect.width).max(1);
+                for (line, row) in cells.chunks_mut(across).enumerate() {
+                    let under = self.under(rect.x, rect.y + line as u16);
+                    for cell in row {
+                        cell.background = mix(under, cell.background, part);
+                        cell.foreground = mix(under, cell.foreground, part);
+                    }
+                }
+                Op::Cells(rect, cells)
+            }
             picture @ Op::Picture(_) => picture,
         }
     }

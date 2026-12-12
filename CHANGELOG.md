@@ -12,6 +12,21 @@ All notable changes to TRend are documented here.
 
 ### Added
 
+- **The website** (`site/`), published on GitHub Pages by `.github/workflows/pages.yml`: live
+  demos that are TRend itself built for WebAssembly (`trend-site`), drawing encoders side by
+  side, a 3D viewer, the interface kit, its motion, scaled text and pixel effects into a page,
+  each with the code that draws it taken from the demo's source when the site is built.
+- **Two applications in `apps/`**: ExploreMinal, a file explorer, and TRend Beat, a music
+  visualizer. Each is a workspace of its own; a CI job lints and tests both on Linux and
+  Windows.
+- `trend-term` has a `terminal` feature, on by default, for `Session` and `FrameClock`. Without
+  it the crate is only its event and option types and does not need `crossterm`, so it builds
+  for WebAssembly.
+- `trend-ui` has a `terminal` feature, on by default, for `App`. Without it the kit draws into
+  any `Surface` and takes events from its host. It reads no clock where there is none (in
+  WebAssembly the host gives it the time with `UiState::set_clock`), and a double click is
+  timed by the interface's clock.
+
 - **`trend-ui`, a new optional crate under `adapters/ui`: an interface kit.** Every frame the
   program says what is on the screen, and each widget says at once what the person did with
   it. Layout is rectangles of cells (`Rect`, `Size`) that are split and cut. The widgets are
@@ -48,6 +63,17 @@ All notable changes to TRend are documented here.
   still heard keys and the mouse while the dialog was up. A press on nothing that takes the
   keyboard now takes it away from the widget that had it. `Ui::take_key_anywhere` takes a key
   whatever is open. `UiState::has_overlay` is no longer a `const fn`.
+- **`trend-text` reads `.otf` fonts.** PostScript outlines from a `CFF ` table are read: Type 2
+  charstrings with local and global subroutines, the flex operators, and CID-keyed fonts' per-glyph
+  private dictionaries; hints are skipped. Their cubic curves are drawn by the same rasterizer.
+  `Font::from_ttf` takes `.otf` files now; only variable fonts (`CFF2`) are refused, with
+  `FontError::CffOutlines`.
+- **`Ui::cells` in `trend-ui`: cells a program encoded itself, in the kit's layers.** A
+  program that renders some of its pictures with an encoder of its own (icons, thumbnails, a
+  video frame) places the cells with `Ui::cells`. They are cut, scrolled and faded like
+  everything else, and a menu or dialog opened later lies over them. Cells left with the
+  terminal's default colour, as an encoder leaves where a picture is see-through, take the
+  colour behind them, row by row. In a scaled interface only their colours show.
 - **Motion in `trend-ui`.** `Ui::animated` and `Ui::entering` make what is drawn inside them
   slide in from a side, fade up from what is behind, or both; `Motion::bounce` lands with an
   overshoot (past the end, back out short of it, past it once more by less, then onto it),
@@ -154,15 +180,13 @@ All notable changes to TRend are documented here.
 
 - `trend-image`: the `webp-spike` feature alias, `decode_webp_spike` and the `webp_spike`
   example are gone; the `webp` feature and `decode_webp` are what they pointed to.
-- Comments, test headers and the API guide describe behaviour instead of naming internal
-  milestones; the finished roadmap is filed under `docs/history/`.
 - `NOTICE` names the same copyright holder as `LICENSE`.
 
 ### Removed and changed before the first release (breaking)
 
 - Core: removed the `experimental` module (`ExperimentalGlyphRenderer`, `ExperimentalGlyphSet`,
-  `ExperimentalGlyphOptions`, `glyph_coverage`). The glyph matcher failed acceptance in real
-  terminals and nothing used it; the quadrant, sextant and Braille encoders cover what it tried
+  `ExperimentalGlyphOptions`, `glyph_coverage`). The glyph matcher did not look good enough in
+  real terminals and nothing used it; the quadrant, sextant and Braille encoders cover what it tried
   to do. Its `fidelity_baseline` example and `tools/fidelity-font-validation.ps1` went with it.
   The core is about 1,060 lines smaller.
 - Core: removed `BoundedQueue` (the `queue` module). Nothing in the workspace used it, and
@@ -182,8 +206,7 @@ All notable changes to TRend are documented here.
 
 - The README is rewritten for people using the library: what each crate gives and what it
   depends on, the two ways through the core, the cell encoders, requirements and examples.
-- Records of how the project got here moved to `docs/history/`, design proposals to
-  `docs/design/`, and `docs/README.md` indexes everything. The architecture, usage,
+- Design proposals moved to `docs/design/`, and `docs/README.md` indexes everything. The architecture, usage,
   getting-started and API pages no longer describe removed or outdated behavior.
 - The library crates carry `keywords` and `categories` for a later crates.io release;
   publishing stays disabled.
@@ -216,7 +239,7 @@ All notable changes to TRend are documented here.
     based materials, image-based lighting and sky boxes, fog, orbit and first-person cameras.
   - `trend-text`: dependency-free scaled text drawn as pixels: a built-in pixel font and a
     TrueType rasterizer.
-- Added the M1 rendering pipeline alongside the existing renderer:
+- Added a staged rendering pipeline alongside the existing renderer:
   `PixelBuffer`, `RasterSpec`/`SubcellGrid`/`CellAspect`, `ImageSource`, the
   `CellEncoder` trait with `HalfBlock` and `Quadrant` encoders, and
   `CellView`/`CellViewMut`. Existing APIs and output are unchanged.
@@ -224,7 +247,7 @@ All notable changes to TRend are documented here.
   a 2,880-case differential test proving the half-block pipeline matches
   `Renderer` cell for cell, and Quadrant geometry tests.
 - Added the `procedural_source` and `render_benchmark` examples.
-- M2a: borrowed-frame layouts (`PixelLayout`, `PixelFormat::Bgra8`,
+- Borrowed-frame layouts (`PixelLayout`, `PixelFormat::Bgra8`,
   `RowOrder`, `AlphaMode`) read through `PixelFrameView::rgba`; zero-copy
   encoding of exact-size frames (`RasterSpec::matches`); strided and
   sub-rectangle views (`PixelViewMut`, `PixelFrameView::sub`,
@@ -232,96 +255,95 @@ All notable changes to TRend are documented here.
   region mapping on `RasterSpec`. Existing output is unchanged.
 - `PixelFormat`, `FrameError`, `GeometryError`, `RenderError`, and
   `EncodeError` are now `#[non_exhaustive]`.
-- M2b: `Renderer` is now a facade over the pipeline's geometry, sampling,
+- `Renderer` is now a facade over the pipeline's geometry, sampling,
   dither, and half-block rule, streamed row by row with no pixel buffer; its
   cells, bytes, cancellation, and allocation behavior are unchanged.
   `calculate_transformed` delegates to `calculate_for_spec`. Added
   `ImageSource::render_region` (regions and row bands),
   `CellViewMut::from_slice`, and `RenderError::Region`.
-- M3: `Density` encoder (`DensityRamp::{Ascii, Shades}`, optional color) and
+- `Density` encoder (`DensityRamp::{Ascii, Shades}`, optional color) and
   encoder metadata (`CellEncoder::requirements`, `EncoderRequirements`,
   `GlyphRepertoire`, `ColorUse`, `supported_by`). In monochrome mode, the
   presenter now writes colorless cells with their own glyph instead of a
   blank.
-- M3: `dither::ordered_4x4_region` dithers regions and row bands with global
+- `dither::ordered_4x4_region` dithers regions and row bands with global
   coordinates. Added `PixelViewMut::reborrow` and `CellViewMut::reborrow`.
-- M3 performance, with byte-identical output: ANSI serialization 3.5–4.6×
+- Performance, with byte-identical output: ANSI serialization 3.5–4.6×
   faster; unchanged-frame diffing about 20% faster; Nearest sampling about 2×
   faster; exact Bilinear axis math without `i128` division.
 - Added `examples/workload_benchmark.rs` and `docs/benchmarks.md`.
-- M4: `Surface`, a convenience owner of encoder, spec, pixel buffer, cells,
+- `Surface`, a convenience owner of encoder, spec, pixel buffer, cells,
   and presenter, with `draw`, `encode_from` (exact size, zero-copy),
   `encode_image`, damage-driven `encode_region`/`encode_image_region`, and
   `present`/`present_region` to any `io::Write`. It is allocation-free after
   warm-up and produces the same cells and bytes as the manual steps.
-- M4: opt-in presenter output (`OutputOptions`: synchronized updates, combined
+- Opt-in presenter output (`OutputOptions`: synchronized updates, combined
   color sequences), `PresentStats` via `last_stats`, `present_view_at`,
   `present_region_at`, and `invalidate`. Default output is byte-identical.
-- M4: input and damage mapping: `RasterSpec::cell_at`/`cell_pixels`,
+- Input and damage mapping: `RasterSpec::cell_at`/`cell_pixels`,
   `ImageSource::mapping` returning `SourceMapping` (`to_source`,
   `cell_to_source`, `content`, `source_damage`), and
   `Surface::cell_at_terminal`.
-- M4: `CellEncoder` is implemented for `&T` and `Box<T>`; added
+- `CellEncoder` is implemented for `&T` and `Box<T>`; added
   `RenderError::Encode`. `procedural_source` now uses `Surface` (same
   output); added `examples/surface_demo.rs`.
-- M5: `Quadrant` encodes 3–4× faster with identical cells (exact subset-sum
+- `Quadrant` encodes 3–4× faster with identical cells (exact subset-sum
   fitting), and every block encoder reads straight RGBA rows directly.
-- M5: `Sextant` (2×3, Unicode 13 sextant mosaics) and `Braille` (2×4)
+- `Sextant` (2×3, Unicode 13 sextant mosaics) and `Braille` (2×4)
   encoders on a shared fast two-color fitter, with
   `GlyphRepertoire::{Sextants, Braille}` and
   `SubcellGrid::{SEXTANT, BRAILLE}`.
-- M5: composition and text overlays. `compose::blend_over` does exactly
+- Composition and text overlays. `compose::blend_over` does exactly
   rounded straight-alpha compositing from any layout. `text::put_str` with
   `TextStyle`/`TextBackground` draws text into cells. `CellViewMut::fill`,
   `Surface::cells_mut`, and `Surface::encode_from_region` round them out.
-- M5: the presenter writes `Cell::attributes` (`Cell::BOLD`, `DIM`, `ITALIC`,
+- The presenter writes `Cell::attributes` (`Cell::BOLD`, `DIM`, `ITALIC`,
   `UNDERLINE`, `BLINK`, `REVERSE`, `STRIKETHROUGH`), which it previously
   ignored; `PresentStats::attribute_sequences`. Output for cells without
   attributes is unchanged.
-- M5: `OutputOptions::compact_indexed_colors` skips color sequences that
+- `OutputOptions::compact_indexed_colors` skips color sequences that
   select the palette entry already set. The screen is identical, and 256-
   and 16-color output shrinks 3–5× on smooth images. Opt-in; the default
   bytes are unchanged.
-- M5: `examples/hud_3d.rs` (software 3D with a blended sprite and text
+- `examples/hud_3d.rs` (software 3D with a blended sprite and text
   panel), `docs/readback-recipes.md` (wgpu, OpenGL, CEF), and recorded
   encoder goldens (`tests/golden_encoders.rs`).
-- M6 performance, with byte-identical output and no new allocations:
+- Performance, with byte-identical output and no new allocations:
   Bilinear resampling computes the vertical axis once per row and blends
   opaque pixels directly (about 2.4× faster); encoders and `blend_over` read
   borrowed rows through per-layout decoders instead of per-pixel `rgba`
   (HalfBlock and Density encode about 5× faster; BGRA, bottom-up,
   premultiplied readbacks 25–61% faster per frame); unpremultiplying skips
   the division for opaque pixels. Video frames cost 33–67% less TRend time.
-- M6: `compact_indexed_colors` in 16-color mode writes sequences from the
+- `compact_indexed_colors` in 16-color mode writes sequences from the
   palette entry it already found and remembers the last lookup, so compact
   output is now cheaper to present than the default in every measured
   workload (previously up to 42% more). Output is unchanged. It stays
   opt-in and is planned to become the default at the next
   output-compatibility boundary (see `docs/api.md`).
-- M6: `examples/frame_budget.rs` measures whole frames against the 30-FPS
+- `examples/frame_budget.rs` measures whole frames against the 30-FPS
   budget per stage, with bytes, output rate, and allocations.
-- M6: `examples/external-renderer`, a two-crate end-to-end example: a
+- `examples/external-renderer`, a two-crate end-to-end example: a
   standalone software 3D renderer (`tiny-raster`, no TRend dependency)
   producing BGRA, bottom-up, premultiplied, 256-byte-aligned frames, and a
   host that maps its frame description to a `PixelLayout` and encodes each
   frame in place.
-- M6: a strict C11 consumer of `include/trend.h`
+- A strict C11 consumer of `include/trend.h`
   (`tests/c/consumer_smoke.c`, `scripts/c-consumer-smoke.sh`). The C ABI is
   unchanged.
-- M6 documentation: `docs/ffi-v2-design.md` (a proposed C surface over
-  `Surface`, not implemented), `docs/trend-term-design.md` (the core vs an
-  optional terminal-session crate), a framebuffer layout table in
+- Documentation: `docs/design/ffi-v2-design.md` (a proposed C surface over
+  `Surface`, not implemented), a framebuffer layout table in
   `docs/readback-recipes.md`, and the 30-FPS budget, `opt-level` comparison,
   and compact-color results in `docs/benchmarks.md`.
-- After M6 (driven by an external WebGL renderer test): Area and Bilinear resampling
+- Area and Bilinear resampling
   read whole source rows through the per-layout decoders and step their
   column positions without dividing, with identical pixels. At 400×120
   cells, resampling a 640×480 frame for Sextant went from 14.2 to 2.2 ms
   (Area) and from 6.7 to 2.2 ms (Bilinear).
-- After M6: the Quadrant and Sextant/Braille fitters return single-color
+- The Quadrant and Sextant/Braille fitters return single-color
   blocks immediately (same split as before), and color means use the tested
   exact reciprocal division: encoding is 25–35% faster on rendered scenes.
-- After M6: `Surface::encode_image_parallel` and
+- `Surface::encode_image_parallel` and
   `Surface::encode_from_parallel` split resampling and encoding into bands
   of cell rows on scoped threads, with the same cells, pixels, and mapping
   as the single-threaded methods (`tests/parallel.rs`). They are opt-in and,

@@ -78,5 +78,4 @@ round; `pause`, `resume`, `toggle`, `seek` and `set_looping` control it.
 - **Zones do not take the keyboard.** Add keys of your own with `ui.pressed` and change the
   view's fields (`ImageView::zoom`, `ModelView::camera`).
 - **Thumbnails are not kept on disk.** They load again each run.
-- **Not run on Windows yet**; tested on Linux, without a terminal and by driving the example
-  in a pseudo-terminal.
+- **macOS has not been tried.** The crate is tested on Windows and Linux.

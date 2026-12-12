@@ -5,6 +5,8 @@
 //! did with it. [`App`] runs the whole loop:
 //!
 //! ```no_run
+//! # #[cfg(feature = "terminal")]
+//! # mod counter {
 //! use trend_ui::prelude::*;
 //!
 //! fn main() -> Result<(), AppError> {
@@ -21,6 +23,8 @@
 //!         Flow::Continue
 //!     })
 //! }
+//! # }
+//! # fn main() {}
 //! ```
 //!
 //! # What is here
@@ -70,6 +74,8 @@
 //! [`UiState::handle`] and a surface to draw on:
 //!
 //! ```no_run
+//! # #[cfg(feature = "terminal")]
+//! # mod own_loop {
 //! use trend_term::prelude::*;
 //! use trend_ui::prelude::*;
 //!
@@ -95,8 +101,18 @@
 //!         clock.tick();
 //!     }
 //! }
+//! # }
+//! # fn main() {}
 //! ```
+//!
+//! # Without a terminal
+//!
+//! [`App`] and the example above need the `terminal` feature (on by default). With
+//! `default-features = false` the kit draws into any [`trend::Surface`] and reads whatever
+//! events its host passes to [`UiState::handle`], with no terminal at all: in WebAssembly, for
+//! instance, where the page also gives it the time each frame with [`UiState::set_clock`].
 
+#[cfg(feature = "terminal")]
 mod app;
 mod basic;
 mod edit;
@@ -113,6 +129,7 @@ mod text;
 mod theme;
 mod ui;
 
+#[cfg(feature = "terminal")]
 pub use app::{App, AppError, Flow, clipboard_sequence};
 pub use edit::{TextResponse, TextState};
 pub use layout::{Rect, Size};
@@ -135,10 +152,12 @@ pub use ui::{MouseInput, Response, Ui};
 /// The names a program using the kit needs: `use trend_ui::prelude::*;`.
 pub mod prelude {
     pub use crate::{
-        Align, App, AppError, Column, Fit, Flow, GridState, KeyPress, ListResponse, ListState,
-        Menu, MouseInput, Rect, Response, Series, Size, TableResponse, TableState, TextResponse,
-        TextState, Theme, TreeNode, TreeResponse, TreeState, Ui, UiState,
+        Align, Column, Fit, GridState, KeyPress, ListResponse, ListState, Menu, MouseInput, Rect,
+        Response, Series, Size, TableResponse, TableState, TextResponse, TextState, Theme,
+        TreeNode, TreeResponse, TreeState, Ui, UiState,
     };
+    #[cfg(feature = "terminal")]
+    pub use crate::{App, AppError, Flow};
     pub use trend::{Color, PixelViewMut};
     pub use trend_term::{Key, Modifiers, MouseAction, MouseButton};
 }
