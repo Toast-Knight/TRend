@@ -13,50 +13,50 @@
 </p>
 
 <p align="center">
-  <b><a href="#start-in-a-few-lines">/ START</a> &nbsp; <a href="#the-crates">/ CRATES</a> &nbsp; <a href="#cell-encoders">/ CELLS</a> &nbsp; <a href="#examples">/ EXAMPLES</a> &nbsp; <a href="#documentation">/ DOCS</a> &nbsp; <a href="https://toast-knight.github.io/TRend/">/ LIVE ↗</a></b>
+  <b><a href="#start-in-a-few-lines">/ START</a> &nbsp; <a href="#what-you-can-build-with-it">/ BUILD</a> &nbsp; <a href="#the-crates">/ CRATES</a> &nbsp; <a href="#cell-encoders">/ CELLS</a> &nbsp; <a href="#examples">/ EXAMPLES</a> &nbsp; <a href="#documentation">/ DOCS</a> &nbsp; <a href="https://toast-knight.github.io/TRend/">/ LIVE ↗</a></b>
 </p>
 
 # TRend
 
-TRend turns pixels into terminal output. You draw or decode an RGBA picture; TRend chooses the
-characters and colours that show it best in a grid of terminal cells, and writes only the cells
-that changed since the last frame.
+TRend draws pictures in a terminal.
 
-The core is a small Rust library with **no dependencies**. Everything else (terminal handling,
-3D, text, image and video decoding) is an optional crate you add only if you need it.
+You hand it pixels: something you drew, a photo you decoded, a frame from your own renderer. It
+works out which characters and colours come closest in a grid of terminal cells, then sends only
+the cells that changed since the last frame. That is the whole idea, and everything else here is
+built on it.
 
-![A golden ring turning under a sky it reflects, with a title in scaled text, in a terminal](docs/images/showcase.gif)
+The core is a small Rust library with **no dependencies**. A terminal session, 3D, text, an
+interface kit, images and video each live in their own crate, so you only pull in what you use.
 
-*The `showcase` example in a 120 × 36 terminal: `trend-3d` draws the ring, `trend-text` the
-title, `trend-term` runs the terminal, and the core turns the pixels into cells.*
+<img src="docs/images/showcase.webp" width="100%" alt="A golden ring turning in a terminal under a sky it reflects. It is dragged round with the mouse, the sky changes to a sunset, and the picture is redrawn in half blocks, quadrants and sextants before the sky turns to night">
 
-<sub><code>[ 00 // LIVE ]</code></sub>
+*The `showcase` example, recorded in a 120 × 36 terminal. `trend-3d` draws the ring, `trend-text`
+draws the title, and the core turns both into cells. Partway through it changes the sky, then
+steps through three cell encoders.*
 
-## See it live
-
-<a href="https://toast-knight.github.io/TRend/"><img src="docs/images/live-consoles.png" width="100%" alt="Four of the website's live consoles: shiny and rough spheres in 3D, a fire effect, the interface kit's form, and scaled text in three fonts"></a>
-
-[toast-knight.github.io/TRend](https://toast-knight.github.io/TRend/) runs TRend in the browser,
-built for WebAssembly. Every console there is the library itself: click into one to drive it,
-switch it between 24-bit, 256, 16 and mono colour, change how many cells it uses, and zoom in
-to see the characters. The encoders side by side, a 3D viewer, the interface kit and its
-motion, scaled type and effects, each with the code that draws it.
+| | |
+| --- | --- |
+| **Runs in** | Windows Terminal and any modern Unix terminal. Truecolor looks best; 256 colours, 16 colours and monochrome all work. |
+| **Draws with** | Half blocks, quadrants, sextants, Braille dots, or plain ASCII shading. |
+| **Written in** | Rust 1.88 or newer. The core has zero dependencies, and there is a C ABI for other languages. |
+| **Where it stands** | Version 0.1. It works and it is tested, but the API can still change. |
 
 <sub><code>[ 01 // START ]</code></sub>
 
 ## Start in a few lines
 
+Clone the repository and run this:
+
 ```text
 cargo run --release -p trend-term --example starter
-cargo run --release -p trend-term --example showcase
 ```
 
-![An animated colour pattern filling a terminal while a white square moves around it](docs/images/starter.gif)
+<p align="center"><img src="docs/images/starter.webp" width="76%" alt="An animated colour pattern filling a terminal while a white square is moved around it with the arrow keys"></p>
 
-[`adapters/term/examples/starter.rs`](adapters/term/examples/starter.rs) is a complete program:
-it opens the terminal, draws an animated picture that follows the window's size, moves a square
-with the arrow keys, and exits cleanly. Its heart is this loop; change the `draw` closure to draw
-anything, one pixel at a time or with the built-in shapes:
+The white square follows your arrow keys. The whole program is about sixty lines,
+[`adapters/term/examples/starter.rs`](adapters/term/examples/starter.rs), and it does the things
+every terminal program has to do: open the terminal, follow the window's size, read keys, draw,
+and put everything back on the way out. This loop is its heart:
 
 ```rust
 use trend_term::prelude::*;
@@ -81,7 +81,10 @@ loop {
 }
 ```
 
-TRend is not on crates.io yet. Until it is, depend on it from this repository:
+Change what happens inside `draw` and you are drawing your own thing, one pixel at a time or
+with the built-in shapes.
+
+TRend is not on crates.io yet. Until it is, depend on it straight from this repository:
 
 ```toml
 [dependencies]
@@ -89,9 +92,94 @@ trend = { git = "https://github.com/Toast-Knight/TRend" }
 trend-term = { git = "https://github.com/Toast-Knight/TRend" }
 ```
 
-<sub><code>[ 02 // CRATES ]</code></sub>
+<sub><code>[ 02 // BUILD ]</code></sub>
+
+## What you can build with it
+
+### Interfaces
+
+<img src="docs/images/gallery.webp" width="100%" alt="An interface in a terminal: a tree of planets beside tabs. Choosing Jupiter and Saturn changes a planet drawn live; a Charts tab shows bar and line charts; a drawer bounces in from the right; a quit dialog bounces in over everything">
+
+[`trend-ui`](adapters/ui/) is an interface kit: menus, trees, tables, text fields, charts and
+dialogs, all working with the mouse and the keyboard. Widgets share the screen with live
+pictures (that planet is rendered every frame), and anything can slide, fade or bounce into
+place.
+
+```text
+cargo run --release -p trend-ui --example gallery
+```
+
+### Whole applications
+
+Two full programs live in [`apps/`](apps/). Each is its own workspace, built against the library
+sitting beside it. Run either with `cargo run --release` in its folder.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="apps/exploreminal/"><img src="docs/images/exploreminal.webp" width="100%" alt="A file explorer in a terminal showing folders and picture thumbnails. A picture is opened in a viewer, then the whole interface switches to a Windows 98 look, then to a glossy blue one, then back to dark"></a>
+
+**[ExploreMinal](apps/exploreminal/)** is a file explorer with thumbnails and built-in viewers
+for pictures, video and 3D models. It comes in three looks: dark, Windows 98 and Frutiger Aero.
+</td>
+<td width="50%" valign="top">
+<a href="apps/beat/"><img src="docs/images/beat.webp" width="100%" alt="A music visualizer in a terminal: orange bars with falling peaks, then mirrored bars, then two waves, then the colours change to green and a settings drawer slides in from the right"></a>
+
+**[TRend Beat](apps/beat/)** is a music visualizer. The picture never stops moving, and the
+menus, drawers and motion over it are all the interface kit.
+</td>
+</tr>
+</table>
+
+### Your own pixels
+
+<p align="center"><img src="docs/images/hud.webp" width="68%" alt="A cube turning over a checkered floor in a terminal, with a text panel in one corner and a round radar in the other"></p>
+
+*The `hud_3d` example uses the core and nothing else: a small software renderer draws the cube,
+a see-through radar is blended over it, and the panel is ordinary terminal text in the same
+cells.*
+
+Create a `Surface` the size of the terminal and draw RGBA pixels into it. You can set them by
+hand, use the built-in `fill_rect`, `line`, `fill_circle` and `draw_image`, draw with `trend-3d`
+and `trend-text`, or hand over a finished frame from your own renderer or a GPU read-back. Then
+write `surface.present_bytes()` to the terminal. The surface works out what changed and sends
+only that. [docs/usage.md](docs/usage.md) and
+[docs/readback-recipes.md](docs/readback-recipes.md) go further.
+
+### Pictures and video
+
+Decode with the media crates and draw with `Renderer`, which fits, scales and letterboxes a
+frame into cells. The test viewer is a complete example:
+
+```text
+cargo run -p trend-first-render -- tests/fixtures/media/ColorTest.png
+cargo run -p trend-test-viewer -- tests/fixtures/media/ColorTest.gif
+```
+
+TRend's video path does not play sound. Each frame carries a timestamp, so you can keep
+pictures in step with whatever plays your audio.
+
+### From C, C++ or Python
+
+`include/trend.h` is a small C ABI ([docs/ffi.md](docs/ffi.md)). The Python examples drive a
+helper process over pipes ([docs/bridge-protocol.md](docs/bridge-protocol.md)).
+
+<sub><code>[ 03 // LIVE ]</code></sub>
+
+## See it live
+
+<a href="https://toast-knight.github.io/TRend/"><img src="docs/images/live-consoles.png" width="100%" alt="Four of the website's live consoles: shiny and rough spheres in 3D, a fire effect, the interface kit's form, and scaled text in three fonts"></a>
+
+You don't have to install anything to try it. [toast-knight.github.io/TRend](https://toast-knight.github.io/TRend/) runs the
+library in your browser, built for WebAssembly. Every console on that page is TRend itself:
+click into one to drive it, switch it between 24-bit, 256, 16 and mono colour, change how many
+cells it uses, and zoom in until you can see the characters.
+
+<sub><code>[ 04 // CRATES ]</code></sub>
 
 ## The crates
+
+Start with `trend` and `trend-term`. Add the others when you need them.
 
 | Crate | What it gives you | Depends on |
 | --- | --- | --- |
@@ -106,80 +194,40 @@ trend-term = { git = "https://github.com/Toast-Knight/TRend" }
 | [`trend-video`](adapters/video/) | Video frames: MP4 on Windows through Media Foundation; WebM and MKV behind features | platform decoders |
 | [`trend-media`](adapters/media/) | One way to open any of the above, with seeking and preview sessions | the three decoders |
 
-Nothing in the core depends on any other crate here, and no optional crate is needed to use the
-core.
+Nothing in the core depends on any other crate here, and you never need an optional crate to
+use the core.
 
-Sound is kept out of the suite. [`trend-audio`](adapters/audio/) is a basic adapter for
-programs that want it (WAV files and tones, a small mixer, the system's output behind a
-feature); it is not a member of the workspace and nothing here depends on it.
+Sound is kept out of the suite on purpose. [`trend-audio`](adapters/audio/) is a basic adapter
+for programs that want it (WAV files and tones, a small mixer, the system's output behind a
+feature). It is not a member of the workspace and nothing here depends on it.
 
-<sub><code>[ 03 // USE ]</code></sub>
-
-## Ways to use it
-
-**Draw your own pixels.** Create a `Surface` for the terminal's size, draw RGBA pixels into it
-(by hand, with the pixel view's `fill_rect`, `line`, `fill_circle` and `draw_image`, with
-`trend-3d` and `trend-text`, or by handing it a frame from your own renderer or a GPU
-read-back), and write `surface.present_bytes()` to the terminal. The surface encodes and
-sends only what changed. Start from the `starter` example; [docs/usage.md](docs/usage.md) and
-[docs/readback-recipes.md](docs/readback-recipes.md) go further.
-
-![A turning cube over a checkered floor, with a text panel and a round radar drawn on top](docs/images/hud.gif)
-
-*The `hud_3d` example, using the core alone: a small software renderer draws the cube, a
-translucent radar is blended over it, and the panel is ordinary terminal text in the same cells.*
-
-**Show pictures and video.** Decode with the media crates and render with `Renderer`, which
-fits, scales and letterboxes a frame into cells. The test viewer is a complete example:
-
-```text
-cargo run -p trend-first-render -- tests/fixtures/media/ColorTest.png
-cargo run -p trend-test-viewer -- tests/fixtures/media/ColorTest.gif
-```
-
-![A colour test animation playing in a terminal above a status line](docs/images/viewer.gif)
-
-*The test viewer playing a GIF, letterboxed to fit, with its status line underneath.*
-
-**From C, C++ or Python.** `include/trend.h` is a small C ABI ([docs/ffi.md](docs/ffi.md)). The
-Python examples drive a helper process over pipes ([docs/bridge-protocol.md](docs/bridge-protocol.md)).
-
-TRend stays a renderer in every case: your program keeps its own layout, input, scheduling and
-audio. TRend does not decode or play audio; video frames carry timestamps so you can follow your
-own audio clock.
-
-<sub><code>[ 04 // CELLS ]</code></sub>
+<sub><code>[ 05 // CELLS ]</code></sub>
 
 ## Cell encoders
 
-An encoder decides how many pixels each terminal cell shows and which characters it uses.
+A terminal cell is one character with two colours. An encoder decides how many pixels each
+cell shows and which characters it uses to show them. More pixels a cell means a sharper
+picture, at the cost of needing a newer font.
+
+![The same golden ring drawn three times in the same small terminal: blocky in half blocks, sharper in quadrants, sharpest in sextants](docs/images/encoders.png)
+
+*The same scene in the same 60 × 20 terminal with three encoders.*
 
 | Encoder | Pixels per cell | Characters | Good for |
 | --- | --- | --- | --- |
-| `HalfBlock` | 1 × 2 | `▀` `▄` | Everything; works in every Unicode terminal |
+| `HalfBlock` | 1 × 2 | `▀` `▄` | Everything. It works in every Unicode terminal |
 | `Quadrant` | 2 × 2 | quadrant blocks | Sharper pictures, two colours per cell |
-| `Sextant` | 2 × 3 | Unicode 13 sextants | The most detail; needs a recent font |
+| `Sextant` | 2 × 3 | Unicode 13 sextants | The most detail. It needs a recent font |
 | `Braille` | 2 × 4 | Braille dots | Line art, plots, wireframes |
 | `Density` | 1 × 1 | ` .:-=+*#%@` or shades | ASCII-only and monochrome terminals |
 
-![The same golden ring drawn three times, each sharper than the last](docs/images/encoders.png)
-
-*The same scene in the same 64 × 20 terminal with three encoders.*
-
-<sub><code>[ 05 // NEEDS ]</code></sub>
-
-## Requirements
-
-- Rust 1.88 or newer.
-- A terminal that understands ANSI escape sequences, such as Windows Terminal or any modern
-  Unix terminal. Truecolor looks best; 256, 16 and monochrome output are supported.
-- For video on Windows: Windows 10 or newer. On Linux, the optional video features need
-  `pkg-config` and libvpx development files (and an OpenH264 runtime for `linux-h264`).
-- Python 3.10 or newer, only for the Python examples.
+If you are not sure, use `HalfBlock`.
 
 <sub><code>[ 06 // EXAMPLES ]</code></sub>
 
 ## Examples
+
+Run these from the repository's root.
 
 | Run | Shows |
 | --- | --- |
@@ -195,26 +243,16 @@ An encoder decides how many pixels each terminal cell shows and which characters
 | `cargo run --release -p trend-external-renderer` | Borrowing another renderer's framebuffer without copying |
 | `cargo run --release --example frame_budget` | Where a 30 FPS frame's time goes |
 
-Two whole applications live in [`apps/`](apps/), each a workspace of its own built against the
-library beside it: [ExploreMinal](apps/exploreminal/), a file explorer with picture, video and
-3D viewers, and [TRend Beat](apps/beat/), a music visualizer built on the interface kit. Run
-either with `cargo run --release` in its folder.
+<sub><code>[ 07 // NEEDS ]</code></sub>
 
-<sub><code>[ 07 // LAYOUT ]</code></sub>
+## Requirements
 
-## Repository layout
-
-| Path | Purpose |
-| --- | --- |
-| `src/` | The dependency-free core and its C ABI |
-| `adapters/` | The optional crates in the table above |
-| `examples/` | Core examples, a first render, an external renderer, and Python hosts |
-| `apps/` | Two applications built on TRend: ExploreMinal and TRend Beat |
-| `site/` | The website: live demos built for WebAssembly, published on GitHub Pages |
-| `tools/` | The test viewer, the Python bridge, and a Windows GUI lab |
-| `tests/` | Golden, differential and regression tests, with their media fixtures |
-| `scripts/`, `packaging/` | Build, test, validation and packaging entry points |
-| `docs/` | Guides and reference; see [docs/README.md](docs/README.md) |
+- Rust 1.88 or newer.
+- A terminal that understands ANSI escape sequences, such as Windows Terminal or any modern
+  Unix terminal.
+- For video on Windows: Windows 10 or newer. On Linux, the optional video features need
+  `pkg-config` and libvpx development files (and an OpenH264 runtime for `linux-h264`).
+- Python 3.10 or newer, only for the Python examples.
 
 <sub><code>[ 08 // DOCS ]</code></sub>
 
@@ -229,9 +267,25 @@ either with `cargo run --release` in its folder.
   [Android](docs/platforms/android.md) notes
 - [Project status and next work](docs/development-status.md)
 
-<sub><code>[ 09 // BUILD ]</code></sub>
+<details>
+<summary><b>Where things are in the repository</b></summary>
 
-## Build and verify
+| Path | Purpose |
+| --- | --- |
+| `src/` | The dependency-free core and its C ABI |
+| `adapters/` | The optional crates in the table above |
+| `examples/` | Core examples, a first render, an external renderer, and Python hosts |
+| `apps/` | Two applications built on TRend: ExploreMinal and TRend Beat |
+| `site/` | The website: live demos built for WebAssembly, published on GitHub Pages |
+| `tools/` | The test viewer, the Python bridge, and a Windows GUI lab |
+| `tests/` | Golden, differential and regression tests, with their media fixtures |
+| `scripts/`, `packaging/` | Build, test, validation and packaging entry points |
+| `docs/` | Guides and reference; see [docs/README.md](docs/README.md) |
+
+</details>
+
+<details>
+<summary><b>Build and check it yourself</b></summary>
 
 ```text
 cargo build --workspace
@@ -243,23 +297,29 @@ cargo fmt --all -- --check
 Windows entry points live under `scripts/` (`build-windows.bat`, `test-windows.bat`,
 `validate-repository.ps1`); packages are generated under `dist/`.
 
-<sub><code>[ 10 // STATUS ]</code></sub>
+</details>
+
+<sub><code>[ 09 // STATUS ]</code></sub>
 
 ## Status
 
-TRend is at version 0.1 and its API can still change. The core and the image, animation and
-Windows video paths are covered by tests and have been run on Windows and Linux; Android image
-and terminal output have been checked on a device, Android video is not implemented. See
-[docs/development-status.md](docs/development-status.md) for what has and has not been verified.
+TRend is at version 0.1, and its API can still change.
 
-<sub><code>[ 11 // LICENSE ]</code></sub>
+The core and the image, animation and Windows video paths are covered by tests and have been
+run on Windows and Linux. On Android, image and terminal output have been checked on a real
+device; Android video is not implemented.
+[docs/development-status.md](docs/development-status.md) lists what has been verified and what
+has not.
+
+<sub><code>[ 10 // LICENSE ]</code></sub>
 
 ## Contributing and license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes and
-[SECURITY.md](SECURITY.md) to report a vulnerability. TRend is licensed under the
-[Apache License 2.0](LICENSE). Third-party obligations are recorded in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Changes are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, and use
+[SECURITY.md](SECURITY.md) to report a vulnerability.
+
+TRend is licensed under the [Apache License 2.0](LICENSE). Third-party obligations are recorded
+in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 <a href="https://toast-knight.github.io/TRend/"><img src="docs/images/quote.webp" width="100%" alt="On the website's last screen, a quote rises out of a row of skulls drawn in characters: We live our days to wander, and our wandering builds the days we live. We can build a better today... or Tomorrow. Toast Dev"></a>
 
