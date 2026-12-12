@@ -1,3 +1,21 @@
+<a href="https://toast-knight.github.io/TRend/"><img src="docs/images/banner.webp" width="100%" alt="TRend's website opening: a skull drawn in characters glides out of hatched rings, then the name TRend drops in, in orange and yellow pixel letters, and a prompt types LOAD TREND, 0x0100"></a>
+
+<p align="center">
+  <code>LOAD TREND, 0x0100</code><br>
+  <b>&gt;&gt; Pixels, 3D and interfaces in any terminal. In Rust.</b>
+</p>
+
+<p align="center">
+  <a href="https://toast-knight.github.io/TRend/"><img alt="Live: toast-knight.github.io/TRend" src="https://img.shields.io/badge/LIVE-TOAST--KNIGHT.GITHUB.IO%2FTREND-ff005f?style=for-the-badge&labelColor=000000"></a>
+  <img alt="Rust 1.88 or newer" src="https://img.shields.io/badge/RUST-1.88%2B-ff8700?style=for-the-badge&labelColor=000000&logo=rust&logoColor=white">
+  <img alt="The core has no dependencies" src="https://img.shields.io/badge/CORE%20DEPENDENCIES-0-ffd700?style=for-the-badge&labelColor=000000">
+  <a href="LICENSE"><img alt="Apache License 2.0" src="https://img.shields.io/badge/LICENSE-APACHE%202.0-e4e4e4?style=for-the-badge&labelColor=000000"></a>
+</p>
+
+<p align="center">
+  <b><a href="#start-in-a-few-lines">/ START</a> &nbsp; <a href="#the-crates">/ CRATES</a> &nbsp; <a href="#cell-encoders">/ CELLS</a> &nbsp; <a href="#examples">/ EXAMPLES</a> &nbsp; <a href="#documentation">/ DOCS</a> &nbsp; <a href="https://toast-knight.github.io/TRend/">/ LIVE ↗</a></b>
+</p>
+
 # TRend
 
 TRend turns pixels into terminal output. You draw or decode an RGBA picture; TRend chooses the
@@ -12,9 +30,19 @@ The core is a small Rust library with **no dependencies**. Everything else (term
 *The `showcase` example in a 120 × 36 terminal: `trend-3d` draws the ring, `trend-text` the
 title, `trend-term` runs the terminal, and the core turns the pixels into cells.*
 
-**See it live:** [toast-knight.github.io/TRend](https://toast-knight.github.io/TRend/) runs
-TRend in the browser, built for WebAssembly: encoders side by side, a 3D viewer, the interface
-kit and its motion, with the code that draws each one.
+<sub><code>[ 00 // LIVE ]</code></sub>
+
+## See it live
+
+<a href="https://toast-knight.github.io/TRend/"><img src="docs/images/live-consoles.png" width="100%" alt="Four of the website's live consoles: shiny and rough spheres in 3D, a fire effect, the interface kit's form, and scaled text in three fonts"></a>
+
+[toast-knight.github.io/TRend](https://toast-knight.github.io/TRend/) runs TRend in the browser,
+built for WebAssembly. Every console there is the library itself: click into one to drive it,
+switch it between 24-bit, 256, 16 and mono colour, change how many cells it uses, and zoom in
+to see the characters. The encoders side by side, a 3D viewer, the interface kit and its
+motion, scaled type and effects, each with the code that draws it.
+
+<sub><code>[ 01 // START ]</code></sub>
 
 ## Start in a few lines
 
@@ -61,6 +89,8 @@ trend = { git = "https://github.com/Toast-Knight/TRend" }
 trend-term = { git = "https://github.com/Toast-Knight/TRend" }
 ```
 
+<sub><code>[ 02 // CRATES ]</code></sub>
+
 ## The crates
 
 | Crate | What it gives you | Depends on |
@@ -82,6 +112,8 @@ core.
 Sound is kept out of the suite. [`trend-audio`](adapters/audio/) is a basic adapter for
 programs that want it (WAV files and tones, a small mixer, the system's output behind a
 feature); it is not a member of the workspace and nothing here depends on it.
+
+<sub><code>[ 03 // USE ]</code></sub>
 
 ## Ways to use it
 
@@ -116,6 +148,8 @@ TRend stays a renderer in every case: your program keeps its own layout, input, 
 audio. TRend does not decode or play audio; video frames carry timestamps so you can follow your
 own audio clock.
 
+<sub><code>[ 04 // CELLS ]</code></sub>
+
 ## Cell encoders
 
 An encoder decides how many pixels each terminal cell shows and which characters it uses.
@@ -132,6 +166,8 @@ An encoder decides how many pixels each terminal cell shows and which characters
 
 *The same scene in the same 64 × 20 terminal with three encoders.*
 
+<sub><code>[ 05 // NEEDS ]</code></sub>
+
 ## Requirements
 
 - Rust 1.88 or newer.
@@ -140,6 +176,8 @@ An encoder decides how many pixels each terminal cell shows and which characters
 - For video on Windows: Windows 10 or newer. On Linux, the optional video features need
   `pkg-config` and libvpx development files (and an OpenH264 runtime for `linux-h264`).
 - Python 3.10 or newer, only for the Python examples.
+
+<sub><code>[ 06 // EXAMPLES ]</code></sub>
 
 ## Examples
 
@@ -162,6 +200,8 @@ library beside it: [ExploreMinal](apps/exploreminal/), a file explorer with pict
 3D viewers, and [TRend Beat](apps/beat/), a music visualizer built on the interface kit. Run
 either with `cargo run --release` in its folder.
 
+<sub><code>[ 07 // LAYOUT ]</code></sub>
+
 ## Repository layout
 
 | Path | Purpose |
@@ -176,6 +216,8 @@ either with `cargo run --release` in its folder.
 | `scripts/`, `packaging/` | Build, test, validation and packaging entry points |
 | `docs/` | Guides and reference; see [docs/README.md](docs/README.md) |
 
+<sub><code>[ 08 // DOCS ]</code></sub>
+
 ## Documentation
 
 - [Getting started](docs/getting-started.md) and [usage](docs/usage.md)
@@ -186,6 +228,8 @@ either with `cargo run --release` in its folder.
 - [Windows](docs/platforms/windows.md), [Linux](docs/platforms/linux.md) and
   [Android](docs/platforms/android.md) notes
 - [Project status and next work](docs/development-status.md)
+
+<sub><code>[ 09 // BUILD ]</code></sub>
 
 ## Build and verify
 
@@ -199,6 +243,8 @@ cargo fmt --all -- --check
 Windows entry points live under `scripts/` (`build-windows.bat`, `test-windows.bat`,
 `validate-repository.ps1`); packages are generated under `dist/`.
 
+<sub><code>[ 10 // STATUS ]</code></sub>
+
 ## Status
 
 TRend is at version 0.1 and its API can still change. The core and the image, animation and
@@ -206,9 +252,18 @@ Windows video paths are covered by tests and have been run on Windows and Linux;
 and terminal output have been checked on a device, Android video is not implemented. See
 [docs/development-status.md](docs/development-status.md) for what has and has not been verified.
 
+<sub><code>[ 11 // LICENSE ]</code></sub>
+
 ## Contributing and license
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes and
 [SECURITY.md](SECURITY.md) to report a vulnerability. TRend is licensed under the
 [Apache License 2.0](LICENSE). Third-party obligations are recorded in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+<a href="https://toast-knight.github.io/TRend/"><img src="docs/images/quote.webp" width="100%" alt="On the website's last screen, a quote rises out of a row of skulls drawn in characters: We live our days to wander, and our wandering builds the days we live. We can build a better today... or Tomorrow. Toast Dev"></a>
+
+<p align="center">
+  <b>T O A S T &nbsp;//&nbsp; K N I G H T</b><br>
+  <sub>The skull in these pictures is <a href="https://sketchfab.com/3d-models/realistic-skull-with-animation-f18b6609047d4183a4d7c72abca9e553">Realistic Skull With Animation</a> by Miguel Adão, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</sub>
+</p>
