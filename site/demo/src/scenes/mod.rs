@@ -14,7 +14,7 @@ mod chorus;
 mod dots;
 mod drop;
 mod effects;
-mod hero;
+pub(crate) mod hero;
 mod intro;
 mod kit;
 mod model;
@@ -37,6 +37,10 @@ pub trait Scene {
     fn see_through(&self) -> bool {
         false
     }
+
+    /// A message from the page: `code` says what, `values` say the rest. Scenes that expect
+    /// none ignore them.
+    fn signal(&mut self, _code: u32, _values: [i32; 4]) {}
 }
 
 /// The demos, by the number the page asks for.

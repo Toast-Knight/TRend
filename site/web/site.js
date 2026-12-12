@@ -326,7 +326,22 @@ async function start() {
   const terminals = canvases.map((canvas) => new Terminal(module, canvas));
   TERMINALS.push(...terminals);
   const intro = terminals.find((t) => t.canvas.classList.contains('intro'));
-  if (intro) intro.canvas.style.background = 'transparent';
+  const hero = terminals.find((t) => t.canvas.closest('.hero'));
+  if (intro && introCanvas && introCanvas.isConnected) {
+    intro.canvas.style.background = 'transparent';
+    // Tell the intro where the skull at the top of the page sits, in the intro's own cells, so
+    // its skull glides there; and tell the top that the skull is handed over, not decoded.
+    if (hero) {
+      const place = module.instance.exports.site_hero_skull(hero.columns, hero.rows);
+      const [left, top, tall] = [place & 255, (place >> 8) & 255, (place >> 16) & 255];
+      const box = hero.canvas.getBoundingClientRect();
+      const across = window.innerWidth / intro.columns;
+      const x = Math.round((box.left + (left * box.width) / hero.columns) / across);
+      const y = Math.round((box.top + top * CELL_H) / CELL_H);
+      module.instance.exports.site_signal(intro.handle, 1, x, y, tall, 0);
+      module.instance.exports.site_signal(hero.handle, 2, 0, 0, 0, 0);
+    }
+  }
   const watcher = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       const terminal = terminals.find((t) => t.canvas === entry.target);
@@ -388,6 +403,12 @@ function endIntro() {
   if (!introCanvas || !introCanvas.isConnected) return;
   const terminal = TERMINALS.find((t) => t.canvas === introCanvas);
   if (terminal) terminal.gone = true;
+  // The top's skull is drawn before the intro goes, so the hand-over has no gap.
+  const hero = TERMINALS.find((t) => t.canvas.closest('.hero'));
+  if (hero && hero.handle !== null) {
+    hero.origin = performance.now();
+    hero.draw(0);
+  }
   introCanvas.remove();
   document.documentElement.classList.remove('intro-playing');
   revealVisible();
@@ -400,11 +421,11 @@ if (introCanvas) {
     for (const kind of ['pointerdown', 'keydown', 'wheel', 'touchstart']) {
       window.addEventListener(kind, endIntro, { once: true, passive: true });
     }
-    // The intro lasts 3.2 seconds from the first frame; give up waiting after 8.
-    setTimeout(endIntro, 8000);
+    // The intro lasts 3.8 seconds from the first frame; give up waiting after 9.
+    setTimeout(endIntro, 9000);
     const watch = () => {
       const terminal = TERMINALS.find((t) => t.canvas === introCanvas);
-      if (terminal && terminal.started !== undefined && performance.now() - terminal.started > 3300) {
+      if (terminal && terminal.started !== undefined && performance.now() - terminal.started > 3850) {
         endIntro();
       } else if (introCanvas.isConnected) {
         requestAnimationFrame(watch);
