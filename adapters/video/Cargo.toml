@@ -8,7 +8,9 @@ license = "Apache-2.0"
 repository = "https://github.com/Toast-Knight/TRend"
 keywords = ["terminal", "video", "mp4", "webm", "decoder"]
 categories = ["multimedia::video"]
-publish = false
+homepage = "https://toast-knight.github.io/TRend/"
+readme = "README.md"
+include = ["/src/**", "/examples/**", "/README.md", "/LICENSE", "/NOTICE"]
 
 [features]
 webm = []
@@ -20,7 +22,7 @@ avi = []
 mov = []
 
 [dependencies]
-trend = { path = "../.." }
+trend = { version = "0.1.0", path = "../.." }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62.2", default-features = false, features = [

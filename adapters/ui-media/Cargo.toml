@@ -8,7 +8,9 @@ license = "Apache-2.0"
 repository = "https://github.com/Toast-Knight/TRend"
 keywords = ["terminal", "tui", "thumbnails", "media", "rendering"]
 categories = ["command-line-interface", "multimedia"]
-publish = false
+homepage = "https://toast-knight.github.io/TRend/"
+readme = "README.md"
+include = ["/src/**", "/examples/**", "/README.md", "/LICENSE", "/NOTICE"]
 
 [features]
 # The same extra formats trend-media has, passed through.
@@ -22,13 +24,13 @@ avi = ["trend-media/avi"]
 mov = ["trend-media/mov"]
 
 [dependencies]
-trend = { path = "../.." }
-trend-ui = { path = "../ui" }
+trend = { version = "0.1.0", path = "../.." }
+trend-ui = { version = "0.1.0", path = "../ui" }
 # Decoding: pictures from bytes, the first frame of anything, playback of animations and video.
-trend-image = { path = "../image" }
-trend-media = { path = "../media" }
+trend-image = { version = "0.1.0", path = "../image" }
+trend-media = { version = "0.1.0", path = "../media" }
 # The 3D zone.
-trend-3d = { path = "../3d" }
+trend-3d = { version = "0.1.0", path = "../3d" }
 
 [dev-dependencies]
-trend-term = { path = "../term" }
+trend-term = { version = "0.1.0", path = "../term" }

@@ -1,5 +1,6 @@
 use std::path::Path;
 
+/// The broad kind of a file.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MediaCategory {
     Image,
@@ -12,6 +13,7 @@ pub enum MediaCategory {
     Unknown,
 }
 
+/// A file format that detection can name. Naming a format does not mean it can be decoded.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MediaFormat {
     Png,
@@ -35,6 +37,7 @@ pub enum MediaFormat {
     Unknown,
 }
 
+/// What a detection was based on: the file's first bytes, a MIME type, or its extension.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DetectionEvidence {
     Magic,
@@ -43,6 +46,7 @@ pub enum DetectionEvidence {
     None,
 }
 
+/// What a file appears to be, and what that conclusion rests on.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MediaDetection {
     pub category: MediaCategory,
@@ -72,6 +76,8 @@ impl MediaDetection {
     }
 }
 
+/// Works out what a file is: from its first `bytes` if they are recognised, then from the MIME
+/// type if one is given, then from the path's extension.
 pub fn detect(path: &Path, mime: Option<&str>, bytes: &[u8]) -> MediaDetection {
     detect_magic(bytes)
         .or_else(|| mime.and_then(detect_mime))

@@ -6,10 +6,23 @@ rust-version = "1.88"
 description = "Small, dependency-free terminal rendering core"
 license = "Apache-2.0"
 repository = "https://github.com/Toast-Knight/TRend"
-homepage = "https://github.com/Toast-Knight/TRend"
+homepage = "https://toast-knight.github.io/TRend/"
+documentation = "https://docs.rs/trend"
+readme = "README.md"
 keywords = ["terminal", "rendering", "ansi", "tui", "graphics"]
 categories = ["command-line-interface", "rendering", "graphics"]
-publish = false
+# What goes to crates.io: the library, its C header and its own examples. The website, the
+# pictures in the README, the tests' media and the other crates stay in the repository.
+include = [
+	"/src/**",
+	"/include/trend.h",
+	"/examples/*.rs",
+	"/README.md",
+	"/CHANGELOG.md",
+	"/LICENSE",
+	"/NOTICE",
+	"/THIRD_PARTY_NOTICES.md",
+]
 
 [workspace]
 members = [

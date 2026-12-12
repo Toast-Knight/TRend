@@ -13,6 +13,7 @@ pub enum FitMode {
     Stretch,
 }
 
+/// Where a fitted picture sits along an axis when it does not fill the viewport.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Alignment {
     Start,
@@ -21,6 +22,7 @@ pub enum Alignment {
     End,
 }
 
+/// Zoom, pan and alignment applied when a picture is fitted to a viewport.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RenderTransform {
     pub zoom_percent: u16,
@@ -49,6 +51,7 @@ pub struct Viewport {
     pub height: u16,
 }
 
+/// Where a fitted picture lands: the viewport, the size it is sampled to, and its offset.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RenderGeometry {
     pub viewport: Viewport,
@@ -58,6 +61,7 @@ pub struct RenderGeometry {
     pub offset_y: i64,
 }
 
+/// Why a size or a fit could not be worked out.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum GeometryError {

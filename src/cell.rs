@@ -1,5 +1,6 @@
 use crate::geometry::{CellRect, RegionError};
 
+/// A cell's colour: an RGB value, or the terminal's own default colour ([`Color::DEFAULT`]).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 #[repr(C)]
 pub struct Color {
@@ -27,6 +28,7 @@ impl Color {
     }
 }
 
+/// One terminal cell: a character, a foreground and a background colour, and text attributes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(C)]
 pub struct Cell {

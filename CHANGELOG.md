@@ -4,6 +4,12 @@ All notable changes to TRend are documented here.
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-12
+
+The first release on crates.io: `trend` and the optional crates `trend-term`, `trend-3d`,
+`trend-text`, `trend-ui`, `trend-ui-media`, `trend-image`, `trend-animation`, `trend-video` and
+`trend-media`.
+
 ### Added
 
 - **The website** (`site/`), published on GitHub Pages by `.github/workflows/pages.yml`: live
@@ -202,8 +208,8 @@ All notable changes to TRend are documented here.
   depends on, the two ways through the core, the cell encoders, requirements and examples.
 - Design proposals moved to `docs/design/`, and `docs/README.md` indexes everything. The architecture, usage,
   getting-started and API pages no longer describe removed or outdated behavior.
-- The library crates carry `keywords` and `categories` for a later crates.io release;
-  publishing stays disabled.
+- The library crates carry `keywords` and `categories`, and each package holds only its
+  source, examples, README and licence.
 
 ### Fixed
 
@@ -343,7 +349,7 @@ All notable changes to TRend are documented here.
   as the single-threaded methods (`tests/parallel.rs`). They are opt-in and,
   unlike the rest of `Surface`, allocate per call.
 
-## 0.1.0 - 2026-09-06
+### Repository groundwork (September 2026)
 
 - Reorganized fixtures, examples, tools, scripts, documentation, and generated
   packages into conventional top-level directories.

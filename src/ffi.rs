@@ -6,14 +6,22 @@ use crate::{
     RenderTransform, Renderer, SamplingFilter, Viewport,
 };
 
+/// The call succeeded.
 pub const TREND_OK: i32 = 0;
+/// A required pointer was null.
 pub const TREND_ERROR_NULL_POINTER: i32 = 1;
+/// The frame's size, stride or length is not valid.
 pub const TREND_ERROR_INVALID_FRAME: i32 = 2;
+/// The viewport is not valid.
 pub const TREND_ERROR_INVALID_VIEWPORT: i32 = 3;
+/// The output buffer is too small for the viewport.
 pub const TREND_ERROR_OUTPUT_TOO_SMALL: i32 = 4;
+/// Rendering failed.
 pub const TREND_ERROR_RENDER: i32 = 5;
+/// The options are not valid.
 pub const TREND_ERROR_INVALID_OPTIONS: i32 = 6;
 
+/// Options for `trend_render_rgba8_ex`, laid out for C (`TrendRenderOptions` in `trend.h`).
 #[derive(Clone, Copy, Debug)]
 #[repr(C)]
 pub struct TrendRenderOptions {
@@ -28,11 +36,13 @@ pub struct TrendRenderOptions {
     pub pan_y_cells: i32,
 }
 
+/// The version of the C ABI.
 #[unsafe(no_mangle)]
 pub extern "C" fn trend_version() -> u32 {
     0x0001_0000
 }
 
+/// The size of one cell in bytes, to check against the header at run time.
 #[unsafe(no_mangle)]
 pub extern "C" fn trend_cell_size() -> usize {
     size_of::<Cell>()

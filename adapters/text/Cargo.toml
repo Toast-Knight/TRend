@@ -8,7 +8,9 @@ license = "Apache-2.0"
 repository = "https://github.com/Toast-Knight/TRend"
 keywords = ["terminal", "text", "font", "truetype", "rendering"]
 categories = ["rendering", "graphics"]
-publish = false
+homepage = "https://toast-knight.github.io/TRend/"
+readme = "README.md"
+include = ["/src/**", "/examples/**", "/README.md", "/LICENSE", "/NOTICE"]
 
 [dependencies]
-trend = { path = "../.." }
+trend = { version = "0.1.0", path = "../.." }

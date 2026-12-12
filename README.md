@@ -7,6 +7,8 @@
 
 <p align="center">
   <a href="https://toast-knight.github.io/TRend/"><img alt="Live: toast-knight.github.io/TRend" src="https://img.shields.io/badge/LIVE-TOAST--KNIGHT.GITHUB.IO%2FTREND-ff005f?style=for-the-badge&labelColor=000000"></a>
+  <a href="https://crates.io/crates/trend"><img alt="On crates.io as trend" src="https://img.shields.io/crates/v/trend?style=for-the-badge&label=CRATES.IO&labelColor=000000&color=ffd700"></a>
+  <a href="https://docs.rs/trend"><img alt="API documentation on docs.rs" src="https://img.shields.io/badge/DOCS-DOCS.RS-5fd7ff?style=for-the-badge&labelColor=000000"></a>
   <img alt="Rust 1.88 or newer" src="https://img.shields.io/badge/RUST-1.88%2B-ff8700?style=for-the-badge&labelColor=000000&logo=rust&logoColor=white">
   <img alt="The core has no dependencies" src="https://img.shields.io/badge/CORE%20DEPENDENCIES-0-ffd700?style=for-the-badge&labelColor=000000">
   <a href="LICENSE"><img alt="Apache License 2.0" src="https://img.shields.io/badge/LICENSE-APACHE%202.0-e4e4e4?style=for-the-badge&labelColor=000000"></a>
@@ -39,7 +41,7 @@ steps through three cell encoders.*
 | **Runs in** | Windows Terminal and any modern Unix terminal. Truecolor looks best; 256 colours, 16 colours and monochrome all work. |
 | **Draws with** | Half blocks, quadrants, sextants, Braille dots, or plain ASCII shading. |
 | **Written in** | Rust 1.88 or newer. The core has zero dependencies, and there is a C ABI for other languages. |
-| **Where it stands** | Version 0.1. It works and it is tested, but the API can still change. |
+| **Where it stands** | Version 0.1, on crates.io. It works and it is tested, but the API can still change. |
 
 <sub><code>[ 01 // START ]</code></sub>
 
@@ -84,12 +86,16 @@ loop {
 Change what happens inside `draw` and you are drawing your own thing, one pixel at a time or
 with the built-in shapes.
 
-TRend is not on crates.io yet. Until it is, depend on it straight from this repository:
+To use it in your own project, add the crates you need from [crates.io](https://crates.io/crates/trend):
+
+```text
+cargo add trend trend-term
+```
 
 ```toml
 [dependencies]
-trend = { git = "https://github.com/Toast-Knight/TRend" }
-trend-term = { git = "https://github.com/Toast-Knight/TRend" }
+trend = "0.1"
+trend-term = "0.1"
 ```
 
 <sub><code>[ 02 // BUILD ]</code></sub>
@@ -179,7 +185,7 @@ cells it uses, and zoom in until you can see the characters.
 
 ## The crates
 
-Start with `trend` and `trend-term`. Add the others when you need them.
+Start with `trend` and `trend-term`. Add the others when you need them. All of them are on crates.io under the names below, with API documentation on docs.rs.
 
 | Crate | What it gives you | Depends on |
 | --- | --- | --- |
@@ -199,7 +205,8 @@ use the core.
 
 Sound is kept out of the suite on purpose. [`trend-audio`](adapters/audio/) is a basic adapter
 for programs that want it (WAV files and tones, a small mixer, the system's output behind a
-feature). It is not a member of the workspace and nothing here depends on it.
+feature). It is not a member of the workspace, nothing here depends on it, and it is not on
+crates.io yet.
 
 <sub><code>[ 05 // CELLS ]</code></sub>
 

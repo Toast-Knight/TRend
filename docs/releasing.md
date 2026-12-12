@@ -29,7 +29,28 @@ git push origin v0.1.0
 The release workflow validates the tag, versions, changelog, formatting, tests,
 and Clippy. It then builds validated Windows x64, Linux x64, and Android ARM64
 packages, creates platform archives, generates `SHA256SUMS`, and publishes a
-GitHub Release. Crates.io publishing remains intentionally disabled.
+GitHub Release. It does not publish to crates.io; that is done by hand (below).
 
 If a release job fails, fix the source and create a new version. Do not move or
 replace a published release tag.
+
+## Publish to crates.io
+
+Publishing is done by hand, from a clean checkout of the tagged commit, after `cargo login`.
+The crates depend on each other, so they go up in this order:
+
+```text
+cargo publish -p trend
+cargo publish -p trend-text
+cargo publish -p trend-3d
+cargo publish -p trend-image
+cargo publish -p trend-animation
+cargo publish -p trend-video
+cargo publish -p trend-term
+cargo publish -p trend-media
+cargo publish -p trend-ui
+cargo publish -p trend-ui-media
+```
+
+`cargo package -p <name>` first shows exactly what would be uploaded and builds it. A published
+version cannot be changed or removed, only yanked, so a fix is always a new version.

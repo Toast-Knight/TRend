@@ -1,3 +1,23 @@
+//! Bounded animation decoding for TRend: GIF (and animated WebP behind the `webp` feature) to
+//! straight RGBA frames on a timeline, with limits on size, frame count and memory checked as
+//! the file is read.
+//!
+//! ```no_run
+//! use std::time::Duration;
+//! use trend_animation::{DecodeLimits, decode_gif};
+//!
+//! let bytes = std::fs::read("clip.gif")?;
+//! // The last argument is "now" on your own clock; playback positions are measured from it.
+//! let animation = decode_gif(&bytes, DecodeLimits::default(), Duration::ZERO)?;
+//! println!("{} frames", animation.frame_count());
+//! let first = animation.frame_at(0)?;
+//! # let _ = first;
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
+//! [`decode_gif`] decodes every frame up front. [`decode_gif_streaming`] returns an
+//! [`AnimationDecoder`] that decodes frames as they are asked for, which suits long animations.
+
 use core::fmt;
 use core::num::NonZeroU64;
 use core::time::Duration;
@@ -16,6 +36,7 @@ use trend::{
 #[cfg(feature = "webp")]
 type IncrementalWebPDecoder = WebPDecoder<BufReader<Cursor<Arc<[u8]>>>>;
 
+/// Bounds on what a decoder will accept: size, number of frames and memory.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DecodeLimits {
     pub max_width: u32,
@@ -45,6 +66,7 @@ impl Default for DecodeLimits {
     }
 }
 
+/// Why an animation could not be decoded.
 #[derive(Debug)]
 pub enum DecodeError {
     Gif(gif::DecodingError),
@@ -111,6 +133,7 @@ struct DecodedFrame {
     timestamp: Duration,
 }
 
+/// An animation with every frame decoded, and its timeline.
 #[derive(Clone, Debug)]
 pub struct DecodedAnimation {
     frames: Vec<DecodedFrame>,
@@ -138,6 +161,7 @@ enum PendingDisposal {
     Previous(Vec<u8>),
 }
 
+/// A GIF decoded a frame at a time, as frames are asked for.
 pub struct AnimationDecoder {
     source: Arc<[u8]>,
     decoder: gif::Decoder<Cursor<Arc<[u8]>>>,
@@ -376,6 +400,8 @@ impl AnimationDecoder {
     }
 }
 
+/// Opens a GIF for frame-by-frame decoding. `wall_now` is the current time on your own clock;
+/// playback positions are measured from it.
 pub fn decode_gif_streaming(
     bytes: &[u8],
     limits: DecodeLimits,
@@ -651,6 +677,8 @@ impl DecodedAnimation {
     }
 }
 
+/// Decodes every frame of a GIF. `wall_now` is the current time on your own clock; playback
+/// positions are measured from it.
 pub fn decode_gif(
     bytes: &[u8],
     limits: DecodeLimits,

@@ -8,7 +8,9 @@ license = "Apache-2.0"
 repository = "https://github.com/Toast-Knight/TRend"
 keywords = ["terminal", "tui", "widgets", "interface", "rendering"]
 categories = ["command-line-interface", "gui"]
-publish = false
+homepage = "https://toast-knight.github.io/TRend/"
+readme = "README.md"
+include = ["/src/**", "/examples/**", "/README.md", "/LICENSE", "/NOTICE"]
 
 [features]
 # `App`, which runs a terminal for you. Without it the kit draws into any surface and takes its
@@ -17,12 +19,12 @@ default = ["terminal"]
 terminal = ["trend-term/terminal"]
 
 [dependencies]
-trend = { path = "../.." }
+trend = { version = "0.1.0", path = "../.." }
 # For the event types the widgets read, and (with the `terminal` feature) for `App`, which runs
 # the terminal for you.
-trend-term = { path = "../term", default-features = false }
+trend-term = { version = "0.1.0", path = "../term", default-features = false }
 # The built-in pixel font: for `Ui::big_text`, and for a scaled interface, whose text is drawn.
-trend-text = { path = "../text" }
+trend-text = { version = "0.1.0", path = "../text" }
 
 [[example]]
 name = "gallery"

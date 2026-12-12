@@ -1,3 +1,28 @@
+//! One way to open any picture, animation or video for TRend.
+//!
+//! [`MediaSource::open`] works out what a file is from its first bytes (falling back to its
+//! extension), decodes it with `trend-image`, `trend-animation` or `trend-video`, and hands
+//! back RGBA frames the same way for all three.
+//!
+//! ```no_run
+//! use std::path::Path;
+//! use std::time::Duration;
+//! use trend_media::{MediaLimits, MediaSource};
+//!
+//! let mut source = MediaSource::open(Path::new("holiday.gif"), MediaLimits::default())?;
+//! let info = source.info();
+//! println!("{:?}, {} x {}", info.kind, info.width, info.height);
+//! // The frame due two seconds in (for a still picture, always the picture).
+//! if let Some(frame) = source.frame_at(Duration::from_secs(2))? {
+//!     # let _ = frame;
+//! }
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
+//! [`PreviewSession`] adds playback over a source: a range to play, looping, pause, resume and
+//! seek, all driven by a clock you pass in. Nothing here starts a thread or a timer, and sound
+//! is not decoded.
+
 use core::fmt;
 use core::time::Duration;
 use std::fs::{self, File};
@@ -26,6 +51,7 @@ pub use detection::{DetectionEvidence, MediaCategory, MediaDetection, MediaForma
 
 const DETECTION_BYTES: usize = 4 * 1024;
 
+/// Whether a source is a still picture, an animation or a video.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MediaKind {
     Image,
@@ -33,6 +59,7 @@ pub enum MediaKind {
     Video,
 }
 
+/// What this build can do with a format: recognise it, decode it, animate it, and so on.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct AdapterCapabilities {
     pub can_detect: bool,
@@ -82,6 +109,7 @@ impl AdapterCapabilities {
     }
 }
 
+/// What is known about an opened source: its kind, size, length and frame rate.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MediaInfo {
     pub kind: MediaKind,
@@ -93,6 +121,8 @@ pub struct MediaInfo {
     pub seek_accuracy: Option<SeekAccuracy>,
 }
 
+/// A frame with its timing: the time that was asked for, the time the frame belongs to, and how
+/// long it lasts.
 #[derive(Clone, Copy, Debug)]
 pub struct MediaFrame<'a> {
     pub view: PixelFrameView<'a>,
@@ -101,6 +131,7 @@ pub struct MediaFrame<'a> {
     pub duration: Option<Duration>,
 }
 
+/// What a seek did: the time asked for, the first frame after it, and how exact it was.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SeekResult {
     pub requested_timestamp: Duration,
@@ -108,6 +139,7 @@ pub struct SeekResult {
     pub accuracy: Option<SeekAccuracy>,
 }
 
+/// Decoding limits for pictures, animations and video together.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct MediaLimits {
     pub image: ImageLimits,
@@ -115,6 +147,7 @@ pub struct MediaLimits {
     pub video: VideoLimits,
 }
 
+/// Why a source could not be opened, decoded or played.
 #[derive(Debug)]
 pub enum MediaError {
     Io(std::io::Error),
@@ -196,6 +229,7 @@ enum DecodedMedia {
     },
 }
 
+/// A picture, animation or video opened from a file, behind one interface.
 pub struct MediaSource {
     media: DecodedMedia,
     info: MediaInfo,
@@ -489,6 +523,7 @@ impl MediaSource {
     }
 }
 
+/// The part of a source to play: where it starts, how long it runs, and whether it loops.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PreviewRange {
     pub start: Duration,
@@ -496,6 +531,7 @@ pub struct PreviewRange {
     pub looping: bool,
 }
 
+/// Where a [`PreviewSession`] is in its life.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SessionState {
     Stopped,
@@ -505,6 +541,8 @@ pub enum SessionState {
     Cancelled,
 }
 
+/// Plays a [`MediaSource`] against a clock you supply: start, pause, resume, seek and stop.
+/// It has no timer or thread of its own.
 pub struct PreviewSession {
     source: MediaSource,
     clock: PlaybackClock,
