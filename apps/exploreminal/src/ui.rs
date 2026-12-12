@@ -979,11 +979,13 @@ impl ExplorerUi {
         let control_height = bar
             .height
             .min(ExplorerLayout::toolbar_controls(layout.profile, scale));
-        // Icons are twice as wide as tall in cells, which is square on screen.
+        // Icons are twice as wide as tall in cells, which is square on screen. A look with
+        // edges needs a column each side of the icon for them, so its buttons are one wider;
+        // without that the icon fell below its smallest size and only a small glyph showed.
         let button_width: u16 = if layout.profile == LayoutProfile::Minimal {
             3
         } else {
-            control_height * 2 + 1
+            control_height * 2 + if p.bevels { 2 } else { 1 }
         };
         let control_y = bar.y + bar.height.saturating_sub(control_height) / 2;
         let input_y = bar.y + bar.height.saturating_sub(1) / 2;
