@@ -123,12 +123,12 @@ impl Scene for Hero {
         let glitch = 1.0 + laughing.map_or(0.0, |age| 2.2 * (1.0 - age / 1.8));
         let slot = (seconds * 8.0) as i32;
 
-        // A black screen: the skull stands on its own.
+        // See-through, so the page's background shows around the skull.
         self.cells.resize(columns, rows).ok();
         for cell in self.cells.cells_mut() {
             cell.glyph = ' ' as u32;
             cell.foreground = grey(0.0);
-            cell.background = Color::rgb(0, 0, 0);
+            cell.background = Color::DEFAULT;
             cell.attributes = 0;
         }
 
