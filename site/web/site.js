@@ -590,6 +590,8 @@ const SOUNDTRACK = {
   loopStart: 13.4, loopEnd: 333.6778, firstLoud: 574,
   hits: [4.6, 4.852, 5.663, 6.498, 7.214, 7.877, 8.807, 40.763, 52.648, 64.17, 83.685, 96.81, 108.25, 128.024, 142.836, 157.748, 173.266, 184.908, 204.116, 204.372, 219.683, 235.572, 254.057, 265.541, 265.8, 274.758, 290.28, 308.805, 318.591],
 };
+// Everything the page plays goes through one master volume, at half of full.
+const SOUND_VOLUME = 0.5;
 const Sound = {
   context: null,
   master: null,
@@ -613,7 +615,7 @@ const Sound = {
     }
     this.context = new Context();
     this.master = this.context.createGain();
-    this.master.gain.value = this.on ? 1 : 0;
+    this.master.gain.value = this.on ? SOUND_VOLUME : 0;
     this.master.connect(this.context.destination);
     this.loading = (async () => {
       const bytes = await (await fetch('audio/soundtrack.mp3')).arrayBuffer();
@@ -721,7 +723,7 @@ const Sound = {
     }
     showSound();
     if (!this.context) return;
-    this.master.gain.setTargetAtTime(on ? 1 : 0, this.context.currentTime, 0.05);
+    this.master.gain.setTargetAtTime(on ? SOUND_VOLUME : 0, this.context.currentTime, 0.05);
     if (on) {
       this.context.resume();
       await this.loading;
