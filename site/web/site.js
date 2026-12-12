@@ -70,7 +70,8 @@ class Terminal {
     this.live = canvas.closest('.live');
     this.console = Boolean(this.live?.classList.contains('console'));
     this.active = !this.console;
-    this.colours = 1;
+    // Consoles show full colour unless told otherwise.
+    this.colours = this.console ? 0 : 1;
     this.zoom = 1;
     this.quality = 1;
     // Where a zoomed console looks, as a share of its width and height: it follows the pointer.
@@ -450,6 +451,7 @@ async function start() {
     for (const canvas of canvases) canvas.closest('.demo')?.classList.add('failed');
     console.error('TRend demos could not start', error);
     endIntro();
+    gate?.remove();
     return;
   }
   document.documentElement.classList.add('live-page');
@@ -513,7 +515,12 @@ async function start() {
       // The top of the page holds still under the intro, and starts its own clock when the
       // intro has gone, so its skull, name and prompt arrive where they can be seen.
       let own = seconds;
-      if (terminal.canvas.dataset.afterIntro === '1') {
+      // The intro starts its clock when it starts: after the click that lets sound play.
+      if (terminal.canvas === introCanvas) {
+        if (document.documentElement.classList.contains('intro-gated')) continue;
+        terminal.origin ??= now;
+        own = (now - terminal.origin) / 1000;
+      } else if (terminal.canvas.dataset.afterIntro === '1') {
         if (document.documentElement.classList.contains('intro-playing')) continue;
         terminal.origin ??= now;
         own = (now - terminal.origin) / 1000;
@@ -566,10 +573,153 @@ function wrap(canvas) {
 }
 for (const canvas of document.querySelectorAll('canvas.term:not([data-backdrop])')) wrap(canvas);
 
+// Sound: a long glitch under the intro, slowing from full speed to 75% near its end, fading
+// into Beach Awakening, which slows from 75% to 45% over its first ten seconds and stays there,
+// with short slices of the glitch and a stutter in the song now and then. Browsers play sound
+// only after a click or key, so with sound on the intro waits for one. The choice is
+// remembered in this browser when it can be.
+const Sound = {
+  context: null,
+  master: null,
+  buffers: {},
+  loading: Promise.resolve(),
+  on: true,
+  started: false,
+  init() {
+    try {
+      this.on = localStorage.getItem('trend-sound') !== 'off';
+    } catch (error) {
+      this.on = true;
+    }
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) {
+      this.on = false;
+      return;
+    }
+    this.context = new Context();
+    this.master = this.context.createGain();
+    this.master.gain.value = this.on ? 1 : 0;
+    this.master.connect(this.context.destination);
+    this.loading = Promise.all(
+      [['glitch', 'audio/glitch.mp3'], ['music', 'audio/beach-awakening.mp3']].map(async ([name, path]) => {
+        const bytes = await (await fetch(path)).arrayBuffer();
+        this.buffers[name] = await new Promise((done, fail) => this.context.decodeAudioData(bytes, done, fail));
+      }),
+    ).catch((error) => console.warn('The sound could not be loaded', error));
+  },
+  // Under the intro, `length` seconds long, then the music.
+  async intro(length) {
+    if (!this.context) return;
+    this.context.resume();
+    await this.loading;
+    const glitch = this.buffers.glitch;
+    if (!glitch) return;
+    const now = this.context.currentTime;
+    const source = this.context.createBufferSource();
+    source.buffer = glitch;
+    source.loop = true;
+    const gain = this.context.createGain();
+    gain.gain.setValueAtTime(0.8, now);
+    gain.gain.setValueAtTime(0.8, now + length - 0.6);
+    gain.gain.linearRampToValueAtTime(0, now + length + 0.9);
+    source.playbackRate.setValueAtTime(1, now);
+    source.playbackRate.setValueAtTime(1, now + length * 0.6);
+    source.playbackRate.linearRampToValueAtTime(0.75, now + length * 0.95);
+    source.connect(gain).connect(this.master);
+    source.start(now);
+    source.stop(now + length + 1);
+    this.music(now + length - 0.4);
+  },
+  // Beach Awakening, slowing to 45% and looping, from `at` (the audio clock).
+  music(at) {
+    if (this.started || !this.buffers.music) return;
+    this.started = true;
+    const start = Math.max(at ?? 0, this.context.currentTime);
+    const source = this.context.createBufferSource();
+    source.buffer = this.buffers.music;
+    source.loop = true;
+    const gain = this.context.createGain();
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(0.7, start + 1.6);
+    source.playbackRate.setValueAtTime(0.75, start);
+    source.playbackRate.linearRampToValueAtTime(0.45, start + 10);
+    source.connect(gain).connect(this.master);
+    source.start(start);
+    this.song = source;
+    this.songGain = gain;
+    const later = () => {
+      this.glitch(0.3, true);
+      setTimeout(later, 7000 + Math.random() * 11000);
+    };
+    setTimeout(later, (start - this.context.currentTime + 12 + Math.random() * 6) * 1000);
+  },
+  // A short slice of the glitch, and (with `song`) a stutter or a tape dip in the music.
+  glitch(level = 0.3, song = false) {
+    const glitch = this.buffers.glitch;
+    if (!this.context || !glitch || !this.on || this.context.state !== 'running') return;
+    const now = this.context.currentTime;
+    const length = 0.15 + Math.random() * 0.5;
+    const source = this.context.createBufferSource();
+    source.buffer = glitch;
+    source.playbackRate.value = 0.8 + Math.random() * 0.5;
+    const gain = this.context.createGain();
+    gain.gain.value = level;
+    source.connect(gain).connect(this.master);
+    source.start(now, Math.random() * (glitch.duration - length), length);
+    if (song && this.song) {
+      if (Math.random() < 0.5) {
+        const rate = this.song.playbackRate;
+        rate.cancelScheduledValues(now);
+        rate.setValueAtTime(0.45, now);
+        rate.linearRampToValueAtTime(0.3, now + length * 0.6);
+        rate.linearRampToValueAtTime(0.45, now + length + 0.15);
+      } else {
+        const volume = this.songGain.gain;
+        volume.cancelScheduledValues(now);
+        let time = now;
+        for (let i = 0; i < 6; i++) {
+          volume.setValueAtTime(i % 2 ? 0.7 : 0.06, time);
+          time += length / 6;
+        }
+        volume.setValueAtTime(0.7, time);
+      }
+      document.documentElement.classList.add('glitching');
+      setTimeout(() => document.documentElement.classList.remove('glitching'), 240);
+    }
+  },
+  // Turns the sound on or off. Turning it on also starts the music if it has not started.
+  async set(on) {
+    this.on = on;
+    try {
+      localStorage.setItem('trend-sound', on ? 'on' : 'off');
+    } catch (error) {
+      // Not remembered; it still applies now.
+    }
+    showSound();
+    if (!this.context) return;
+    this.master.gain.setTargetAtTime(on ? 1 : 0, this.context.currentTime, 0.05);
+    if (on) {
+      this.context.resume();
+      await this.loading;
+      this.music();
+    }
+  },
+};
+Sound.init();
+const soundSwitch = document.querySelector('button.sound');
+function showSound() {
+  if (soundSwitch) soundSwitch.textContent = `Sound: ${Sound.on ? 'on' : 'off'}`;
+}
+showSound();
+soundSwitch?.addEventListener('click', () => Sound.set(!Sound.on));
+
 // The intro: TRend's own boot sequence over the page, which dissolves to show it. It plays
-// every time the page opens, but not for people who prefer less motion. A click, key or scroll
-// skips it.
+// every time the page opens, but not for people who prefer less motion. With sound on it waits
+// for a click or key first (that is what lets the browser play sound); after that a click, key
+// or scroll skips it.
+const INTRO_LENGTH = 3.8;
 const introCanvas = document.querySelector('canvas.term.intro');
+const gate = document.querySelector('.gate');
 function endIntro() {
   if (!introCanvas || !introCanvas.isConnected) return;
   const terminal = TERMINALS.find((t) => t.canvas === introCanvas);
@@ -581,29 +731,54 @@ function endIntro() {
     hero.draw(0);
   }
   introCanvas.remove();
-  document.documentElement.classList.remove('intro-playing');
+  gate?.remove();
+  document.documentElement.classList.remove('intro-playing', 'intro-gated');
   revealVisible();
 }
-if (introCanvas) {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    introCanvas.remove();
-  } else {
-    document.documentElement.classList.add('intro-playing');
+function runIntro() {
+  document.documentElement.classList.remove('intro-gated');
+  gate?.remove();
+  setTimeout(() => {
     for (const kind of ['pointerdown', 'keydown', 'wheel', 'touchstart']) {
       window.addEventListener(kind, endIntro, { once: true, passive: true });
     }
-    // The intro lasts 3.8 seconds from the first frame; give up waiting after 9.
-    setTimeout(endIntro, 9000);
-    const watch = () => {
-      const terminal = TERMINALS.find((t) => t.canvas === introCanvas);
-      if (terminal && terminal.started !== undefined && performance.now() - terminal.started > 3850) {
-        endIntro();
-      } else if (introCanvas.isConnected) {
-        requestAnimationFrame(watch);
-      }
-    };
-    requestAnimationFrame(watch);
+  }, 300);
+  // Give up waiting for the intro if it has not finished well after it should have.
+  setTimeout(endIntro, (INTRO_LENGTH + 5) * 1000);
+  const watch = () => {
+    const terminal = TERMINALS.find((t) => t.canvas === introCanvas);
+    if (terminal && terminal.started !== undefined && performance.now() - terminal.started > INTRO_LENGTH * 1000 + 50) {
+      endIntro();
+    } else if (introCanvas.isConnected) {
+      requestAnimationFrame(watch);
+    }
+  };
+  requestAnimationFrame(watch);
+}
+if (introCanvas) {
+  if (STILL) {
+    introCanvas.remove();
+    gate?.remove();
+  } else {
+    document.documentElement.classList.add('intro-playing');
+    if (Sound.on && Sound.context && gate) {
+      document.documentElement.classList.add('intro-gated');
+      const open = (event) => {
+        if (event.type === 'keydown' && ['Tab', 'Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
+        window.removeEventListener('pointerdown', open);
+        window.removeEventListener('keydown', open);
+        Sound.intro(INTRO_LENGTH);
+        runIntro();
+      };
+      window.addEventListener('pointerdown', open);
+      window.addEventListener('keydown', open);
+    } else {
+      gate?.remove();
+      runIntro();
+    }
   }
+} else {
+  gate?.remove();
 }
 
 // Things come in as they are scrolled to: headings decode out of random characters, and
@@ -653,6 +828,19 @@ for (const element of revealing) {
   element.classList.add('reveal');
   revealer.observe(element);
 }
+// The last lines of the page can sit in the bottom margin the observer ignores, so reaching the
+// end of the page shows whatever is left.
+addEventListener('scroll', () => {
+  if (document.documentElement.classList.contains('intro-playing')) return;
+  if (innerHeight + scrollY < document.documentElement.scrollHeight - 4) return;
+  let order = 0;
+  for (const element of revealing) {
+    if (element.classList.contains('in')) continue;
+    element.style.animationDelay = `${order++ * 70}ms`;
+    reveal(element);
+    revealer.unobserve(element);
+  }
+}, { passive: true });
 // Shows what is already on screen once the intro has gone.
 function revealVisible() {
   let order = 0;
@@ -667,6 +855,123 @@ function revealVisible() {
   }
 }
 if (!document.documentElement.classList.contains('intro-playing')) revealVisible();
+
+// Little pixel-art things in the margins on wide screens, one or two beside each part of the
+// page. They pixelate in as they are scrolled to, bob, wiggle under the pointer, and burst
+// into pixels when clicked (with a blip of the glitch), then put themselves back together.
+const PIXEL_COLOURS = {
+  w: '#e4e4e4', g: '#8a8a8a', d: '#3a3a3a', o: '#ff8700', y: '#ffd700', r: '#af5f00',
+  c: '#5fd7ff', p: '#ff005f', k: '#000000',
+};
+const SPRITES = [
+  ['...wwwww...', '.wwwwwwwww.', 'wwwwwwwwwww', 'ww...w...ww', 'ww...w...ww', 'wwwwwdwwwww',
+    '.wwww.wwww.', '..wwwwwww..', '..w.w.w.w..', '..wwwwwww..'],
+  ['.....yy.....', '...yyyyyy...', '.yyyyyyyyyy.', 'oyyyyyyyyyyr', 'oooyyyyyyrrr', 'oooooyyrrrrr',
+    'oooooorrrrrr', 'oooooorrrrrr', 'oooooorrrrrr', '.ooooorrrrr.', '...ooorrr...', '.....or.....'],
+  ['gggggggg..', 'gddddddgg.', 'gddddwdggg', 'gddddwdggg', 'gggggggggg', 'gwwwwwwwwg', 'gwccccccwg',
+    'gwwwwwwwwg', 'gwccccccwg', 'gggggggggg'],
+  ['...wwww...', '.wwwwwwww.', 'wwwwwwwwww', 'ww.www.www', 'ww.www.www', 'wwwwwwwwww', 'wwwwwwwwww',
+    'wwwwwwwwww', 'wwwwwwwwww', 'w.ww.ww.ww'],
+  ['d.......', 'dd......', 'dwd.....', 'dwwd....', 'dwwwd...', 'dwwwwd..', 'dwwwwwd.', 'dwwwwwwd',
+    'dwwwdddd', 'dwdwd...', 'dd.dwd..', '....dd..'],
+  ['gggggggggggg', 'gkkkkkkkkkkg', 'gkckkkkkkkkg', 'gkkckkkkkkkg', 'gkckkcccckkg', 'gkkkkkkkkkkg',
+    'gggggggggggg', '....gggg....', '..gggggggg..'],
+  ['.pp...pp.', 'ppppppppp', 'ppppppppp', 'ppppppppp', '.ppppppp.', '..ppppp..', '...ppp...', '....p....'],
+  ['....y....', '....y....', '...yyy...', 'yyyyyyyyy', '.yyyyyyy.', '..yyyyy..', '.yyy.yyy.', '.yy...yy.',
+    'y.......y'],
+];
+const PIXEL = 5;
+const crumbs = document.createElement('canvas');
+crumbs.className = 'crumbs';
+crumbs.setAttribute('aria-hidden', 'true');
+document.body.append(crumbs);
+const flying = [];
+function drawSprite(canvas, rows) {
+  canvas.width = rows[0].length;
+  canvas.height = rows.length;
+  canvas.style.width = `${canvas.width * PIXEL}px`;
+  canvas.style.height = `${canvas.height * PIXEL}px`;
+  const g = canvas.getContext('2d');
+  rows.forEach((line, y) => [...line].forEach((key, x) => {
+    if (PIXEL_COLOURS[key]) {
+      g.fillStyle = PIXEL_COLOURS[key];
+      g.fillRect(x, y, 1, 1);
+    }
+  }));
+}
+function burst(sprite) {
+  if (sprite.classList.contains('gone')) return;
+  const rows = SPRITES[Number(sprite.dataset.sprite)];
+  const box = sprite.getBoundingClientRect();
+  rows.forEach((line, y) => [...line].forEach((key, x) => {
+    if (!PIXEL_COLOURS[key]) return;
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 60 + Math.random() * 220;
+    flying.push({
+      x: box.left + x * PIXEL, y: box.top + y * PIXEL, colour: PIXEL_COLOURS[key],
+      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 160, life: 1,
+    });
+  }));
+  sprite.classList.add('gone');
+  Sound.glitch(0.22);
+  // Back together, pixelating in again.
+  setTimeout(() => {
+    sprite.classList.remove('gone', 'awake');
+    requestAnimationFrame(() => requestAnimationFrame(() => sprite.classList.add('awake')));
+  }, 1400);
+  if (flying.length && !crumbs.running) requestAnimationFrame(fly);
+}
+function fly(now) {
+  crumbs.running = true;
+  const ratio = window.devicePixelRatio || 1;
+  if (crumbs.width !== Math.round(innerWidth * ratio) || crumbs.height !== Math.round(innerHeight * ratio)) {
+    crumbs.width = Math.round(innerWidth * ratio);
+    crumbs.height = Math.round(innerHeight * ratio);
+  }
+  const g = crumbs.getContext('2d');
+  g.setTransform(ratio, 0, 0, ratio, 0, 0);
+  g.clearRect(0, 0, innerWidth, innerHeight);
+  const step = 1 / 60;
+  for (const bit of flying) {
+    bit.vy += 520 * step;
+    bit.x += bit.vx * step;
+    bit.y += bit.vy * step;
+    bit.life -= step * 0.9;
+    g.globalAlpha = Math.max(0, bit.life);
+    g.fillStyle = bit.colour;
+    g.fillRect(Math.round(bit.x), Math.round(bit.y), PIXEL, PIXEL);
+  }
+  g.globalAlpha = 1;
+  for (let i = flying.length - 1; i >= 0; i--) if (flying[i].life <= 0) flying.splice(i, 1);
+  if (flying.length) requestAnimationFrame(fly);
+  else {
+    g.clearRect(0, 0, innerWidth, innerHeight);
+    crumbs.running = false;
+  }
+}
+const waking = new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    entry.target.classList.add('awake');
+    waking.unobserve(entry.target);
+  }
+}, { threshold: 0.5 });
+[...document.querySelectorAll('main > section')].forEach((section, index) => {
+  const count = index % 3 === 1 ? 2 : 1;
+  for (let k = 0; k < count; k++) {
+    const sprite = document.createElement('canvas');
+    const which = (index * 3 + k * 5) % SPRITES.length;
+    sprite.className = `critter ${(index + k) % 2 ? 'right' : 'left'}`;
+    sprite.dataset.sprite = String(which);
+    sprite.setAttribute('aria-hidden', 'true');
+    sprite.style.top = `${12 + ((index * 37 + k * 41) % 70)}%`;
+    sprite.style.animationDelay = `${((index + k) % 5) * -0.4}s`;
+    drawSprite(sprite, SPRITES[which]);
+    sprite.addEventListener('click', () => burst(sprite));
+    section.append(sprite);
+    waking.observe(sprite);
+  }
+});
 
 // Headings that tear now and then (the copies are drawn by CSS from data-text).
 for (const heading of document.querySelectorAll('main h2')) {
