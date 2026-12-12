@@ -333,7 +333,15 @@ async function start() {
       if (!terminal.visible || terminal.gone) continue;
       // The background moves slowly: every other frame is plenty, and saves the work.
       if (terminal.canvas.classList.contains('backdrop') && count % 2 === 1) continue;
-      terminal.draw(still ? Math.min(seconds, 3) : seconds);
+      // The top of the page holds still under the intro, and starts its own clock when the
+      // intro has gone, so its skull, name and prompt arrive where they can be seen.
+      let own = seconds;
+      if (terminal.canvas.closest('.hero')) {
+        if (document.documentElement.classList.contains('intro-playing')) continue;
+        terminal.origin ??= now;
+        own = (now - terminal.origin) / 1000;
+      }
+      terminal.draw(still ? Math.min(own, 3) : own);
     }
     requestAnimationFrame(frame);
   };

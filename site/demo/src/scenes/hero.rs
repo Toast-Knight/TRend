@@ -7,7 +7,7 @@ use trend::text::TextStyle;
 use trend::{Cell, CellFrame, Color, PixelBuffer};
 use trend_term::MouseAction;
 use trend_text::{Font, draw_text};
-use trend_ui::Ui;
+use trend_ui::{Ease, Ui};
 
 use super::Scene;
 use super::skull::{Pose, RAMP, Skull, grey, hash};
@@ -200,6 +200,9 @@ impl Scene for Hero {
         let text_columns = (i32::from(columns) - text_x - 3).max(0) as u16;
         let title_rows = (f32::from(rows) * 0.34) as u16;
         let title_y = (f32::from(rows) * 0.16) as i32;
+        // The name drops in from above and bounces: past its place, back, then onto it.
+        let drop = Ease::Overshoot.at(((seconds - 0.4) / 1.1).clamp(0.0, 1.0));
+        let fall = ((1.0 - drop) * (title_y + i32::from(title_rows)) as f32).round() as i32;
         if wide && text_columns > 20 {
             let split = i32::from(hash(slot, 0, 12) > 0.9 || laughing.is_some());
             let ink = self.title_ink(text_columns, title_rows).to_vec();
@@ -212,7 +215,7 @@ impl Scene for Hero {
             };
             for row in 0..i32::from(title_rows) {
                 for column in 0..i32::from(text_columns) {
-                    let (x, y) = (text_x + column, title_y + row);
+                    let (x, y) = (text_x + column, title_y + row - fall);
                     let main = at(row, column);
                     let tick = (seconds * 3.0 + hash(column, row, 13) * 5.0) as i32;
                     if main > 0.12 {
