@@ -392,7 +392,9 @@ mod tests {
             base,
             ThumbnailStore::key(Path::new("a/b.png"), 11, Some(time))
         );
-        let later = time + Duration::from_nanos(1);
+        // A millisecond, not a nanosecond: Windows keeps file times in 100 ns steps, so a
+        // nanosecond added there rounds away and the two times are equal.
+        let later = time + Duration::from_millis(1);
         assert_ne!(
             base,
             ThumbnailStore::key(Path::new("a/b.png"), 10, Some(later))
