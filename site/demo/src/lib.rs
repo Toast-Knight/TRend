@@ -41,7 +41,10 @@ impl Host {
     pub fn new(kind: SceneKind, columns: u16, rows: u16) -> Self {
         let scene = kind.make();
         let style = scene.style();
-        let theme = hud_theme();
+        let mut theme = hud_theme();
+        if scene.see_through() {
+            theme.background = Color::DEFAULT;
+        }
         let viewport = viewport(columns, rows);
         Self {
             state: UiState::new(),

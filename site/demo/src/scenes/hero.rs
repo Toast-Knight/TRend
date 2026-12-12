@@ -55,6 +55,10 @@ fn put(frame: &mut CellFrame, columns: u16, x: i32, y: i32, glyph: char, color: 
 }
 
 impl Scene for Hero {
+    fn see_through(&self) -> bool {
+        true
+    }
+
     fn frame(&mut self, ui: &mut Ui<'_, Dyn>, seconds: f32) {
         let area = ui.area();
         let (columns, rows) = (area.width, area.height);

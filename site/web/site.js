@@ -189,6 +189,22 @@ class Terminal {
     const length = exports.site_cells_len(this.handle);
     if (!pointer || !length) return;
     const cells = new Uint32Array(exports.memory.buffer, pointer, length);
+    // A see-through screen with nothing on it is cleared once, then left alone.
+    if (this.clear) {
+      let empty = true;
+      for (let at = 0; at < length; at += 4) {
+        if ((cells[at] !== 32 && cells[at] !== 0) || cells[at + 2] !== DEFAULT) {
+          empty = false;
+          break;
+        }
+      }
+      if (empty) {
+        if (!this.wasEmpty) this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        this.wasEmpty = true;
+        return;
+      }
+      this.wasEmpty = false;
+    }
     const g = this.context;
     const s = this.scale;
     const w = CELL_W * s;
@@ -336,7 +352,7 @@ async function start() {
       // The top of the page holds still under the intro, and starts its own clock when the
       // intro has gone, so its skull, name and prompt arrive where they can be seen.
       let own = seconds;
-      if (terminal.canvas.closest('.hero')) {
+      if (terminal.canvas.dataset.afterIntro === '1') {
         if (document.documentElement.classList.contains('intro-playing')) continue;
         terminal.origin ??= now;
         own = (now - terminal.origin) / 1000;
