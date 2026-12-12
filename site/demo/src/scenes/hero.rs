@@ -17,6 +17,18 @@ use crate::Dyn;
 pub const CYAN: Color = Color::rgb(95, 215, 255);
 pub const PINK: Color = Color::rgb(255, 0, 95);
 
+/// TRend's own colours, orange into yellow: 256-colour entries 208 and 220.
+pub const ORANGE: [f32; 3] = [255.0, 135.0, 0.0];
+pub const YELLOW: [f32; 3] = [255.0, 215.0, 0.0];
+
+/// TRend's colour `along` the name (0 orange, 1 yellow), at `light` (0 dark, 1 full).
+pub fn brand(along: f32, light: f32) -> Color {
+    let along = along.clamp(0.0, 1.0);
+    let light = light.clamp(0.0, 1.0);
+    let channel = |k: usize| ((ORANGE[k] + (YELLOW[k] - ORANGE[k]) * along) * light) as u8;
+    Color::rgb(channel(0), channel(1), channel(2))
+}
+
 pub struct Hero {
     pointer: Option<(f32, f32)>,
     /// Where the skull is looking (yaw, pitch), eased toward the pointer.
@@ -240,7 +252,10 @@ impl Scene for Hero {
                             x,
                             y,
                             glyph,
-                            grey(0.6 + 0.4 * main),
+                            brand(
+                                column as f32 / f32::from(text_columns.max(1)),
+                                0.55 + 0.45 * main,
+                            ),
                         );
                     } else if split > 0 && at(row, column + split) > 0.3 {
                         put(&mut self.cells, columns, x, y, '▓', PINK);
