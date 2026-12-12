@@ -117,6 +117,7 @@ fn level(volume: f32) -> f32 {
 }
 
 impl Mixer {
+    /// A mixer with nothing playing, at full volume.
     pub const fn new() -> Self {
         Self {
             voices: Vec::new(),
@@ -167,6 +168,7 @@ impl Mixer {
         }
     }
 
+    /// Sets one sound's volume at once, from 0 to 1 (up to 4 to make it louder).
     pub fn set_volume(&mut self, voice: Voice, volume: f32) {
         if let Some(playing) = self.voice(voice) {
             playing.volume = level(volume);
@@ -206,6 +208,7 @@ impl Mixer {
         self.master = level(volume);
     }
 
+    /// The volume of everything together.
     pub const fn master(&self) -> f32 {
         self.master
     }
@@ -264,6 +267,7 @@ impl Mixer {
         }
     }
 
+    /// Sets a stream's volume, from 0 to 1 (up to 4 to make it louder).
     pub fn set_stream_volume(&mut self, stream: Stream, volume: f32) {
         if let Some(fed) = self.fed(stream) {
             fed.volume = level(volume);

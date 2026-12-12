@@ -25,14 +25,23 @@ pub const TREND_ERROR_INVALID_OPTIONS: i32 = 6;
 #[derive(Clone, Copy, Debug)]
 #[repr(C)]
 pub struct TrendRenderOptions {
+    /// The size of this struct in bytes, set by the caller so the library can tell versions apart.
     pub struct_size: u32,
+    /// The sampling filter: 0 nearest, 1 bilinear, 2 area.
     pub sampling: u8,
+    /// How strongly to dither, from 0 (off) upwards.
     pub dither_strength: u8,
+    /// Horizontal alignment: 0 start, 1 centre, 2 end.
     pub horizontal_alignment: u8,
+    /// Vertical alignment: 0 start, 1 centre, 2 end.
     pub vertical_alignment: u8,
+    /// Zoom in percent; 100 is no zoom.
     pub zoom_percent: u16,
+    /// Unused; set it to 0.
     pub reserved: u16,
+    /// How far to pan sideways, in cells.
     pub pan_x_cells: i32,
+    /// How far to pan up or down, in cells.
     pub pan_y_cells: i32,
 }
 

@@ -66,11 +66,14 @@ impl Response {
 /// Something the mouse did over an area of the program's own, from [`Ui::mouse`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MouseInput {
+    /// What the mouse did.
     pub action: MouseAction,
-    /// Where, in cells from the area's top left. Fractions say where inside a cell; during a
-    /// drag that has left the area these lie outside it.
+    /// How far across, in cells from the area's left edge. A fraction says where inside the
+    /// cell; during a drag that has left the area it lies outside it.
     pub x: f32,
+    /// How far down, in cells from the area's top edge, in the same way.
     pub y: f32,
+    /// The modifier keys held at the time.
     pub modifiers: Modifiers,
     /// Whether the pointer was over the area (false only during a drag that has left it).
     pub inside: bool,
@@ -217,6 +220,7 @@ impl<E: CellEncoder> Ui<'_, E> {
         self.area
     }
 
+    /// The theme this frame is drawn with.
     pub const fn theme(&self) -> &Theme {
         &self.theme
     }

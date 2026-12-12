@@ -36,7 +36,9 @@ pub enum TextBackground {
 /// How [`put_str`] draws characters.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct TextStyle {
+    /// The colour of the characters.
     pub foreground: Color,
+    /// What is drawn behind the characters.
     pub background: TextBackground,
     /// A combination of [`Cell::BOLD`], [`Cell::UNDERLINE`], and the other
     /// attribute bits.
@@ -53,11 +55,13 @@ impl TextStyle {
         }
     }
 
+    /// Sets what is drawn behind the characters.
     pub const fn with_background(mut self, background: TextBackground) -> Self {
         self.background = background;
         self
     }
 
+    /// Sets the attribute bits, such as [`Cell::BOLD`].
     pub const fn with_attributes(mut self, attributes: u8) -> Self {
         self.attributes = attributes;
         self

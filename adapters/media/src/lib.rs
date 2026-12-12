@@ -54,24 +54,35 @@ const DETECTION_BYTES: usize = 4 * 1024;
 /// Whether a source is a still picture, an animation or a video.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MediaKind {
+    /// A still picture.
     Image,
+    /// A picture that moves: a GIF or an animated WebP.
     Animation,
+    /// A video.
     Video,
 }
 
 /// What this build can do with a format: recognise it, decode it, animate it, and so on.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct AdapterCapabilities {
+    /// The format can be recognised.
     pub can_detect: bool,
+    /// The format can be decoded.
     pub can_decode: bool,
+    /// Its frames can be rendered.
     pub can_render: bool,
+    /// A still frame can be taken from it for a thumbnail.
     pub can_thumbnail: bool,
+    /// It is an animation that can be played.
     pub can_animate: bool,
+    /// Its size and length can be read.
     pub can_extract_metadata: bool,
+    /// It is a video, decoded as it plays and never held whole in memory.
     pub can_stream: bool,
 }
 
 impl AdapterCapabilities {
+    /// What this build can do with `format`, given the features it was built with.
     pub fn for_format(format: MediaFormat) -> Self {
         let decoded = match format {
             MediaFormat::Png
@@ -112,12 +123,19 @@ impl AdapterCapabilities {
 /// What is known about an opened source: its kind, size, length and frame rate.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MediaInfo {
+    /// Whether it is a picture, an animation or a video.
     pub kind: MediaKind,
+    /// Width in pixels.
     pub width: u32,
+    /// Height in pixels.
     pub height: u32,
+    /// How long it lasts; `None` for a still picture.
     pub duration: Option<Duration>,
+    /// The frame rate the file states, as frames over seconds, when it states one.
     pub nominal_frame_rate: Option<(u32, u32)>,
+    /// Whether the file has a sound track. Sound is not decoded.
     pub audio_present: bool,
+    /// How exact seeking is; `None` when the source is not a video.
     pub seek_accuracy: Option<SeekAccuracy>,
 }
 
@@ -125,39 +143,58 @@ pub struct MediaInfo {
 /// long it lasts.
 #[derive(Clone, Copy, Debug)]
 pub struct MediaFrame<'a> {
+    /// The frame's pixels.
     pub view: PixelFrameView<'a>,
+    /// The time that was asked for.
     pub requested_timestamp: Duration,
+    /// The time the frame belongs to.
     pub presentation_timestamp: Duration,
+    /// How long the frame is shown; `None` for a still picture.
     pub duration: Option<Duration>,
 }
 
 /// What a seek did: the time asked for, the first frame after it, and how exact it was.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SeekResult {
+    /// The time that was asked for.
     pub requested_timestamp: Duration,
+    /// The time of the frame the seek landed on, when there is one.
     pub first_frame_timestamp: Option<Duration>,
+    /// How exact the seek was; `None` when the source is not a video.
     pub accuracy: Option<SeekAccuracy>,
 }
 
 /// Decoding limits for pictures, animations and video together.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct MediaLimits {
+    /// Limits for still pictures.
     pub image: ImageLimits,
+    /// Limits for animations.
     pub animation: AnimationLimits,
+    /// Limits for video.
     pub video: VideoLimits,
 }
 
 /// Why a source could not be opened, decoded or played.
 #[derive(Debug)]
 pub enum MediaError {
+    /// The file could not be read.
     Io(std::io::Error),
+    /// A still picture could not be decoded.
     Image(ImageError),
+    /// An animation could not be decoded.
     Animation(AnimationError),
+    /// A video could not be opened or decoded.
     Video(VideoError),
+    /// Decoded pixels could not be viewed as a frame.
     Frame(FrameError),
+    /// The file's extension is not one this crate opens.
     UnsupportedExtension(String),
+    /// The format was recognised, but this build has no decoder for it.
     UnsupportedFormat(MediaFormat),
+    /// Playback was asked of a still picture, which has no timeline.
     StaticSource,
+    /// The range to play is empty or starts past the end of the source.
     InvalidRange,
 }
 
@@ -236,6 +273,7 @@ pub struct MediaSource {
 }
 
 impl MediaSource {
+    /// Opens a file, working out its format from its contents. Pictures are decoded at once; animations and videos are decoded as frames are asked for.
     pub fn open(path: &Path, limits: MediaLimits) -> Result<Self, MediaError> {
         let detection = Self::detect(path, None)?;
         match detection.format {
@@ -277,6 +315,7 @@ impl MediaSource {
         }
     }
 
+    /// Works out what a file is from its first bytes, then `mime` if given, then its extension.
     pub fn detect(path: &Path, mime: Option<&str>) -> Result<MediaDetection, MediaError> {
         let mut file = File::open(path)?;
         let mut bytes = [0_u8; DETECTION_BYTES];
@@ -284,6 +323,7 @@ impl MediaSource {
         Ok(detect(path, mime, &bytes[..length]))
     }
 
+    /// What this build can do with the file at `path`.
     pub fn capabilities(
         path: &Path,
         mime: Option<&str>,
@@ -293,14 +333,17 @@ impl MediaSource {
         ))
     }
 
+    /// The source's kind, size, length and frame rate.
     pub const fn info(&self) -> MediaInfo {
         self.info
     }
 
+    /// A frame that stands for the whole source: its first.
     pub fn representative_frame(&mut self) -> Result<Option<PixelFrameView<'_>>, MediaError> {
         self.frame_at(Duration::ZERO)
     }
 
+    /// The frame to show at `media_time`. `None` when a video has no frame left.
     pub fn frame_at(
         &mut self,
         media_time: Duration,
@@ -310,6 +353,7 @@ impl MediaSource {
             .map(|frame| frame.view))
     }
 
+    /// As [`MediaSource::frame_at`], with the time the frame belongs to and how long it lasts.
     pub fn frame_at_with_timing(
         &mut self,
         media_time: Duration,
@@ -373,10 +417,12 @@ impl MediaSource {
         }
     }
 
+    /// Moves a video to `media_time`. Pictures and animations need no seek, and this does nothing for them.
     pub fn seek(&mut self, media_time: Duration) -> Result<(), MediaError> {
         self.seek_with_timing(media_time).map(|_| ())
     }
 
+    /// As [`MediaSource::seek`], reporting the frame the seek landed on.
     pub fn seek_with_timing(&mut self, media_time: Duration) -> Result<SeekResult, MediaError> {
         let mut first_frame_timestamp = None;
         if let DecodedMedia::Video {
@@ -406,6 +452,7 @@ impl MediaSource {
         })
     }
 
+    /// The bytes held for decoded pixels.
     pub fn retained_bytes(&self) -> usize {
         match &self.media {
             DecodedMedia::Image(image) => image.pixels().len(),
@@ -416,6 +463,7 @@ impl MediaSource {
         }
     }
 
+    /// How many frames have been decoded: for a video, the count so far; for an animation, its number of frames; for a picture, 1.
     pub fn decoded_frames(&self) -> u64 {
         match &self.media {
             DecodedMedia::Image(_) => 1,
@@ -426,6 +474,7 @@ impl MediaSource {
         }
     }
 
+    /// How many video frames were skipped because playback had moved past them. Always 0 for pictures and animations.
     pub fn dropped_frames(&self) -> u64 {
         match &self.media {
             DecodedMedia::Video { decoder, .. } => decoder.dropped_frames(),
@@ -435,6 +484,7 @@ impl MediaSource {
         }
     }
 
+    /// How many video frames were decoded and thrown away while seeking. Always 0 for pictures and animations.
     pub fn seek_discarded_frames(&self) -> u64 {
         match &self.media {
             DecodedMedia::Video { decoder, .. } => decoder.seek_discarded_frames(),
@@ -444,6 +494,7 @@ impl MediaSource {
         }
     }
 
+    /// How many frames' worth of pixels are held at the moment.
     pub fn buffered_frames(&self) -> usize {
         match &self.media {
             DecodedMedia::Image(_) => 1,
@@ -526,18 +577,26 @@ impl MediaSource {
 /// The part of a source to play: where it starts, how long it runs, and whether it loops.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PreviewRange {
+    /// Where in the source playback begins.
     pub start: Duration,
+    /// How long to play from there. It is cut short at the end of the source.
     pub duration: Duration,
+    /// Whether playback goes back to `start` on reaching the end of the range.
     pub looping: bool,
 }
 
 /// Where a [`PreviewSession`] is in its life.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SessionState {
+    /// Not started, or stopped.
     Stopped,
+    /// Playing.
     Playing,
+    /// Paused.
     Paused,
+    /// It played to the end of its range and is not looping.
     Completed,
+    /// It was cancelled.
     Cancelled,
 }
 
@@ -551,6 +610,7 @@ pub struct PreviewSession {
 }
 
 impl PreviewSession {
+    /// A stopped session over `source`. `wall_now` is the current time on your own clock.
     pub fn new(source: MediaSource, wall_now: Duration) -> Self {
         Self {
             source,
@@ -560,22 +620,27 @@ impl PreviewSession {
         }
     }
 
+    /// The source being played.
     pub const fn source(&self) -> &MediaSource {
         &self.source
     }
 
+    /// Where the session is in its life.
     pub const fn state(&self) -> SessionState {
         self.state
     }
 
+    /// The source's kind, size, length and frame rate.
     pub const fn info(&self) -> MediaInfo {
         self.source.info()
     }
 
+    /// The source's first frame.
     pub fn representative_frame(&mut self) -> Result<Option<PixelFrameView<'_>>, MediaError> {
         self.source.representative_frame()
     }
 
+    /// The frame at `media_time` in the source, whatever the session is doing.
     pub fn frame_at_media_time(
         &mut self,
         media_time: Duration,
@@ -583,10 +648,12 @@ impl PreviewSession {
         self.source.frame_at_with_timing(media_time)
     }
 
+    /// Moves the source to `media_time`, without changing the session's clock or range.
     pub fn seek_media_time(&mut self, media_time: Duration) -> Result<SeekResult, MediaError> {
         self.source.seek_with_timing(media_time)
     }
 
+    /// Starts playing `range` from its beginning. Fails for a still picture and for a range that is empty or starts past the end.
     pub fn start(&mut self, range: PreviewRange, wall_now: Duration) -> Result<(), MediaError> {
         let source_duration = self.source.info.duration.ok_or(MediaError::StaticSource)?;
         if range.duration.is_zero() || range.start >= source_duration {
@@ -601,6 +668,7 @@ impl PreviewSession {
         Ok(())
     }
 
+    /// The frame due at `wall_now`. `None` when the session is not playing or paused, or once it has reached the end of a range that does not loop.
     pub fn frame_for_time(
         &mut self,
         wall_now: Duration,
@@ -625,6 +693,7 @@ impl PreviewSession {
         self.source.frame_at(range.start.saturating_add(offset))
     }
 
+    /// Pauses playback, if it is playing.
     pub fn pause(&mut self, wall_now: Duration) {
         if self.state == SessionState::Playing {
             self.clock.pause(wall_now);
@@ -632,6 +701,7 @@ impl PreviewSession {
         }
     }
 
+    /// Resumes playback, if it is paused.
     pub fn resume(&mut self, wall_now: Duration) {
         if self.state == SessionState::Paused {
             self.clock.play(wall_now);
@@ -639,6 +709,7 @@ impl PreviewSession {
         }
     }
 
+    /// Moves playback to `offset` from the start of the range.
     pub fn seek(&mut self, offset: Duration, wall_now: Duration) -> Result<(), MediaError> {
         let range = self.range.ok_or(MediaError::InvalidRange)?;
         if offset >= range.duration {
@@ -649,19 +720,23 @@ impl PreviewSession {
         Ok(())
     }
 
+    /// Plays the range again from its beginning.
     pub fn restart(&mut self, wall_now: Duration) -> Result<(), MediaError> {
         let range = self.range.ok_or(MediaError::InvalidRange)?;
         self.start(range, wall_now)
     }
 
+    /// Stops playback; no more frames are returned until it is started again.
     pub fn stop(&mut self) {
         self.state = SessionState::Stopped;
     }
 
+    /// Marks the session as cancelled; no more frames are returned until it is started again.
     pub fn cancel(&mut self) {
         self.state = SessionState::Cancelled;
     }
 
+    /// Ends the session and gives the source back.
     pub fn into_source(self) -> MediaSource {
         self.source
     }

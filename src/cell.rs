@@ -4,13 +4,18 @@ use crate::geometry::{CellRect, RegionError};
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 #[repr(C)]
 pub struct Color {
+    /// Red, 0 to 255.
     pub red: u8,
+    /// Green, 0 to 255.
     pub green: u8,
+    /// Blue, 0 to 255.
     pub blue: u8,
+    /// 0 for the terminal's default colour, 1 for an RGB colour.
     pub kind: u8,
 }
 
 impl Color {
+    /// The terminal's own default colour.
     pub const DEFAULT: Self = Self {
         red: 0,
         green: 0,
@@ -18,6 +23,7 @@ impl Color {
         kind: 0,
     };
 
+    /// An RGB colour.
     pub const fn rgb(red: u8, green: u8, blue: u8) -> Self {
         Self {
             red,
@@ -32,8 +38,11 @@ impl Color {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(C)]
 pub struct Cell {
+    /// The character, as a Unicode scalar value.
     pub glyph: u32,
+    /// The colour of the character.
     pub foreground: Color,
+    /// The colour behind the character.
     pub background: Color,
     /// Text attributes: a combination of [`Cell::BOLD`], [`Cell::ITALIC`],
     /// and the other attribute bits. Encoders leave it 0; text overlays
@@ -61,11 +70,15 @@ impl Cell {
     pub const BOLD: u8 = 1 << 0;
     /// Faint or decreased intensity.
     pub const DIM: u8 = 1 << 1;
+    /// Italic.
     pub const ITALIC: u8 = 1 << 2;
+    /// Underlined.
     pub const UNDERLINE: u8 = 1 << 3;
+    /// Blinking.
     pub const BLINK: u8 = 1 << 4;
     /// Swaps foreground and background.
     pub const REVERSE: u8 = 1 << 5;
+    /// Struck through.
     pub const STRIKETHROUGH: u8 = 1 << 6;
 
     /// A cell whose on-screen content is unknown. Its reserved bytes can't be
@@ -79,6 +92,7 @@ impl Cell {
         reserved: [0xFF; 3],
     };
 
+    /// A cell showing `glyph` in `foreground` on `background`, with no attributes.
     pub const fn with_glyph(glyph: char, foreground: Color, background: Color) -> Self {
         Self {
             glyph: glyph as u32,
@@ -107,14 +121,17 @@ impl Cell {
         }
     }
 
+    /// A cell showing an upper half block: `foreground` is its top half and `background` its bottom half.
     pub const fn half_block(foreground: Color, background: Color) -> Self {
         Self::with_glyph('▀', foreground, background)
     }
 
+    /// An upper half block in `foreground` over the terminal's default background.
     pub const fn upper_half(foreground: Color) -> Self {
         Self::half_block(foreground, Color::DEFAULT)
     }
 
+    /// A lower half block in `foreground` over the terminal's default background.
     pub const fn lower_half(foreground: Color) -> Self {
         Self {
             glyph: '▄' as u32,
@@ -140,6 +157,7 @@ pub struct CellFrame {
 }
 
 impl CellFrame {
+    /// Changes the size in cells, keeping the allocation where it can. New cells are blank.
     pub fn resize(&mut self, width: u16, height: u16) -> Result<(), &'static str> {
         let length = usize::from(width)
             .checked_mul(usize::from(height))
@@ -150,38 +168,47 @@ impl CellFrame {
         Ok(())
     }
 
+    /// Sets every cell to a blank.
     pub fn clear(&mut self) {
         self.cells.fill(Cell::default());
     }
 
+    /// Width in cells.
     pub const fn width(&self) -> u16 {
         self.width
     }
 
+    /// Height in cells.
     pub const fn height(&self) -> u16 {
         self.height
     }
 
+    /// The identifier of the render that filled this frame, copied from its request.
     pub const fn generation(&self) -> u64 {
         self.generation
     }
 
+    /// Sets the identifier returned by [`CellFrame::generation`].
     pub fn set_generation(&mut self, generation: u64) {
         self.generation = generation;
     }
 
+    /// The cells, row by row from the top.
     pub fn cells(&self) -> &[Cell] {
         &self.cells
     }
 
+    /// The cells, row by row from the top, for writing.
     pub fn cells_mut(&mut self) -> &mut [Cell] {
         &mut self.cells
     }
 
+    /// How many cells the allocation can hold without growing.
     pub fn capacity(&self) -> usize {
         self.cells.capacity()
     }
 
+    /// The bytes allocated for cells.
     pub fn allocated_bytes(&self) -> usize {
         self.cells.capacity().saturating_mul(size_of::<Cell>())
     }
@@ -232,10 +259,12 @@ pub struct CellView<'a> {
 }
 
 impl<'a> CellView<'a> {
+    /// Width in cells.
     pub const fn width(&self) -> u16 {
         self.width
     }
 
+    /// Height in cells.
     pub const fn height(&self) -> u16 {
         self.height
     }
@@ -287,10 +316,12 @@ impl<'a> CellViewMut<'a> {
         })
     }
 
+    /// Width in cells.
     pub const fn width(&self) -> u16 {
         self.width
     }
 
+    /// Height in cells.
     pub const fn height(&self) -> u16 {
         self.height
     }

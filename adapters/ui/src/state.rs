@@ -14,7 +14,9 @@ use crate::{Theme, Ui};
 /// A key that went down, with what was held with it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KeyPress {
+    /// Which key.
     pub key: Key,
+    /// The modifier keys held with it.
     pub modifiers: Modifiers,
 }
 
@@ -160,6 +162,7 @@ impl Default for UiState {
 }
 
 impl UiState {
+    /// An empty state, for the start of a program.
     pub fn new() -> Self {
         Self {
             keys: Vec::new(),

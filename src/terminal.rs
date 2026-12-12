@@ -11,49 +11,66 @@ use crate::text;
 /// ANSI color encoding emitted by [`AnsiPresenter`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TerminalColorMode {
+    /// 24-bit RGB colour.
     TrueColor,
+    /// The 256-colour palette.
     Ansi256,
+    /// The 16 basic colours.
     Ansi16,
+    /// No colour: cells are drawn as shaded characters.
     Monochrome,
 }
 
 /// What a terminal can show: its colour depth, and whether it draws Unicode.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TerminalCapabilities {
+    /// How many colours the terminal shows.
     pub color: TerminalColorMode,
+    /// Whether the terminal draws Unicode characters such as half blocks.
     pub unicode: bool,
 }
 
 /// A terminal's capabilities, and whether standard input and output are terminals.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TerminalEnvironment {
+    /// What the terminal can show.
     pub capabilities: TerminalCapabilities,
+    /// Whether standard input is a terminal.
     pub stdin_is_terminal: bool,
+    /// Whether standard output is a terminal.
     pub stdout_is_terminal: bool,
 }
 
 /// A render request placed at a row and column of the screen.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PositionedRenderRequest {
+    /// What to render.
     pub render: RenderRequest,
+    /// The row of the frame's top-left cell, counted from 1.
     pub origin_row: u16,
+    /// The column of the frame's top-left cell, counted from 1.
     pub origin_column: u16,
 }
 
 /// The bytes of a positioned render, with how long rendering and writing ANSI took.
 #[derive(Debug)]
 pub struct PositionedRenderOutput<'a> {
+    /// The ANSI bytes to write to the terminal.
     pub bytes: &'a [u8],
+    /// How long rendering the cells took.
     pub render_time: Duration,
+    /// How long turning the cells into ANSI took.
     pub ansi_time: Duration,
 }
 
 impl TerminalCapabilities {
+    /// The safest assumption: no colour and no Unicode.
     pub const CONSERVATIVE: Self = Self {
         color: TerminalColorMode::Monochrome,
         unicode: false,
     };
 
+    /// Capabilities from the values of `TERM` and `COLORTERM` and whether `NO_COLOR` is set. An empty or `dumb` `TERM` gives no colour and no Unicode.
     pub fn from_env_values(term: Option<&str>, color_term: Option<&str>, no_color: bool) -> Self {
         let term = term.unwrap_or("");
         let color_term = color_term.unwrap_or("");
@@ -115,6 +132,7 @@ impl TerminalCapabilities {
 }
 
 impl TerminalEnvironment {
+    /// Reads the environment and checks whether standard input and output are terminals.
     pub fn detect() -> Self {
         Self {
             capabilities: TerminalCapabilities::detect(),
@@ -157,6 +175,7 @@ pub struct OutputOptions {
 }
 
 impl OutputOptions {
+    /// Options with everything off.
     pub const fn new() -> Self {
         Self {
             synchronized_updates: false,
@@ -165,16 +184,19 @@ impl OutputOptions {
         }
     }
 
+    /// Sets whether each frame is wrapped in a synchronized update.
     pub const fn with_synchronized_updates(mut self, enabled: bool) -> Self {
         self.synchronized_updates = enabled;
         self
     }
 
+    /// Sets whether a cell's two colours are written as one sequence.
     pub const fn with_combined_colors(mut self, enabled: bool) -> Self {
         self.combined_colors = enabled;
         self
     }
 
+    /// Sets whether 256- and 16-colour output skips colours the terminal already has selected.
     pub const fn with_compact_indexed_colors(mut self, enabled: bool) -> Self {
         self.compact_indexed_colors = enabled;
         self
@@ -226,6 +248,7 @@ pub struct AnsiPresenter {
 }
 
 impl AnsiPresenter {
+    /// A presenter for a terminal with this colour depth and Unicode.
     pub fn new(mode: TerminalColorMode) -> Self {
         Self::with_capabilities(TerminalCapabilities {
             color: mode,
@@ -233,10 +256,12 @@ impl AnsiPresenter {
         })
     }
 
+    /// A presenter for a terminal with these capabilities.
     pub fn with_capabilities(capabilities: TerminalCapabilities) -> Self {
         Self::with_options(capabilities, OutputOptions::default())
     }
 
+    /// A presenter for these capabilities, writing output as `options` say.
     pub fn with_options(capabilities: TerminalCapabilities, options: OutputOptions) -> Self {
         Self {
             previous: CellFrame::default(),
@@ -252,10 +277,12 @@ impl AnsiPresenter {
         }
     }
 
+    /// The terminal capabilities output is written for.
     pub const fn capabilities(&self) -> TerminalCapabilities {
         self.capabilities
     }
 
+    /// The output options in use.
     pub const fn options(&self) -> OutputOptions {
         self.options
     }
@@ -284,6 +311,7 @@ impl AnsiPresenter {
         self.background = None;
     }
 
+    /// Returns the bytes that turn the last presented frame into `current`, drawn from the top-left corner of the screen. The screen is cleared first when the frame's size changes.
     pub fn present<'a>(&'a mut self, current: &CellFrame) -> &'a [u8] {
         self.present_frame(current.view(), (1, 1), true, false);
         &self.bytes
@@ -346,6 +374,7 @@ impl AnsiPresenter {
         Ok(&self.bytes)
     }
 
+    /// Renders `source` into `output` and presents it at the request's position, timing both steps.
     pub fn render_at<'a>(
         &'a mut self,
         renderer: &Renderer,
@@ -367,6 +396,7 @@ impl AnsiPresenter {
         })
     }
 
+    /// The bytes allocated for output so far.
     pub fn output_capacity(&self) -> usize {
         self.bytes.capacity()
     }

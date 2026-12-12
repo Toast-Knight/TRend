@@ -3,54 +3,88 @@ use std::path::Path;
 /// The broad kind of a file.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MediaCategory {
+    /// A still picture.
     Image,
+    /// A picture that moves, such as a GIF.
     Animation,
+    /// A video.
     Video,
+    /// Sound.
     Audio,
+    /// A document, such as a PDF.
     Document,
+    /// An archive, such as a ZIP.
     Archive,
+    /// A 3D model.
     Model,
+    /// Not recognised.
     Unknown,
 }
 
 /// A file format that detection can name. Naming a format does not mean it can be decoded.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MediaFormat {
+    /// PNG.
     Png,
+    /// JPEG.
     Jpeg,
+    /// GIF.
     Gif,
+    /// WebP, still or animated.
     WebP,
+    /// BMP.
     Bmp,
+    /// TIFF.
     Tiff,
+    /// SVG.
     Svg,
+    /// MPEG-4 video.
     Mp4,
+    /// Matroska video.
     Mkv,
+    /// AVI video.
     Avi,
+    /// QuickTime video.
     Mov,
+    /// WebM video.
     WebM,
+    /// WAV sound.
     Wav,
+    /// MP3 sound.
     Mp3,
+    /// PDF.
     Pdf,
+    /// ZIP.
     Zip,
+    /// glTF as JSON.
     Gltf,
+    /// Binary glTF.
     Glb,
+    /// Not recognised.
     Unknown,
 }
 
 /// What a detection was based on: the file's first bytes, a MIME type, or its extension.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DetectionEvidence {
+    /// The file's first bytes.
     Magic,
+    /// The MIME type given with it.
     Mime,
+    /// The extension of its name.
     Extension,
+    /// Nothing: the file was not recognised.
     None,
 }
 
 /// What a file appears to be, and what that conclusion rests on.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MediaDetection {
+    /// The broad kind of file.
     pub category: MediaCategory,
+    /// The format.
     pub format: MediaFormat,
+    /// What the conclusion rests on.
     pub evidence: DetectionEvidence,
 }
 

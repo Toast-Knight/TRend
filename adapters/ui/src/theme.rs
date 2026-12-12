@@ -8,12 +8,19 @@ use crate::motion::Motions;
 /// [`Glyphs::ASCII`] uses only what every terminal and font has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Glyphs {
+    /// The top and bottom edges of a border.
     pub horizontal: char,
+    /// The left and right edges of a border.
     pub vertical: char,
+    /// A border's top-left corner.
     pub top_left: char,
+    /// A border's top-right corner.
     pub top_right: char,
+    /// A border's bottom-left corner.
     pub bottom_left: char,
+    /// A border's bottom-right corner.
     pub bottom_right: char,
+    /// The mark in a ticked checkbox.
     pub checked: char,
     /// The part of a scroll bar that shows where you are.
     pub thumb: char,
@@ -23,21 +30,26 @@ pub struct Glyphs {
     pub bar: char,
     /// The unfilled part.
     pub bar_empty: char,
+    /// The handle of a slider, and the mark in a chosen radio button.
     pub knob: char,
     /// Shown where text was cut to fit.
     pub ellipsis: char,
-    /// Beside a table column sorted smallest first, and largest first.
+    /// Beside a table column sorted smallest first.
     pub ascending: char,
+    /// Beside a table column sorted largest first.
     pub descending: char,
-    /// Beside a tree branch that is closed, and one that is open (also on drop-downs).
+    /// Beside a tree branch that is closed.
     pub closed: char,
+    /// Beside a tree branch that is open, and on drop-downs.
     pub opened: char,
-    /// Each side of a value to step through, and between the parts of a path.
+    /// Before a value to step through.
     pub previous: char,
+    /// After a value to step through, and between the parts of a path.
     pub next: char,
 }
 
 impl Glyphs {
+    /// Box-drawing and other Unicode characters.
     pub const UNICODE: Self = Self {
         horizontal: '─',
         vertical: '│',
@@ -60,6 +72,7 @@ impl Glyphs {
         next: '›',
     };
 
+    /// Characters every terminal and font has.
     pub const ASCII: Self = Self {
         horizontal: '-',
         vertical: '|',
@@ -91,9 +104,11 @@ pub struct Theme {
     pub background: Color,
     /// Behind panels, fields and buttons at rest.
     pub panel: Color,
+    /// Ordinary text.
     pub text: Color,
     /// Less important text: hints, borders' titles, placeholders.
     pub muted: Color,
+    /// The lines around panels and fields.
     pub border: Color,
     /// What is selected, pressed or filled.
     pub accent: Color,
@@ -103,6 +118,7 @@ pub struct Theme {
     pub hover: Color,
     /// The border of whatever has the keyboard.
     pub focus: Color,
+    /// The characters widgets are drawn with.
     pub glyphs: Glyphs,
     /// How menus, dialogs, tips and messages arrive. Nothing moves unless asked to: see
     /// [`Self::with_motion`].
@@ -110,6 +126,7 @@ pub struct Theme {
 }
 
 impl Theme {
+    /// Light text on a dark background, with an amber accent.
     pub const fn dark() -> Self {
         Self {
             background: Color::rgb(22, 24, 29),
@@ -126,6 +143,7 @@ impl Theme {
         }
     }
 
+    /// Dark text on a light background.
     pub const fn light() -> Self {
         Self {
             background: Color::rgb(236, 238, 242),

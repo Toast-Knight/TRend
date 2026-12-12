@@ -39,16 +39,19 @@ impl<'a> ImageSource<'a> {
         }
     }
 
+    /// Sets how the picture is fitted to the surface.
     pub fn with_fit(mut self, fit: FitMode) -> Self {
         self.fit = fit;
         self
     }
 
+    /// Sets the filter used when the picture is resized.
     pub fn with_sampling(mut self, sampling: SamplingFilter) -> Self {
         self.sampling = sampling;
         self
     }
 
+    /// Sets the zoom, pan and alignment.
     pub fn with_transform(mut self, transform: RenderTransform) -> Self {
         self.transform = transform;
         self

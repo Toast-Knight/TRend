@@ -95,9 +95,13 @@ impl Ease {
 /// An edge of the screen, or of a thing: where something slides in from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
+    /// The left edge.
     Left,
+    /// The right edge.
     Right,
+    /// The top edge.
     Top,
+    /// The bottom edge.
     Bottom,
 }
 
@@ -120,6 +124,7 @@ pub struct Motion {
     pub slide: Option<Side>,
     /// Whether it fades up from what is behind it.
     pub fade: bool,
+    /// How its speed changes along the way.
     pub ease: Ease,
     /// How long it takes, in thousandths of a second.
     pub millis: u16,
@@ -176,6 +181,7 @@ impl Motion {
         self
     }
 
+    /// Sets how its speed changes along the way.
     pub const fn with_ease(mut self, ease: Ease) -> Self {
         self.ease = ease;
         self

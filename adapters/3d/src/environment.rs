@@ -30,6 +30,7 @@ pub enum EnvironmentPreset {
 }
 
 impl EnvironmentPreset {
+    /// Every preset, in the order a menu would list them.
     pub const ALL: [Self; 6] = [
         Self::Studio,
         Self::Sky,
@@ -39,6 +40,7 @@ impl EnvironmentPreset {
         Self::Overcast,
     ];
 
+    /// A name to show for the preset.
     pub const fn label(self) -> &'static str {
         match self {
             Self::Studio => "Studio",
@@ -322,6 +324,7 @@ impl Environment {
         Self::build(preset.label(), base)
     }
 
+    /// The environment's name.
     pub fn name(&self) -> &str {
         &self.name
     }

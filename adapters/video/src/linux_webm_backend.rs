@@ -217,6 +217,7 @@ impl CodecDecoder {
     }
 }
 
+/// A video file being decoded, a frame at a time.
 pub struct VideoDecoder {
     inner: Box<VideoDecoderInner>,
 }
@@ -244,10 +245,12 @@ struct VideoDecoderInner {
 }
 
 impl VideoDecoder {
+    /// The containers and codecs this build's decoder supports.
     pub const fn capabilities() -> BackendCapabilities {
         CAPABILITIES
     }
 
+    /// Opens a video file. Fails if the limits are unusable, or the file is of a kind or size this decoder does not accept.
     pub fn open(path: &Path, limits: DecodeLimits) -> Result<Self, VideoError> {
         if limits.max_buffered_frames == 0 || limits.max_decoded_bytes == 0 {
             return Err(VideoError::InvalidLimits);
@@ -369,26 +372,32 @@ impl VideoDecoder {
         })
     }
 
+    /// The video's size, length and frame rate.
     pub fn info(&self) -> &VideoInfo {
         &self.inner.info
     }
 
+    /// How many decoded frames are held at the moment.
     pub fn buffered_frames(&self) -> usize {
         self.inner.frames.len()
     }
 
+    /// How many decoded frames were skipped without being returned, because playback had moved past them.
     pub fn dropped_frames(&self) -> u64 {
         self.inner.dropped_frames
     }
 
+    /// How many frames have been decoded since the file was opened.
     pub fn decoded_frames(&self) -> u64 {
         self.inner.decoded_frames
     }
 
+    /// How many frames were decoded and thrown away while seeking forward to a target time.
     pub fn seek_discarded_frames(&self) -> u64 {
         self.inner.seek_discarded_frames
     }
 
+    /// The bytes held for decoded frames.
     pub fn retained_bytes(&self) -> usize {
         self.inner
             .frames
@@ -398,18 +407,22 @@ impl VideoDecoder {
             .saturating_add(self.inner.spare_pixels.capacity())
     }
 
+    /// The timestamp of the oldest frame held, which after a seek is the frame the seek landed on.
     pub fn seek_frame_timestamp(&self) -> Option<Duration> {
         self.inner.frames.front().map(|frame| frame.timestamp)
     }
 
+    /// The frame to show at `target`: decodes forward as far as needed and returns the newest frame that is not later than it. `None` when there is no frame left.
     pub fn frame_for_time(&mut self, target: Duration) -> Result<Option<&VideoFrame>, VideoError> {
         self.inner.frame_for_time(target)
     }
 
+    /// Moves to `target`. The next frame returned is the first one at or after it.
     pub fn seek(&mut self, target: Duration) -> Result<(), VideoError> {
         self.inner.seek(target)
     }
 
+    /// Goes back to the start of the video.
     pub fn restart(&mut self) -> Result<(), VideoError> {
         self.inner.seek(Duration::ZERO)
     }

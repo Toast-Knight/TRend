@@ -153,6 +153,7 @@ impl Sound {
         self.rate
     }
 
+    /// How long the sound lasts, in seconds.
     pub fn seconds(&self) -> f32 {
         self.frames() as f32 / self.rate.max(1) as f32
     }

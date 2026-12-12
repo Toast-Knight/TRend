@@ -15,6 +15,7 @@ pub enum PixelFormat {
 }
 
 impl PixelFormat {
+    /// How many bytes one pixel takes.
     pub const fn bytes_per_pixel(self) -> usize {
         match self {
             Self::Rgba8 | Self::Bgra8 => 4,
@@ -61,14 +62,19 @@ pub enum AlphaMode {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub struct PixelLayout {
+    /// Width in pixels.
     pub width: u32,
+    /// Height in pixels.
     pub height: u32,
     /// Bytes from the start of one row in memory to the start of the next.
     /// At least `width * bytes_per_pixel`; larger for padded rows such as
     /// 256-byte-aligned GPU readbacks.
     pub stride: usize,
+    /// The order of the colour bytes in a pixel.
     pub format: PixelFormat,
+    /// Whether the first row in memory is the top or the bottom of the picture.
     pub row_order: RowOrder,
+    /// What the alpha byte means.
     pub alpha: AlphaMode,
 }
 
@@ -92,6 +98,7 @@ impl PixelLayout {
         self
     }
 
+    /// Sets whether the first row in memory is the top or the bottom of the picture.
     pub const fn with_row_order(mut self, row_order: RowOrder) -> Self {
         self.row_order = row_order;
         self
@@ -128,9 +135,13 @@ impl PixelLayout {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum FrameError {
+    /// The width or the height is zero.
     ZeroDimension,
+    /// The stride is smaller than one row of pixels.
     StrideTooSmall,
+    /// The buffer is too short for the layout.
     BufferTooSmall,
+    /// The layout's size does not fit in memory arithmetic.
     SizeOverflow,
 }
 
@@ -227,34 +238,42 @@ impl<'a> PixelFrameView<'a> {
         self.pixels
     }
 
+    /// Width in pixels.
     pub const fn width(&self) -> u32 {
         self.width
     }
 
+    /// Height in pixels.
     pub const fn height(&self) -> u32 {
         self.height
     }
 
+    /// Bytes from the start of one row in memory to the start of the next.
     pub const fn stride(&self) -> usize {
         self.stride
     }
 
+    /// The order of the colour bytes in a pixel.
     pub const fn format(&self) -> PixelFormat {
         self.format
     }
 
+    /// Whether the first row in memory is the top or the bottom of the picture.
     pub const fn row_order(&self) -> RowOrder {
         self.row_order
     }
 
+    /// What the alpha byte means.
     pub const fn alpha_mode(&self) -> AlphaMode {
         self.alpha
     }
 
+    /// The media timestamp this frame carries; zero unless one was set.
     pub const fn timestamp(&self) -> Duration {
         self.timestamp
     }
 
+    /// The frame's whole layout.
     pub const fn layout(&self) -> PixelLayout {
         PixelLayout {
             width: self.width,
@@ -486,14 +505,17 @@ impl<'a> PixelViewMut<'a> {
         })
     }
 
+    /// Width in pixels.
     pub const fn width(&self) -> u32 {
         self.width
     }
 
+    /// Height in pixels.
     pub const fn height(&self) -> u32 {
         self.height
     }
 
+    /// Bytes from the start of one row in memory to the start of the next.
     pub const fn stride(&self) -> usize {
         self.stride
     }

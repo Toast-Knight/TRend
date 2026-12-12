@@ -11,7 +11,9 @@ use crate::ui::{Response, Tier, Ui};
 /// One menu of a [`Ui::menu_bar`]: its title and its lines. A line of `"-"` is a divider.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Menu<'a> {
+    /// The word shown in the bar.
     pub title: &'a str,
+    /// The menu's lines, from the top.
     pub items: &'a [&'a str],
 }
 

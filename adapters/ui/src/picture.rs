@@ -26,11 +26,14 @@ pub enum Fit {
 pub struct Series<'a> {
     /// Shown under the chart; leave empty for no legend.
     pub name: &'a str,
+    /// The values to plot, from left to right.
     pub values: &'a [f32],
+    /// The line's colour.
     pub color: Color,
 }
 
 impl<'a> Series<'a> {
+    /// A line with this name, these values and this colour.
     pub const fn new(name: &'a str, values: &'a [f32], color: Color) -> Self {
         Self {
             name,
@@ -47,9 +50,11 @@ pub struct Whole {
     /// The rectangle's top left corner. Negative when its left or top is scrolled out of
     /// view.
     pub x: i32,
+    /// The rectangle's top edge. Negative when its top is scrolled out of view.
     pub y: i32,
     /// Its full size in pixels, shown or not.
     pub width: u32,
+    /// Its full height in pixels, shown or not.
     pub height: u32,
 }
 

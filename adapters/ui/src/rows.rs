@@ -13,6 +13,7 @@ use crate::{Rect, Size};
 /// What a list remembers: which item is selected and how far it is scrolled.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ListState {
+    /// The selected item, counted from 0.
     pub selected: usize,
     /// The first item shown.
     pub offset: usize,
@@ -25,15 +26,20 @@ pub struct ListResponse {
     pub changed: bool,
     /// An item was chosen: Enter, or a double click.
     pub activated: Option<usize>,
+    /// The pointer is over the list.
     pub hovered: bool,
+    /// The list has the keyboard.
     pub focused: bool,
 }
 
 /// One column of a [`Ui::table`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Column<'a> {
+    /// The heading.
     pub title: &'a str,
+    /// How wide the column is.
     pub size: Size,
+    /// Where its text sits: left, centre or right.
     pub align: Align,
 }
 
@@ -53,6 +59,7 @@ impl<'a> Column<'a> {
         self
     }
 
+    /// Set in the middle.
     pub const fn centered(mut self) -> Self {
         self.align = Align::Center;
         self
@@ -62,6 +69,7 @@ impl<'a> Column<'a> {
 /// What a table remembers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TableState {
+    /// The selected row, counted from 0.
     pub selected: usize,
     /// The first row shown.
     pub offset: usize,
@@ -73,12 +81,15 @@ pub struct TableState {
 /// What the person did with a table this frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TableResponse {
+    /// Another row was selected.
     pub changed: bool,
     /// A row was chosen: Enter, or a double click.
     pub activated: Option<usize>,
     /// A heading was clicked: [`TableState::sort`] has changed.
     pub sorted: bool,
+    /// The pointer is over the table.
     pub hovered: bool,
+    /// The table has the keyboard.
     pub focused: bool,
 }
 
@@ -86,6 +97,7 @@ pub struct TableResponse {
 /// is under it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TreeNode<'a> {
+    /// The text shown for the node.
     pub label: &'a str,
     /// How deep it is: 0 at the top.
     pub depth: u16,
@@ -94,6 +106,7 @@ pub struct TreeNode<'a> {
 }
 
 impl<'a> TreeNode<'a> {
+    /// A node that cannot be opened.
     pub const fn leaf(label: &'a str, depth: u16) -> Self {
         Self {
             label,
@@ -102,6 +115,7 @@ impl<'a> TreeNode<'a> {
         }
     }
 
+    /// A node that can be opened and closed.
     pub const fn branch(label: &'a str, depth: u16) -> Self {
         Self {
             label,
@@ -125,18 +139,22 @@ pub struct TreeState {
 /// What the person did with a tree this frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TreeResponse {
+    /// Another node was selected.
     pub changed: bool,
     /// A leaf was chosen: Enter, or a double click.
     pub activated: Option<usize>,
     /// A branch was opened or closed.
     pub toggled: Option<usize>,
+    /// The pointer is over the tree.
     pub hovered: bool,
+    /// The tree has the keyboard.
     pub focused: bool,
 }
 
 /// What a grid remembers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GridState {
+    /// The selected cell, counted from 0.
     pub selected: usize,
     /// The first row of cells shown.
     pub offset: usize,

@@ -22,8 +22,11 @@ pub struct RenderRequest {
 /// Optional quality, transform, dithering, and alpha-compositing controls.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct RenderOptions {
+    /// The filter used when the picture is resized.
     pub sampling: SamplingFilter,
+    /// How strongly to dither; 0 turns dithering off.
     pub dither_strength: u8,
+    /// Zoom, pan and alignment.
     pub transform: RenderTransform,
     /// Composites RGBA input over this color. When absent, zero-alpha samples
     /// use the terminal default and nonzero samples preserve straight RGB.
@@ -34,7 +37,9 @@ pub struct RenderOptions {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum RenderError {
+    /// The picture could not be fitted to the viewport.
     Geometry(GeometryError),
+    /// The cell buffer is too small or too large; the message says which.
     CellBuffer(&'static str),
     /// A requested region lies outside the render surface.
     Region(RegionError),
@@ -45,7 +50,9 @@ pub enum RenderError {
 /// Whether a render ran to the end or was cancelled.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RenderStatus {
+    /// Every row was rendered.
     Complete,
+    /// The cancel check returned true, and the output is incomplete.
     Cancelled,
 }
 
@@ -89,10 +96,12 @@ impl From<RegionError> for RenderError {
 pub struct Renderer;
 
 impl Renderer {
+    /// A renderer. It holds no state, so one can be shared.
     pub const fn new() -> Self {
         Self
     }
 
+    /// Renders `source` as half blocks into `output`, resizing it to the request's viewport and copying the request's generation.
     pub fn render_into(
         &self,
         source: PixelFrameView<'_>,
@@ -102,6 +111,7 @@ impl Renderer {
         self.render_with_options_into(source, request, RenderOptions::default(), output)
     }
 
+    /// As [`Renderer::render_into`], with sampling, dithering, transform and alpha options.
     pub fn render_with_options_into(
         &self,
         source: PixelFrameView<'_>,
@@ -117,6 +127,7 @@ impl Renderer {
         Ok(())
     }
 
+    /// Renders `source` as half blocks into a slice of cells, row by row from the top. The slice must hold at least width times height cells.
     pub fn render_to_slice(
         &self,
         source: PixelFrameView<'_>,
@@ -126,6 +137,7 @@ impl Renderer {
         self.render_to_slice_with_options(source, request, RenderOptions::default(), output)
     }
 
+    /// As [`Renderer::render_to_slice`], with sampling, dithering, transform and alpha options.
     pub fn render_to_slice_with_options(
         &self,
         source: PixelFrameView<'_>,
@@ -139,6 +151,7 @@ impl Renderer {
         Ok(())
     }
 
+    /// As [`Renderer::render_to_slice_with_options`], calling `should_cancel` before starting and before each row of cells, and stopping as soon as it returns true.
     pub fn render_to_slice_cancellable<F>(
         &self,
         source: PixelFrameView<'_>,

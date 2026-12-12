@@ -28,10 +28,15 @@ use trend::{FrameError, PixelFormat, PixelFrameView};
 /// Bounds on what a decoder will accept. They are checked before anything large is allocated.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DecodeLimits {
+    /// The widest picture accepted, in pixels.
     pub max_width: u32,
+    /// The tallest picture accepted, in pixels.
     pub max_height: u32,
+    /// The most pixels a picture may have in all.
     pub max_pixels: u64,
+    /// The most bytes the decoded pixels may take.
     pub max_decoded_bytes: usize,
+    /// The most memory the format's decoder may use for its own working data, in bytes.
     pub max_decoder_bytes: usize,
 }
 
@@ -50,18 +55,29 @@ impl Default for DecodeLimits {
 /// Why a picture could not be decoded.
 #[derive(Debug)]
 pub enum DecodeError {
+    /// The PNG decoder reported an error.
     Png(png::DecodingError),
+    /// The JPEG decoder reported an error.
     Jpeg(jpeg_decoder::Error),
+    /// The BMP or TIFF decoder reported an error.
     Portable(image::ImageError),
+    /// The WebP decoder reported an error.
     #[cfg(feature = "webp")]
     WebP(image_webp::DecodingError),
+    /// The picture is wider, taller or has more pixels than the limits allow.
     DimensionLimit,
+    /// The picture needs more bytes than the limits allow.
     ByteLimit,
+    /// The picture's size does not fit in memory arithmetic.
     SizeOverflow,
+    /// The picture's pixel layout is one this crate does not convert.
     UnsupportedColorType,
+    /// The file is an animated WebP; decode it with `trend-animation` instead.
     #[cfg(feature = "webp")]
     UnsupportedAnimation,
+    /// The decoder returned a different number of bytes than the picture's size calls for.
     InvalidDecodedLength,
+    /// The decoded pixels could not be viewed as a frame.
     Frame(FrameError),
     /// [`decode`] did not recognise the data as a format this build can decode.
     UnknownFormat,
@@ -130,14 +146,17 @@ pub struct DecodedImage {
 }
 
 impl DecodedImage {
+    /// The pixels as straight RGBA bytes, row by row from the top.
     pub fn pixels(&self) -> &[u8] {
         &self.pixels
     }
 
+    /// Width in pixels.
     pub const fn width(&self) -> u32 {
         self.width
     }
 
+    /// Height in pixels.
     pub const fn height(&self) -> u32 {
         self.height
     }
@@ -297,6 +316,7 @@ pub fn decode_tiff(bytes: &[u8], limits: DecodeLimits) -> Result<DecodedImage, D
     decode_portable(decoder, limits)
 }
 
+/// Decodes a still WebP. An animated one is refused with [`DecodeError::UnsupportedAnimation`].
 #[cfg(feature = "webp")]
 pub fn decode_webp(bytes: &[u8], limits: DecodeLimits) -> Result<DecodedImage, DecodeError> {
     if bytes.len() > limits.max_decoder_bytes {

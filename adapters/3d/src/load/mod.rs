@@ -29,8 +29,11 @@ use stl::parse_stl;
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum ModelFormat {
+    /// Wavefront OBJ, with its MTL materials.
     Obj,
+    /// STL, text or binary.
     Stl,
+    /// PLY, text or binary.
     Ply,
     /// glTF 2.0 as JSON, with its buffers and images embedded or in files beside it.
     Gltf,
@@ -42,8 +45,10 @@ pub enum ModelFormat {
 pub type ImageDecoder<'a> = dyn Fn(&[u8]) -> Option<Texture> + 'a;
 
 impl ModelFormat {
+    /// Every format this crate reads.
     pub const ALL: [Self; 5] = [Self::Obj, Self::Stl, Self::Ply, Self::Gltf, Self::Glb];
 
+    /// The format's usual name.
     pub const fn name(self) -> &'static str {
         match self {
             Self::Obj => "OBJ",
@@ -54,6 +59,7 @@ impl ModelFormat {
         }
     }
 
+    /// The file extensions the format uses, in lower case without the dot.
     pub const fn extensions(self) -> &'static [&'static str] {
         match self {
             Self::Obj => &["obj"],
@@ -134,8 +140,11 @@ impl ModelFormat {
 /// Bounds on what a loader accepts.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ModelLimits {
+    /// The largest file to read, in bytes.
     pub max_file_bytes: u64,
+    /// The most vertices a model may have.
     pub max_vertices: usize,
+    /// The most triangles a model may have.
     pub max_triangles: usize,
 }
 
@@ -154,12 +163,15 @@ impl Default for ModelLimits {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum ModelError {
+    /// The file could not be read.
     Io(io::Error),
     /// Not a model format this crate reads.
     UnknownFormat,
     /// The file breaks its format, at `line` (1-based, 0 for binary data).
     Parse {
+        /// The line the problem is on, counted from 1; 0 for binary data.
         line: usize,
+        /// What is wrong.
         message: String,
     },
     /// The file is bigger than [`ModelLimits`] allow.

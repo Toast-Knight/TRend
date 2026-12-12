@@ -91,6 +91,7 @@ pub mod prelude {
 pub struct SessionOptions {
     /// Draw on the alternate screen, so the user's scrollback comes back afterwards.
     pub alternate_screen: bool,
+    /// Hide the text cursor while the session runs.
     pub hide_cursor: bool,
     /// Report mouse buttons, movement while a button is held, and the wheel.
     pub mouse: bool,
@@ -164,20 +165,35 @@ impl SessionOptions {
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum Key {
+    /// A character key.
     Char(char),
+    /// Enter, or Return.
     Enter,
+    /// Escape.
     Esc,
+    /// Tab.
     Tab,
+    /// Backspace.
     Backspace,
+    /// Left arrow.
     Left,
+    /// Right arrow.
     Right,
+    /// Up arrow.
     Up,
+    /// Down arrow.
     Down,
+    /// Home.
     Home,
+    /// End.
     End,
+    /// Page Up.
     PageUp,
+    /// Page Down.
     PageDown,
+    /// Insert.
     Insert,
+    /// Delete.
     Delete,
     /// F1 to F24.
     Function(u8),
@@ -186,16 +202,22 @@ pub enum Key {
 /// The modifier keys held during a key or mouse event.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Modifiers {
+    /// Shift was held.
     pub shift: bool,
+    /// Control was held.
     pub control: bool,
+    /// Alt was held.
     pub alt: bool,
 }
 
 /// Whether a key event is the first press, an auto-repeat, or the release.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum KeyState {
+    /// The key went down.
     Press,
+    /// The key is being held and the keyboard repeated it.
     Repeat,
+    /// The key came up.
     Release,
 }
 
@@ -203,8 +225,11 @@ pub enum KeyState {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum MouseButton {
+    /// The left button.
     Left,
+    /// The right button.
     Right,
+    /// The middle button, or a click of the wheel.
     Middle,
 }
 
@@ -212,12 +237,17 @@ pub enum MouseButton {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum MouseAction {
+    /// A button went down.
     Down(MouseButton),
+    /// A button came up.
     Up(MouseButton),
     /// Moved with the button held.
     Drag(MouseButton),
+    /// Moved with no button held.
     Moved,
+    /// The wheel scrolled up.
     ScrollUp,
+    /// The wheel scrolled down.
     ScrollDown,
 }
 
@@ -225,22 +255,32 @@ pub enum MouseAction {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Event {
+    /// A key was pressed, repeated or released.
     Key {
+        /// Which key.
         key: Key,
+        /// The modifier keys held with it.
         modifiers: Modifiers,
+        /// Whether this is the press, a repeat or the release.
         state: KeyState,
     },
     /// `column` and `row` are terminal cells from the top left, starting at 0: what
     /// `Surface::cell_at_terminal` takes (after adding 1 for its 1-based coordinates).
     Mouse {
+        /// What the mouse did.
         action: MouseAction,
+        /// The column of the cell under the pointer, counted from 0.
         column: u16,
+        /// The row of the cell under the pointer, counted from 0.
         row: u16,
+        /// The modifier keys held at the time.
         modifiers: Modifiers,
     },
     /// The terminal's new size in cells.
     Resize(Viewport),
+    /// The terminal's window gained focus.
     FocusGained,
+    /// The terminal's window lost focus.
     FocusLost,
 }
 
@@ -250,6 +290,7 @@ pub enum Event {
 pub struct TerminalInfo {
     /// Size in cells.
     pub viewport: Viewport,
+    /// Its colour depth and whether it draws Unicode.
     pub capabilities: TerminalCapabilities,
     /// The size of one cell in pixels, where the terminal reports it.
     pub cell_pixels: Option<(u16, u16)>,
@@ -280,6 +321,7 @@ impl TerminalInfo {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct FrameTiming {
+    /// How many bytes the frame took.
     pub bytes: usize,
     /// Time to write and flush: how long the terminal took to accept the frame.
     pub write: Duration,

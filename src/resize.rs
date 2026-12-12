@@ -3,7 +3,9 @@ use crate::geometry::Viewport;
 /// A resize waiting to be handled, with the generation it was submitted as.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PendingResize {
+    /// The size asked for.
     pub viewport: Viewport,
+    /// The number given to this resize when it was submitted.
     pub generation: u64,
 }
 
@@ -16,6 +18,7 @@ pub struct ResizeCoalescer {
 }
 
 impl ResizeCoalescer {
+    /// A coalescer with nothing pending.
     pub const fn new() -> Self {
         Self {
             generation: 0,
@@ -23,6 +26,7 @@ impl ResizeCoalescer {
         }
     }
 
+    /// Records a resize, replacing any that is still pending, and returns its generation. Generations count up from 1.
     pub fn submit(&mut self, viewport: Viewport) -> u64 {
         self.generation = self.generation.wrapping_add(1);
         if self.generation == 0 {
@@ -35,14 +39,17 @@ impl ResizeCoalescer {
         self.generation
     }
 
+    /// Takes the pending resize, if there is one, leaving none.
     pub fn take_pending(&mut self) -> Option<PendingResize> {
         self.pending.take()
     }
 
+    /// The generation of the newest resize submitted; 0 before the first.
     pub const fn latest_generation(&self) -> u64 {
         self.generation
     }
 
+    /// Whether `generation` is that of the newest resize submitted.
     pub const fn is_current(&self, generation: u64) -> bool {
         generation == self.generation
     }

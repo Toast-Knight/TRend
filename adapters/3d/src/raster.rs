@@ -44,8 +44,10 @@ pub enum RenderMode {
 }
 
 impl RenderMode {
+    /// Every mode, in the order a menu would list them.
     pub const ALL: [Self; 3] = [Self::Shaded, Self::ShadedEdges, Self::Wireframe];
 
+    /// A name to show for the mode.
     pub const fn label(self) -> &'static str {
         match self {
             Self::Shaded => "Shaded",
@@ -61,7 +63,9 @@ impl RenderMode {
 pub struct Fog {
     /// sRGB colour, usually the sky's colour at the horizon. Ignored with `into_background`.
     pub color: [u8; 3],
+    /// The distance at which the fade begins.
     pub start: f32,
+    /// The distance at which surfaces are fully faded.
     pub end: f32,
     /// Fade into the background behind each pixel instead of `color`, so far surfaces melt into
     /// the sky box (or gradient) seamlessly.
@@ -74,14 +78,18 @@ pub struct Fog {
 pub enum Background {
     /// Alpha 0, for compositing (terminal default colour after encoding).
     Transparent,
+    /// One sRGB colour.
     Solid([u8; 3]),
     /// Top colour to bottom colour.
     Gradient {
+        /// The sRGB colour at the top.
         top: [u8; 3],
+        /// The sRGB colour at the bottom.
         bottom: [u8; 3],
     },
     /// The environment itself, as a sky box around the model; `blur` 0 (sharp) to 1.
     Environment {
+        /// How much the sky box is blurred, from 0 (sharp) to 1.
         blur: f32,
     },
 }
@@ -128,21 +136,26 @@ impl Light {
 /// How a model is drawn.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RenderStyle {
+    /// Surfaces, surfaces with edges, or wireframe.
     pub mode: RenderMode,
+    /// Whether surfaces are shaded smoothly or one flat shade per triangle.
     pub shading: Shading,
     /// sRGB colour of surfaces without colours or materials of their own.
     pub base_color: [u8; 3],
+    /// sRGB colour of the edges in [`RenderMode::ShadedEdges`].
     pub edge_color: [u8; 3],
     /// Line colour in [`RenderMode::Wireframe`].
     pub wire_color: [u8; 3],
     /// Edge line width in pixels.
     pub edge_width: f32,
+    /// What fills the pixels no surface covers.
     pub background: Background,
     /// Multiplies all light; above 1 brightens dark models.
     pub exposure: f32,
     /// Skips triangles facing away. Faster for closed models; leave off for open or badly wound ones,
     /// which are then lit on both sides.
     pub cull_back_faces: bool,
+    /// The key light.
     pub light: Light,
     /// The world around the model: soft light and reflections. Without one, a plain grey sky and
     /// floor light the model.
@@ -190,6 +203,7 @@ impl Default for RenderStyle {
 pub struct FrameStats {
     /// Triangles that reached the rasterizer (after culling and clipping).
     pub triangles: usize,
+    /// Triangles skipped for facing away from the camera.
     pub culled: usize,
     /// Triangles entirely behind the near plane, off screen, or between pixel centres.
     pub clipped: usize,

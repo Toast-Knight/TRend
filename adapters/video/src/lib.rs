@@ -34,10 +34,15 @@ use trend::{FrameError, PixelFormat, PixelFrameView};
 /// Bounds on what a decoder will accept and how many decoded frames it keeps.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DecodeLimits {
+    /// The widest video accepted, in pixels.
     pub max_width: u32,
+    /// The tallest video accepted, in pixels.
     pub max_height: u32,
+    /// The most pixels one frame may have.
     pub max_pixels: u64,
+    /// The most decoded frames kept at once. At least 1.
     pub max_buffered_frames: usize,
+    /// The most bytes the buffered frames may take in all.
     pub max_decoded_bytes: usize,
 }
 
@@ -56,20 +61,27 @@ impl Default for DecodeLimits {
 /// How exact a seek is.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SeekAccuracy {
+    /// A seek goes to a keyframe and decodes forward to the time asked for.
     KeyframeThenForward,
 }
 
 /// A video file format.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Container {
+    /// WebM.
     WebM,
+    /// Matroska (`.mkv`).
     Mkv,
+    /// MPEG-4 (`.mp4`).
     Mp4,
+    /// AVI.
     Avi,
+    /// QuickTime (`.mov`).
     Mov,
 }
 
 impl Container {
+    /// The container a file extension names, in any case and with or without its dot.
     pub fn from_extension(extension: &str) -> Option<Self> {
         match extension.trim_start_matches('.') {
             value if value.eq_ignore_ascii_case("webm") => Some(Self::WebM),
@@ -81,6 +93,7 @@ impl Container {
         }
     }
 
+    /// The container a path's extension names.
     pub fn from_path(path: &std::path::Path) -> Option<Self> {
         path.extension()
             .and_then(|extension| extension.to_str())
@@ -91,11 +104,17 @@ impl Container {
 /// How the pictures inside a video file are compressed.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum VideoCodec {
+    /// VP8.
     Vp8,
+    /// VP9.
     Vp9,
+    /// Motion JPEG.
     Mjpeg,
+    /// H.264, also called AVC.
     H264,
+    /// H.265, also called HEVC.
     Hevc,
+    /// AV1.
     Av1,
 }
 
@@ -124,14 +143,17 @@ pub struct ContainerSupport {
 }
 
 impl ContainerSupport {
+    /// A container and the codecs that can be decoded in it.
     pub const fn new(container: Container, codecs: &'static [VideoCodec]) -> Self {
         Self { container, codecs }
     }
 
+    /// The container.
     pub const fn container(self) -> Container {
         self.container
     }
 
+    /// The codecs that can be decoded in it.
     pub const fn codecs(self) -> &'static [VideoCodec] {
         self.codecs
     }
@@ -145,6 +167,7 @@ pub struct BackendCapabilities {
 }
 
 impl BackendCapabilities {
+    /// A backend's name and what it supports.
     pub const fn new(backend: &'static str, containers: &'static [ContainerSupport]) -> Self {
         Self {
             backend,
@@ -152,14 +175,17 @@ impl BackendCapabilities {
         }
     }
 
+    /// The backend's name.
     pub const fn backend(self) -> &'static str {
         self.backend
     }
 
+    /// Every container the backend opens, with its codecs.
     pub const fn containers(self) -> &'static [ContainerSupport] {
         self.containers
     }
 
+    /// The codecs the backend decodes in `container`; empty if it does not open that container.
     pub fn codecs_for(self, container: Container) -> &'static [VideoCodec] {
         self.containers
             .iter()
@@ -167,10 +193,12 @@ impl BackendCapabilities {
             .map_or(&[], |support| support.codecs)
     }
 
+    /// Whether the backend decodes `codec` in `container`.
     pub fn supports(self, container: Container, codec: VideoCodec) -> bool {
         self.codecs_for(container).contains(&codec)
     }
 
+    /// Whether the backend opens `container` at all.
     pub fn supports_container(self, container: Container) -> bool {
         !self.codecs_for(container).is_empty()
     }
@@ -179,33 +207,54 @@ impl BackendCapabilities {
 /// What is known about an opened video: its size, length, frame rate and whether it has sound.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VideoInfo {
+    /// Width in pixels.
     pub width: u32,
+    /// Height in pixels.
     pub height: u32,
+    /// How long the video lasts.
     pub duration: Duration,
+    /// The frame rate the file states, as frames over seconds (for example 30000 over 1001), when it states one.
     pub nominal_frame_rate: Option<(u32, u32)>,
+    /// Whether the file has a sound track. This crate does not decode it.
     pub audio_present: bool,
+    /// The name of the backend decoding the file.
     pub decoder: &'static str,
+    /// How exact seeking is.
     pub seek_accuracy: SeekAccuracy,
 }
 
 /// Why a video could not be opened or decoded.
 #[derive(Debug)]
 pub enum VideoError {
+    /// This platform or build has no video backend.
     UnsupportedPlatform,
+    /// The backend does not open this kind of file.
     UnsupportedContainer {
+        /// The kind of file.
         container: Container,
     },
+    /// The backend opens the container but does not decode the codec inside it.
     UnsupportedCombination {
+        /// The kind of file.
         container: Container,
+        /// The codec inside it.
         codec: VideoCodec,
     },
+    /// The limits allow no buffered frames or no bytes.
     InvalidLimits,
+    /// The video is wider, taller or has more pixels than the limits allow.
     DimensionLimit,
+    /// The buffered frames need more bytes than the limits allow.
     ByteLimit,
+    /// A frame's size does not fit in memory arithmetic.
     SizeOverflow,
+    /// The video changes size or format part-way through.
     DynamicFormatUnsupported,
+    /// The decoder returned a frame of the wrong size.
     InvalidDecodedBuffer,
+    /// The platform's decoder reported an error; this is its message.
     Platform(String),
+    /// The decoded pixels could not be viewed as a frame.
     Frame(FrameError),
 }
 
@@ -260,18 +309,22 @@ pub struct VideoFrame {
 }
 
 impl VideoFrame {
+    /// When the frame is due, measured from the start of the video.
     pub const fn timestamp(&self) -> Duration {
         self.timestamp
     }
 
+    /// How long the frame is shown.
     pub const fn duration(&self) -> Duration {
         self.duration
     }
 
+    /// A number that changes each time the decoder seeks, so a frame from before a seek can be told from one after it.
     pub const fn epoch(&self) -> u64 {
         self.epoch
     }
 
+    /// The frame's pixels, borrowed for rendering.
     pub fn view(&self) -> Result<PixelFrameView<'_>, FrameError> {
         let stride = usize::try_from(self.width)
             .ok()
@@ -331,50 +384,62 @@ pub struct VideoDecoder {
     )
 )))]
 impl VideoDecoder {
+    /// The containers and codecs this build's decoder supports.
     pub const fn capabilities() -> BackendCapabilities {
         BackendCapabilities::new("Unsupported platform", &[])
     }
 
+    /// Opens a video file. Fails if the limits are unusable, or the file is of a kind or size this decoder does not accept.
     pub fn open(_path: &std::path::Path, _limits: DecodeLimits) -> Result<Self, VideoError> {
         Err(VideoError::UnsupportedPlatform)
     }
 
+    /// The video's size, length and frame rate.
     pub const fn info(&self) -> &VideoInfo {
         &self.info
     }
 
+    /// How many decoded frames are held at the moment.
     pub const fn buffered_frames(&self) -> usize {
         0
     }
 
+    /// How many decoded frames were skipped without being returned, because playback had moved past them.
     pub const fn dropped_frames(&self) -> u64 {
         0
     }
 
+    /// How many frames have been decoded since the file was opened.
     pub const fn decoded_frames(&self) -> u64 {
         0
     }
 
+    /// How many frames were decoded and thrown away while seeking forward to a target time.
     pub const fn seek_discarded_frames(&self) -> u64 {
         0
     }
 
+    /// The bytes held for decoded frames.
     pub const fn retained_bytes(&self) -> usize {
         0
     }
 
+    /// The timestamp of the oldest frame held, which after a seek is the frame the seek landed on.
     pub const fn seek_frame_timestamp(&self) -> Option<Duration> {
         None
     }
 
+    /// The frame to show at `target`: decodes forward as far as needed and returns the newest frame that is not later than it. `None` when there is no frame left.
     pub fn frame_for_time(&mut self, _target: Duration) -> Result<Option<&VideoFrame>, VideoError> {
         Err(VideoError::UnsupportedPlatform)
     }
 
+    /// Moves to `target`. The next frame returned is the first one at or after it.
     pub fn seek(&mut self, _target: Duration) -> Result<(), VideoError> {
         Err(VideoError::UnsupportedPlatform)
     }
 
+    /// Goes back to the start of the video.
     pub fn restart(&mut self) -> Result<(), VideoError> {
         Err(VideoError::UnsupportedPlatform)
     }

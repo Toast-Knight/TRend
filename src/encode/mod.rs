@@ -140,11 +140,14 @@ pub enum ColorUse {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub struct EncoderRequirements {
+    /// The characters the encoder writes.
     pub glyphs: GlyphRepertoire,
+    /// How the encoder uses colour.
     pub colors: ColorUse,
 }
 
 impl EncoderRequirements {
+    /// Requirements made of a character set and a use of colour.
     pub const fn new(glyphs: GlyphRepertoire, colors: ColorUse) -> Self {
         Self { glyphs, colors }
     }
@@ -176,7 +179,9 @@ impl EncoderRequirements {
 pub enum EncodeError {
     /// Pixel dimensions do not equal cell dimensions times the encoder grid.
     SizeMismatch {
+        /// The pixel size the encoder needs, as (width, height).
         expected: (u32, u32),
+        /// The pixel size it was given, as (width, height).
         actual: (u32, u32),
     },
 }
