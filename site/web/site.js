@@ -582,14 +582,13 @@ for (const canvas of document.querySelectorAll('canvas.term:not([data-backdrop])
 // tiny stuck loops (which ring with harmonics), low crushed buzz and short dropouts, cut hard
 // against each other so every join clicks, with the two channels mostly independent. The same
 // seed always gives the same sound.
-// The soundtrack is one baked file (site/web/audio/soundtrack.mp3): the glitch under the intro,
-// Beach Awakening fading in, a scatter of glitch hits, then one full loop of the song with glitch
-// hits mixed in. The page plays it through a playback-rate curve, full speed under the intro,
-// slowing to 75% as it ends and then to 45% over ten seconds, and loops only the song part.
-// Times are in file seconds; `hits` are where the baked glitches are (the sprites borrow them).
+// The soundtrack is one baked file (site/web/audio/soundtrack.mp3), made at its final speed so
+// the page plays it as it is: the glitch under the intro slowing to 75%, Beach Awakening fading in
+// and slowing to 45%, a scatter of glitch hits, then the whole song at 45% with glitch hits mixed
+// in, which loops. Times are in seconds; `hits` are where the glitches are (the sprites borrow them).
 const SOUNDTRACK = {
-  loopStart: 8.2822, loopEnd: 152.4072, songAt: 3.2822, firstLoud: 574,
-  hits: [4.171, 4.364, 4.655, 5.072, 5.441, 19.867, 24.011, 27.952, 28.148, 35.256, 38.539, 38.701, 46.347, 51.497, 59.238, 62.563, 70.022, 73.363, 78.073, 84.69, 91.397, 91.726, 97.629, 104.112, 108.028, 114.371, 120.291, 126.933, 127.15, 133.137, 136.344, 141.565, 146.875],
+  loopStart: 13.4, loopEnd: 333.6778, firstLoud: 574,
+  hits: [4.6, 4.852, 5.663, 6.498, 7.214, 7.877, 8.807, 40.763, 52.648, 64.17, 83.685, 96.81, 108.25, 128.024, 142.836, 157.748, 173.266, 184.908, 204.116, 204.372, 219.683, 235.572, 254.057, 265.541, 265.8, 274.758, 290.28, 308.805, 318.591],
 };
 const Sound = {
   context: null,
@@ -628,17 +627,15 @@ const Sound = {
       this.buffers.music = buffer;
     })().catch((error) => console.warn('The sound could not be loaded', error));
   },
-  // One source for the whole soundtrack, from `offset` (file seconds) at `at` (audio clock).
-  play(at, offset, curve) {
+  // One source for the whole soundtrack, from `offset` (seconds) at `at` (audio clock).
+  play(at, offset) {
     const source = this.context.createBufferSource();
     source.buffer = this.buffers.music;
     source.loop = true;
     source.loopStart = SOUNDTRACK.loopStart + this.shift;
     source.loopEnd = SOUNDTRACK.loopEnd + this.shift;
-    curve(source.playbackRate);
     const gain = this.context.createGain();
-    // Glitches on the page chop this one and bend the song's pitch (detune), leaving the
-    // rate curve alone.
+    // The live stutters chop this one and bend the song's pitch (detune).
     const chop = this.context.createGain();
     source.connect(gain).connect(chop).connect(this.master);
     source.start(at, offset + this.shift);
@@ -660,23 +657,14 @@ const Sound = {
     await this.loading;
     if (!this.buffers.music || this.started) return;
     const now = this.context.currentTime;
-    const gain = this.play(now, 0, (rate) => {
-      rate.setValueAtTime(1, now);
-      rate.setValueAtTime(1, now + length * 0.6);
-      rate.linearRampToValueAtTime(0.75, now + length * 0.95);
-      rate.linearRampToValueAtTime(0.45, now + length + 9.6);
-    });
+    const gain = this.play(now, 0);
     gain.gain.value = 0.7;
   },
-  // The music on its own (sound turned on after the intro): from the song's start, fading in,
-  // slowing from 75% to 45%.
+  // The music on its own (sound turned on after the intro): the loop, fading in.
   music() {
     if (this.started || !this.buffers.music) return;
     const now = this.context.currentTime;
-    const gain = this.play(now, SOUNDTRACK.songAt + 1.2, (rate) => {
-      rate.setValueAtTime(0.75, now);
-      rate.linearRampToValueAtTime(0.45, now + 10);
-    });
+    const gain = this.play(now, SOUNDTRACK.loopStart);
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(0.7, now + 1.6);
   },
@@ -711,8 +699,7 @@ const Sound = {
     const at = SOUNDTRACK.hits[Math.floor(Math.random() * SOUNDTRACK.hits.length)];
     const source = this.context.createBufferSource();
     source.buffer = music;
-    // The glitches are stored sped up for 45%, so play them back at about that.
-    source.playbackRate.value = 0.45 * (0.8 + Math.random() * 0.5);
+    source.playbackRate.value = 0.8 + Math.random() * 0.5;
     const gain = this.context.createGain();
     gain.gain.value = level / 0.7;
     let out = source.connect(gain);
@@ -722,7 +709,7 @@ const Sound = {
       out = out.connect(pan);
     }
     out.connect(this.master);
-    source.start(this.context.currentTime, at + this.shift, 0.06 + Math.random() * 0.06);
+    source.start(this.context.currentTime, at + this.shift, 0.1 + Math.random() * 0.14);
   },
   // Turns the sound on or off. Turning it on also starts the music if it has not started.
   async set(on) {

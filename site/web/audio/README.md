@@ -11,9 +11,9 @@
   licence allows using the sample in your own work but not sharing it on its own, so it appears
   here only mixed into the soundtrack, never as a separate file.
 
-The file holds, in order: the glitch under the intro; the song fading in under it; a scatter of
-short glitch hits; then one full loop of the song with glitch hits mixed in, each different.
-The page plays it through a playback-rate curve (full speed, slowing to 75% as the intro ends,
-then to 45% over ten seconds) and loops only the song part. Each glitch is stored sped up by the
-rate it will be heard at, so it sounds at its own pitch. The loop points and the hit times are
-in `SOUNDTRACK` in `site.js`.
+The file is made at its final speed and the page plays it as it is. It holds, in order: the glitch
+under the intro, slowing from full speed to 75% as the intro ends; the song fading in under it and
+slowing from 75% to 45% over ten seconds; a scatter of short glitch hits; then the whole song at
+45% (slowed with a polyphase filter) with glitch hits mixed in, each different: short cuts, longer
+bursts, swells, reversed hits and quick left-right pairs, from anywhere in the glitch. Only that
+last part loops. The loop points and the hit times are in `SOUNDTRACK` in `site.js`.
