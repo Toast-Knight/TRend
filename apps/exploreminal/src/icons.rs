@@ -35,9 +35,22 @@ pub enum UiIcon {
     Settings,
 }
 
-/// The icons drawn in code (`iconset`), one for every kind, and the drawings of each UI icon.
+/// Which drawing of each icon is used. A look chooses one.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub enum IconFamily {
+    /// Soft shapes with a fall of light, in colour.
+    #[default]
+    Classic,
+    /// Hard-edged plates in white and grey with one bright mark each, for the TRend look.
+    Hud,
+}
+
+/// The icons drawn in code (`iconset`), one for every kind, and the drawings of each UI icon,
+/// in each family.
 static DRAWN_FILES: [OnceLock<IconAsset>; 15] = [const { OnceLock::new() }; 15];
 static DRAWN_UI: [OnceLock<IconAsset>; 6] = [const { OnceLock::new() }; 6];
+static HUD_FILES: [OnceLock<IconAsset>; 15] = [const { OnceLock::new() }; 15];
+static HUD_UI: [OnceLock<IconAsset>; 6] = [const { OnceLock::new() }; 6];
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum IconTheme {
@@ -61,15 +74,20 @@ impl IconRegistry {
         &ICON_KINDS
     }
 
-    pub fn asset(&self, kind: IconKind) -> &'static IconAsset {
+    pub fn asset(&self, kind: IconKind, family: IconFamily) -> &'static IconAsset {
         let index = ICON_KINDS
             .iter()
             .position(|&known| known == kind)
             .unwrap_or(ICON_KINDS.len() - 1);
-        DRAWN_FILES[index].get_or_init(|| crate::iconset::file_icon(kind))
+        match family {
+            IconFamily::Classic => {
+                DRAWN_FILES[index].get_or_init(|| crate::iconset::file_icon(kind))
+            }
+            IconFamily::Hud => HUD_FILES[index].get_or_init(|| crate::iconset::hud_file_icon(kind)),
+        }
     }
 
-    pub fn ui_asset(&self, icon: UiIcon) -> &'static IconAsset {
+    pub fn ui_asset(&self, icon: UiIcon, family: IconFamily) -> &'static IconAsset {
         let index = match icon {
             UiIcon::Logo => 0,
             UiIcon::Back => 1,
@@ -78,7 +96,10 @@ impl IconRegistry {
             UiIcon::Refresh => 4,
             UiIcon::Settings => 5,
         };
-        DRAWN_UI[index].get_or_init(|| crate::iconset::ui_icon(icon))
+        match family {
+            IconFamily::Classic => DRAWN_UI[index].get_or_init(|| crate::iconset::ui_icon(icon)),
+            IconFamily::Hud => HUD_UI[index].get_or_init(|| crate::iconset::hud_ui_icon(icon)),
+        }
     }
 }
 
@@ -91,6 +112,7 @@ enum IconSource {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct IconCacheKey {
     source: IconSource,
+    family: IconFamily,
     theme: IconTheme,
     width: u16,
     height: u16,
@@ -108,6 +130,7 @@ pub struct IconRenderer {
     sampling: RenderSampling,
     dithering: DitherLevel,
     style: CellStyle,
+    family: IconFamily,
 }
 
 impl Default for IconRenderer {
@@ -126,7 +149,13 @@ impl IconRenderer {
             sampling: RenderSampling::Quality,
             dithering: DitherLevel::Off,
             style: CellStyle::HalfBlock,
+            family: IconFamily::Classic,
         }
+    }
+
+    /// Which drawing of each icon to use from now on.
+    pub fn set_family(&mut self, family: IconFamily) {
+        self.family = family;
     }
 
     pub fn configure(
@@ -169,6 +198,7 @@ impl IconRenderer {
     ) -> Result<&CellFrame, RenderError> {
         let key = IconCacheKey {
             source: source_kind,
+            family: self.family,
             theme,
             width,
             height,
@@ -178,8 +208,8 @@ impl IconRenderer {
         };
         if self.cache.get(&key).is_none() {
             let asset = match source_kind {
-                IconSource::File(kind) => self.registry.asset(kind),
-                IconSource::Ui(icon) => self.registry.ui_asset(icon),
+                IconSource::File(kind) => self.registry.asset(kind, self.family),
+                IconSource::Ui(icon) => self.registry.ui_asset(icon, self.family),
             };
             let source = PixelFrameView::new(
                 &asset.pixels,
@@ -224,7 +254,7 @@ mod tests {
         let registry = IconRegistry;
         assert_eq!(registry.kinds().len(), 15);
         for &kind in registry.kinds() {
-            let asset = registry.asset(kind);
+            let asset = registry.asset(kind, IconFamily::Classic);
             assert_eq!(
                 asset.pixels.len(),
                 (asset.width * asset.height * 4) as usize
@@ -239,18 +269,24 @@ mod tests {
                 "{kind:?}"
             );
         }
-        let folder = registry.asset(IconKind::Folder);
+        let folder = registry.asset(IconKind::Folder, IconFamily::Classic);
         for kind in [
             IconKind::Text,
             IconKind::Drive,
             IconKind::Video,
             IconKind::Audio,
         ] {
-            assert_ne!(folder.pixels, registry.asset(kind).pixels, "{kind:?}");
+            assert_ne!(
+                folder.pixels,
+                registry.asset(kind, IconFamily::Classic).pixels,
+                "{kind:?}"
+            );
         }
         assert_ne!(
-            registry.ui_asset(UiIcon::Back).pixels,
-            registry.ui_asset(UiIcon::Forward).pixels
+            registry.ui_asset(UiIcon::Back, IconFamily::Classic).pixels,
+            registry
+                .ui_asset(UiIcon::Forward, IconFamily::Classic)
+                .pixels
         );
     }
 

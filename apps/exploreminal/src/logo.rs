@@ -12,7 +12,7 @@ use std::sync::OnceLock;
 use trend::{CellFrame, Color, PixelBuffer, PixelViewMut, RenderError, Viewport};
 use trend_text::{Font, TextStyle, draw_text};
 
-use crate::icons::{IconAsset, IconRegistry, UiIcon};
+use crate::icons::{IconAsset, IconFamily, IconRegistry, UiIcon};
 use crate::imaging::CellImager;
 use crate::settings::CellStyle;
 
@@ -60,6 +60,7 @@ pub struct Logo {
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 struct IconKey {
     icon: UiIcon,
+    family: IconFamily,
     columns: u16,
     rows: u16,
     /// The colour it is drawn in, if not its own.
@@ -448,6 +449,7 @@ impl Logo {
     pub fn icon(
         &mut self,
         icon: UiIcon,
+        family: IconFamily,
         columns: u16,
         rows: u16,
         ink: Option<Color>,
@@ -457,12 +459,13 @@ impl Logo {
         }
         let key = IconKey {
             icon,
+            family,
             columns,
             rows,
             ink: ink.map(|ink| (ink.red, ink.green, ink.blue)),
         };
         if !self.icons.contains_key(&key) {
-            let asset = IconRegistry.ui_asset(icon);
+            let asset = IconRegistry.ui_asset(icon, family);
             let cells = self.render_icon(asset, columns, rows, ink).ok()?;
             if self.icons.len() > 64 {
                 self.icons.clear();
@@ -904,17 +907,28 @@ mod tests {
     #[test]
     fn toolbar_icons_fill_their_box_and_keep_a_square() {
         let mut logo = Logo::default();
-        let gear = logo.icon(UiIcon::Settings, 8, 4, None).unwrap().clone();
+        let gear = logo
+            .icon(UiIcon::Settings, IconFamily::Classic, 8, 4, None)
+            .unwrap()
+            .clone();
         assert_eq!((gear.width(), gear.height()), (8, 4));
         assert!(gear.cells().iter().any(|cell| cell.foreground.red > 200));
         // A wide box: the icon stays square, in the middle, with background either side.
-        let wide = logo.icon(UiIcon::Settings, 20, 4, None).unwrap();
+        let wide = logo
+            .icon(UiIcon::Settings, IconFamily::Classic, 20, 4, None)
+            .unwrap();
         let edge = |x: u16| wide.cells()[usize::from(x)];
         assert_eq!(edge(0).background, Color::DEFAULT);
         assert_eq!(edge(19).background, Color::DEFAULT);
         // Drawn in another colour on request.
         let tinted = logo
-            .icon(UiIcon::Settings, 8, 4, Some(Color::rgb(0, 0, 0)))
+            .icon(
+                UiIcon::Settings,
+                IconFamily::Classic,
+                8,
+                4,
+                Some(Color::rgb(0, 0, 0)),
+            )
             .unwrap();
         assert!(
             tinted

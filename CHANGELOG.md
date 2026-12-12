@@ -8,7 +8,8 @@ All notable changes to TRend are documented here.
 
 - ExploreMinal has a fourth look, TRend, after the project's website: black, greys and white
   with cyan and pink, square boxes with their corners picked out, a halftone edge to the page
-  and headings written as tags.
+  and headings written as tags. It has icons of its own: hard-edged plates in white and grey,
+  each with one bright mark, and chevrons, a square loop and sliders in the toolbar.
 
 ## 0.1.1 - 2026-12-12
 

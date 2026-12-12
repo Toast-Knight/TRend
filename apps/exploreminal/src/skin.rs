@@ -5,6 +5,8 @@
 
 use trend::Color;
 
+use crate::icons::IconFamily;
+
 /// A look for the whole explorer.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum Skin {
@@ -123,6 +125,8 @@ pub struct Palette {
     pub halftone: bool,
     /// Headings are written as tags in the accent colour: `[ QUICK ACCESS ]`.
     pub tags: bool,
+    /// Which drawing of each icon the look uses.
+    pub icons: IconFamily,
 }
 
 pub const DARK: Palette = Palette {
@@ -155,6 +159,7 @@ pub const DARK: Palette = Palette {
     brackets: false,
     halftone: false,
     tags: false,
+    icons: IconFamily::Classic,
 };
 
 const GREY: Color = Color::rgb(192, 192, 192);
@@ -190,6 +195,7 @@ pub const WINDOWS_98: Palette = Palette {
     brackets: false,
     halftone: false,
     tags: false,
+    icons: IconFamily::Classic,
 };
 
 pub const AERO: Palette = Palette {
@@ -226,6 +232,7 @@ pub const AERO: Palette = Palette {
     brackets: false,
     halftone: false,
     tags: false,
+    icons: IconFamily::Classic,
 };
 
 const INK: Color = Color::rgb(228, 228, 228);
@@ -264,6 +271,7 @@ pub const TREND: Palette = Palette {
     brackets: true,
     halftone: true,
     tags: true,
+    icons: IconFamily::Hud,
 };
 
 /// `from` to `to`, `part` of the way.

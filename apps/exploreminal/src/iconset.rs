@@ -581,6 +581,336 @@ fn letters(asset: &mut IconAsset, text: &str, x: f32, y: f32, color: Rgba) {
     asset.pixels.copy_from_slice(buffer.pixels());
 }
 
+// The TRend look's icons: hard-edged plates in white and grey, each with one bright mark.
+
+const WHITE: Rgba = [238, 238, 238, 255];
+const SILVER: Rgba = [156, 156, 156, 255];
+const STEEL: Rgba = [78, 78, 78, 255];
+const NIGHT: Rgba = [18, 18, 18, 255];
+const CYAN: Rgba = [0, 215, 215, 255];
+const PINK: Rgba = [255, 0, 135, 255];
+const AMBER: Rgba = [255, 135, 0, 255];
+const GOLD: Rgba = [255, 215, 0, 255];
+
+fn block(left: f32, top: f32, right: f32, bottom: f32) -> impl Fn(f32, f32) -> bool {
+    move |x, y| x >= left && x < right && y >= top && y < bottom
+}
+
+/// A page with its top right corner cut off; returns its inside, for what is printed on it.
+fn hud_page(canvas: &mut Canvas) -> (f32, f32, f32, f32) {
+    let (left, right, top, bottom) = (24.0, 104.0, 8.0, 120.0);
+    canvas.fall(
+        polygon(vec![
+            (left, top),
+            (right - 22.0, top),
+            (right, top + 22.0),
+            (right, bottom),
+            (left, bottom),
+        ]),
+        WHITE,
+        SILVER,
+        top,
+        bottom + 40.0,
+    );
+    (left + 12.0, top + 32.0, right - 12.0, bottom - 12.0)
+}
+
+/// Bars of text on a page, the last one short, the first in `first`.
+fn hud_lines(canvas: &mut Canvas, area: (f32, f32, f32, f32), count: usize, first: Rgba) {
+    let (left, top, right, bottom) = area;
+    let step = (bottom - top) / count as f32;
+    for line in 0..count {
+        let y = top + step * line as f32 + step * 0.2;
+        let end = if line + 1 == count {
+            left + (right - left) * 0.55
+        } else {
+            right
+        };
+        let color = if line == 0 { first } else { NIGHT };
+        canvas.fill(block(left, y, end, y + step * 0.55), color);
+    }
+}
+
+/// A white frame round a dark middle: a screen.
+fn hud_screen(canvas: &mut Canvas, left: f32, top: f32, right: f32, bottom: f32, edge: f32) {
+    canvas.fall(
+        block(left, top, right, bottom),
+        WHITE,
+        SILVER,
+        top,
+        bottom + 60.0,
+    );
+    canvas.fill(
+        block(left + edge, top + edge, right - edge, bottom - edge),
+        NIGHT,
+    );
+}
+
+pub fn hud_file_icon(kind: IconKind) -> IconAsset {
+    let mut canvas = Canvas::new();
+    match kind {
+        IconKind::Folder => {
+            // The tab is the one place the project's orange and yellow go.
+            canvas.paint(
+                polygon(vec![
+                    (10.0, 22.0),
+                    (50.0, 22.0),
+                    (62.0, 34.0),
+                    (62.0, 50.0),
+                    (10.0, 50.0),
+                ]),
+                |x, _| mix(AMBER, GOLD, (x - 10.0) / 52.0),
+            );
+            canvas.fall(
+                polygon(vec![
+                    (10.0, 38.0),
+                    (118.0, 38.0),
+                    (118.0, 96.0),
+                    (106.0, 108.0),
+                    (10.0, 108.0),
+                ]),
+                WHITE,
+                SILVER,
+                38.0,
+                130.0,
+            );
+            canvas.fill(block(22.0, 50.0, 106.0, 56.0), NIGHT);
+            canvas.fill(block(22.0, 90.0, 34.0, 98.0), CYAN);
+        }
+        IconKind::File => {
+            let area = hud_page(&mut canvas);
+            hud_lines(&mut canvas, area, 4, NIGHT);
+        }
+        IconKind::Text => {
+            let area = hud_page(&mut canvas);
+            hud_lines(&mut canvas, area, 6, CYAN);
+        }
+        IconKind::Code => {
+            hud_page(&mut canvas);
+            let (y, h) = (78.0, 22.0);
+            canvas.fill(stroke((50.0, y - h), (34.0, y), 9.0), NIGHT);
+            canvas.fill(stroke((34.0, y), (50.0, y + h), 9.0), NIGHT);
+            canvas.fill(stroke((78.0, y - h), (94.0, y), 9.0), NIGHT);
+            canvas.fill(stroke((94.0, y), (78.0, y + h), 9.0), NIGHT);
+            canvas.fill(stroke((70.0, y - h - 4.0), (58.0, y + h + 4.0), 8.0), PINK);
+        }
+        IconKind::Pdf => {
+            let area = hud_page(&mut canvas);
+            hud_lines(
+                &mut canvas,
+                (area.0, area.1, area.2, area.1 + 26.0),
+                2,
+                NIGHT,
+            );
+            canvas.fill(block(14.0, 74.0, 96.0, 108.0), PINK);
+            let mut asset = canvas.finish();
+            letters(&mut asset, "PDF", 22.0, 80.0, [255, 255, 255, 255]);
+            return asset;
+        }
+        IconKind::Image => {
+            hud_screen(&mut canvas, 10.0, 20.0, 118.0, 108.0, 7.0);
+            let inside = block(17.0, 27.0, 111.0, 101.0);
+            let near = polygon(vec![(17.0, 101.0), (46.0, 58.0), (78.0, 101.0)]);
+            canvas.fill(move |x, y| near(x, y) && inside(x, y), WHITE);
+            let inside = block(17.0, 27.0, 111.0, 101.0);
+            let far = polygon(vec![
+                (54.0, 101.0),
+                (86.0, 70.0),
+                (111.0, 92.0),
+                (111.0, 101.0),
+            ]);
+            canvas.fill(move |x, y| far(x, y) && inside(x, y), SILVER);
+            // A square sun, as a terminal would draw one.
+            canvas.fill(block(82.0, 36.0, 100.0, 54.0), CYAN);
+        }
+        IconKind::Video => {
+            hud_screen(&mut canvas, 8.0, 22.0, 120.0, 106.0, 14.0);
+            for index in 0..7 {
+                let x = 18.0 + index as f32 * 15.0;
+                canvas.fill(block(x, 26.0, x + 8.0, 32.0), NIGHT);
+                canvas.fill(block(x, 96.0, x + 8.0, 102.0), NIGHT);
+            }
+            canvas.fill(
+                polygon(vec![(52.0, 46.0), (82.0, 64.0), (52.0, 82.0)]),
+                PINK,
+            );
+        }
+        IconKind::Audio => {
+            // The bars of a visualizer, with their peaks lit.
+            for (index, height) in [40.0, 72.0, 98.0, 58.0, 30.0].into_iter().enumerate() {
+                let x = 14.0 + index as f32 * 21.0;
+                let top = 114.0 - height;
+                canvas.fall(block(x, top, x + 15.0, 114.0), WHITE, SILVER, top, 140.0);
+                canvas.fill(block(x, top, x + 15.0, top + 9.0), CYAN);
+            }
+        }
+        IconKind::Archive => {
+            canvas.fall(
+                polygon(vec![
+                    (14.0, 24.0),
+                    (114.0, 24.0),
+                    (114.0, 112.0),
+                    (28.0, 112.0),
+                    (14.0, 98.0),
+                ]),
+                WHITE,
+                SILVER,
+                24.0,
+                140.0,
+            );
+            canvas.fill(block(14.0, 44.0, 114.0, 50.0), NIGHT);
+            for step in 0..7 {
+                let y = 26.0 + step as f32 * 10.0;
+                let x = if step % 2 == 0 { 56.0 } else { 64.0 };
+                canvas.fill(block(x, y, x + 8.0, y + 7.0), NIGHT);
+            }
+            canvas.fill(block(54.0, 96.0, 74.0, 108.0), GOLD);
+        }
+        IconKind::Executable => {
+            canvas.fall(block(8.0, 18.0, 120.0, 110.0), WHITE, SILVER, 18.0, 150.0);
+            canvas.fill(block(14.0, 38.0, 114.0, 104.0), NIGHT);
+            for (index, color) in [PINK, GOLD, CYAN].into_iter().enumerate() {
+                let x = 16.0 + index as f32 * 14.0;
+                canvas.fill(block(x, 23.0, x + 9.0, 32.0), color);
+            }
+            canvas.fill(stroke((28.0, 56.0), (48.0, 71.0), 9.0), CYAN);
+            canvas.fill(stroke((48.0, 71.0), (28.0, 86.0), 9.0), CYAN);
+            canvas.fill(block(58.0, 84.0, 92.0, 92.0), GOLD);
+        }
+        IconKind::Model => {
+            let top = [(64.0, 14.0), (112.0, 40.0), (64.0, 66.0), (16.0, 40.0)];
+            let left = [(16.0, 40.0), (64.0, 66.0), (64.0, 118.0), (16.0, 92.0)];
+            let right = [(64.0, 66.0), (112.0, 40.0), (112.0, 92.0), (64.0, 118.0)];
+            canvas.fill(polygon(top.to_vec()), WHITE);
+            canvas.fill(polygon(left.to_vec()), SILVER);
+            canvas.fill(polygon(right.to_vec()), STEEL);
+            for (from, to) in [
+                (top[0], top[1]),
+                (top[1], top[2]),
+                (top[2], top[3]),
+                (top[3], top[0]),
+            ] {
+                canvas.fill(stroke(from, to, 4.0), AMBER);
+            }
+        }
+        IconKind::Unknown => {
+            hud_page(&mut canvas);
+            canvas.fill(arc(64.0, 62.0, 12.0, 24.0, -3.4, 0.9), PINK);
+            canvas.fill(stroke((78.0, 78.0), (64.0, 86.0), 12.0), PINK);
+            canvas.fill(block(58.0, 86.0, 70.0, 94.0), PINK);
+            canvas.fill(block(58.0, 102.0, 70.0, 114.0), PINK);
+        }
+        IconKind::Drive => {
+            canvas.fall(
+                polygon(vec![
+                    (8.0, 40.0),
+                    (108.0, 40.0),
+                    (120.0, 52.0),
+                    (120.0, 96.0),
+                    (8.0, 96.0),
+                ]),
+                WHITE,
+                SILVER,
+                40.0,
+                116.0,
+            );
+            canvas.fill(block(16.0, 76.0, 112.0, 86.0), NIGHT);
+            canvas.fill(block(18.0, 52.0, 70.0, 62.0), STEEL);
+            canvas.fill(block(90.0, 54.0, 104.0, 66.0), CYAN);
+        }
+        IconKind::Network => {
+            // Three machines and the lines between them.
+            let nodes = [(64.0, 28.0), (26.0, 96.0), (102.0, 96.0)];
+            for (from, to) in [
+                (nodes[0], nodes[1]),
+                (nodes[0], nodes[2]),
+                (nodes[1], nodes[2]),
+            ] {
+                canvas.fill(stroke(from, to, 7.0), SILVER);
+            }
+            for (index, (x, y)) in nodes.into_iter().enumerate() {
+                let color = if index == 0 { CYAN } else { WHITE };
+                canvas.fill(block(x - 16.0, y - 16.0, x + 16.0, y + 16.0), color);
+                canvas.fill(block(x - 7.0, y - 7.0, x + 7.0, y + 7.0), NIGHT);
+            }
+        }
+        IconKind::Device => {
+            canvas.fall(
+                polygon(vec![
+                    (34.0, 8.0),
+                    (84.0, 8.0),
+                    (94.0, 18.0),
+                    (94.0, 120.0),
+                    (34.0, 120.0),
+                ]),
+                WHITE,
+                SILVER,
+                8.0,
+                160.0,
+            );
+            canvas.fill(block(41.0, 22.0, 87.0, 100.0), NIGHT);
+            canvas.fill(block(47.0, 30.0, 81.0, 38.0), CYAN);
+            canvas.fill(block(47.0, 46.0, 69.0, 52.0), STEEL);
+            canvas.fill(block(56.0, 106.0, 72.0, 113.0), NIGHT);
+        }
+    }
+    canvas.finish()
+}
+
+/// A chevron pointing at `angle` (0 = right, clockwise).
+fn chevron(canvas: &mut Canvas, angle: f32, color: Rgba) {
+    let (cx, cy) = (64.0, 64.0);
+    let (along, across) = ((angle.cos(), angle.sin()), (-angle.sin(), angle.cos()));
+    let at = |forward: f32, side: f32| {
+        (
+            cx + along.0 * forward + across.0 * side,
+            cy + along.1 * forward + across.1 * side,
+        )
+    };
+    // Two straight arms meeting at the point: no round ends in this family.
+    for side in [-46.0, 46.0] {
+        canvas.fill(
+            polygon(vec![
+                at(-30.0, side),
+                at(-4.0, side),
+                at(40.0, 0.0),
+                at(14.0, 0.0),
+            ]),
+            color,
+        );
+    }
+}
+
+pub fn hud_ui_icon(icon: UiIcon) -> IconAsset {
+    let mut canvas = Canvas::new();
+    match icon {
+        UiIcon::Back => chevron(&mut canvas, std::f32::consts::PI, BUTTON),
+        UiIcon::Forward => chevron(&mut canvas, 0.0, BUTTON),
+        UiIcon::Up => chevron(&mut canvas, -std::f32::consts::FRAC_PI_2, BUTTON),
+        UiIcon::Refresh => {
+            // A square loop with a gap, and an arrowhead closing it.
+            let ring = but_not(
+                block(18.0, 22.0, 110.0, 110.0),
+                block(38.0, 42.0, 90.0, 90.0),
+            );
+            canvas.fill(but_not(ring, block(64.0, 10.0, 120.0, 56.0)), BUTTON);
+            canvas.fill(
+                polygon(vec![(56.0, 4.0), (96.0, 32.0), (56.0, 60.0)]),
+                BUTTON,
+            );
+        }
+        UiIcon::Settings => {
+            // Three sliders.
+            for (y, knob) in [(26.0, 74.0), (59.0, 30.0), (92.0, 62.0)] {
+                canvas.fill(block(14.0, y, 114.0, y + 10.0), BUTTON);
+                canvas.fill(block(knob, y - 10.0, knob + 22.0, y + 20.0), BUTTON);
+            }
+        }
+        UiIcon::Logo => return ui_icon(icon),
+    }
+    canvas.finish()
+}
+
 pub fn ui_icon(icon: UiIcon) -> IconAsset {
     let mut canvas = Canvas::new();
     match icon {
@@ -632,6 +962,49 @@ pub fn ui_icon(icon: UiIcon) -> IconAsset {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_hud_family_draws_every_icon_its_own_way() {
+        let kinds = crate::icons::IconRegistry.kinds();
+        let mut seen: Vec<Vec<u8>> = Vec::new();
+        for &kind in kinds {
+            let hud = hud_file_icon(kind);
+            assert_eq!(hud.pixels.len(), (SIZE * SIZE * 4) as usize);
+            let inked = hud
+                .pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|p| p[3] > 200)
+                .count();
+            assert!(inked > 1200, "{kind:?} is nearly empty: {inked}");
+            assert_ne!(hud.pixels, file_icon(kind).pixels, "{kind:?}");
+            assert!(!seen.contains(&hud.pixels), "{kind:?} repeats another");
+            seen.push(hud.pixels);
+        }
+        for icon in [
+            UiIcon::Back,
+            UiIcon::Forward,
+            UiIcon::Up,
+            UiIcon::Refresh,
+            UiIcon::Settings,
+        ] {
+            assert_ne!(hud_ui_icon(icon).pixels, ui_icon(icon).pixels, "{icon:?}");
+        }
+        // The logo is the logo in every family.
+        assert_eq!(
+            hud_ui_icon(UiIcon::Logo).pixels,
+            ui_icon(UiIcon::Logo).pixels
+        );
+        // Back and forward are mirror images.
+        let (back, forward) = (hud_ui_icon(UiIcon::Back), hud_ui_icon(UiIcon::Forward));
+        let size = SIZE as usize;
+        let alpha = |asset: &IconAsset, x: usize, y: usize| asset.pixels[(y * size + x) * 4 + 3];
+        assert_eq!(
+            alpha(&back, 30, 64) > 128,
+            alpha(&forward, size - 1 - 30, 64) > 128
+        );
+    }
 
     #[test]
     fn every_icon_is_drawn_and_kinds_look_different() {

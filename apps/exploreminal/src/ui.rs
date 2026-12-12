@@ -265,6 +265,7 @@ impl ExplorerUi {
             state.settings.dithering,
             state.settings.cell_style,
         );
+        self.icons.set_family(self.p.icons);
         // Scaled text needs the sextant glyphs, so only on Unicode terminals.
         self.big.set_mode(if self.unicode {
             state.settings.scaled_text
@@ -1109,7 +1110,7 @@ impl ExplorerUi {
                 // On Unicode terminals drawn hard edged in sextants, so they stay sharp.
                 let crisp = if unicode {
                     self.logo
-                        .icon(icon, icon_width, rect.height, Some(p.button_ink))
+                        .icon(icon, p.icons, icon_width, rect.height, Some(p.button_ink))
                 } else {
                     None
                 };
