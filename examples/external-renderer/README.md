@@ -22,9 +22,8 @@ Options: `--encoder half|quadrant|sextant|braille`, `--size COLSxROWS`,
 `--colors truecolor|256|16`, and `--compact` (compact indexed colors).
 Without `--size`, the size comes from `COLUMNS`/`LINES` (one row is kept
 for the summary) or defaults to 100×30. Detecting the terminal size
-belongs to a terminal-session layer (see
-[docs/trend-term-design.md](../../docs/design/trend-term-design.md)), not to
-TRend's core.
+belongs to a terminal-session layer (the optional
+[`trend-term`](../../adapters/term/README.md) crate), not to TRend's core.
 
 At exit it prints the median time of each stage against the 33.3 ms
 budget of 30 frames per second, bytes per frame, and the number of
@@ -55,7 +54,7 @@ Nothing is copied or converted between the renderer and the encoder. The
 host's test checks that the cells produced from the borrowed frame equal
 those produced from an explicitly converted straight-RGBA copy.
 
-## Measured (cloud container, output to a pipe)
+## Measured (2-vCPU Linux x64, output to a pipe)
 
 100×30 sextant at 30 fps, medians per frame: render 0.30 ms, encode
 0.14 ms, present 0.05 ms, write + flush 0.04 ms; about 9.3 KB per frame;

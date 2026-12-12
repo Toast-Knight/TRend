@@ -42,3 +42,6 @@ Thumbs.db
 
 # The website, as built by site/build.py
 /site/dist/
+
+# Local working notes
+/maintainer/

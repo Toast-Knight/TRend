@@ -1,10 +1,10 @@
-# TRend Media Test Harness
+# Testing
 
 Run `scripts/visual-test-windows.bat` or `scripts/visual-test-linux-wsl2.bat` from the repository
 root. Each script recursively discovers files in `tests/fixtures/media`, builds the
 developer viewer once, and dispatches only formats supported by that platform.
 Intentionally corrupt regression fixtures are excluded from these visual menus.
-`scripts/test-media.bat` remains available as the original Windows harness.
+`scripts/test-media.bat` is the older Windows-only script and still works.
 See [`../tests/fixtures/media/README.md`](../tests/fixtures/media/README.md) for fixture provenance rules.
 
 Current viewer support:
@@ -29,7 +29,7 @@ gradients, and intentionally severe compression artifacts. Regenerate the four
 
 After selecting one supported file, choose a quality path:
 
-| Harness mode | Renderer path | Status |
+| Mode | Renderer path | Status |
 | --- | --- | --- |
 | FAST | Production half-block with nearest sampling | Production |
 | BALANCED | Production half-block with bilinear sampling | Production |
@@ -68,10 +68,9 @@ Viewer controls:
 | Esc | Quit video playback |
 
 Resize the terminal window at any time to exercise rerendering from the same
-decoded frame. The viewer is intentionally a developer harness, not an
-application UI.
+decoded frame. The viewer is a developer tool, not an application.
 
-## Python Application Integration Lab
+## The Python example
 
 `examples/python-tui/trend_tui.py` is a separate stdlib-only example application. It
 owns terminal input, navigation, layout, capability configuration, resize
@@ -80,8 +79,8 @@ uses the real PNG/JPEG/GIF/video adapters and TRend renderer, then returns
 positioned ANSI for the application-owned preview panel.
 
 See `examples/python-tui/README.md` and `architecture.md`. The native
-Win32/GDI lab under `tools/ui-lab` remains a separate Windows GUI integration experiment;
-neither laboratory is part of the core architecture.
+Win32/GDI program under `tools/ui-lab` is a separate Windows GUI experiment. Neither is part
+of the core.
 
 ## Library tests and checks
 

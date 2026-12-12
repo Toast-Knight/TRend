@@ -171,8 +171,7 @@ TRend.
 These APIs split rendering into stages so any application that can produce
 pixels can use TRend as its terminal output. `Surface` (below) ties them
 together and is the place to start; `Renderer` remains for fitting decoded
-pictures into cells. The original design is recorded in
-[phase-0-plan.md](history/phase-0-plan.md).
+pictures into cells.
 
 ```text
 app renderer or ImageSource -> PixelBuffer -> CellEncoder -> CellFrame/CellViewMut -> AnsiPresenter
@@ -673,10 +672,9 @@ policy. Hosts select terminal capabilities, schedule frames, manage
 cancellation and resize generations, write emitted ANSI bytes, and clear old
 positioned regions when layouts move or shrink.
 
-Terminal session handling (raw mode, the alternate screen, size and resize,
-input, and capability probing) is planned as an optional `trend-term` crate
-that the core never depends on; see
-[trend-term-design.md](design/trend-term-design.md).
+Terminal session handling (raw mode, the alternate screen, size and resize, and
+input) lives in the optional [`trend-term`](../adapters/term/README.md) crate, which the
+core never depends on.
 
 ### Decoder Compatibility Requirements
 
@@ -722,7 +720,7 @@ AV1 remains rejected.
 AVI uses the existing Windows Media Foundation backend and unchanged RGBA8
 `VideoFrame` path. Probe files for MPEG-4 Part 2, Microsoft MPEG-4 v3, and raw
 video also decoded on the development machine, but they are not advertised
-because this milestone adds permanent regression fixtures only for MJPEG.
+because the repository carries permanent regression fixtures only for MJPEG.
 
 The same adapter rule applies to future MOV, BMP, TIFF, and ICO support. These
 formats are not currently claimed as supported.

@@ -1,6 +1,6 @@
 # C ABI v2: design (not implemented)
 
-Status: design only, written in M6. Nothing here is exported yet. The v1
+Status: design only. Nothing here is exported yet. The v1
 ABI in `include/trend.h` is unchanged and stays supported alongside v2.
 
 ## 1. Why v1 is not enough
@@ -9,9 +9,9 @@ v1 exports four functions: `trend_version`, `trend_cell_size`,
 `trend_render_rgba8`, and `trend_render_rgba8_ex`. They wrap the legacy
 `Renderer`: straight RGBA8 in, half-block `TrendCell`s out, fitted and
 resampled every call. That covers "decode a video frame, draw it", and
-nothing TRend gained in M1–M5:
+nothing TRend has gained since:
 
-| Rust capability (stable since M4/M5) | v1 |
+| Rust capability | v1 |
 | --- | --- |
 | Encoders: HalfBlock, Quadrant, Sextant, Braille, Density | half-block only |
 | Borrowed layouts: BGRA, bottom-up, premultiplied, ignored alpha, stride | RGBA straight, top-down |
@@ -42,9 +42,9 @@ Goals:
 
 Non-goals:
 
-- Terminal I/O (raw mode, size, input). That belongs to `trend-term` (see
-  [trend-term-design.md](trend-term-design.md)), which would get its own
-  C surface if one is ever needed.
+- Terminal I/O (raw mode, size, input). That belongs to
+  [`trend-term`](../../adapters/term/README.md), which would get its own C surface if one is
+  ever needed.
 - Custom encoders implemented in C. `CellEncoder` stays a Rust trait; C
   selects a built-in encoder by id.
 - Mirroring every Rust type. `RasterSpec`, `PixelBuffer`, `CellFrame`,
@@ -261,4 +261,4 @@ In total: about 16 functions and 8 structs, all flat, fixed-size, and
    the header to the release packages.
 
 The design is justified by the gap in section 1, but freezing it before
-step 3 would lock in guesses. M6 therefore stops at this document.
+step 3 would lock in guesses, so for now it stays a design.

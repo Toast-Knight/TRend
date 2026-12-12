@@ -4,6 +4,8 @@ A small music visualizer that runs in the terminal: a place to play with `trend-
 drawers and motion over a picture that never stops moving. The picture is drawn into TRend
 pixels; everything over it is `trend-ui`; the sound goes out through `trend-audio`.
 
+<img src="../../docs/images/beat.webp" width="100%" alt="TRend Beat in a terminal: orange bars with falling peaks, mirrored bars, two waves, a colour change to green, and a settings drawer sliding in">
+
 ```text
 cargo run --release                     (or Run.bat on Windows)
 cargo run --release -- song.mp3         play a piece, then the rest of its folder
@@ -101,6 +103,6 @@ makes the built-in tune; `player` feeds the sound output from them and knows whi
 heard; `spectrum` turns the newest samples into bands, peaks and beats; `visual` draws the
 pictures into a canvas of the app's own, kept between frames so that a picture can leave a
 trail; `app` is the interface, one frame at a time, on `trend-ui`. `tests/session.rs` runs the
-whole app with no terminal and no sound device, the clock set by hand; `tests/kinds.rs` makes
+whole app without a terminal or a sound device, with the clock set by the test; `tests/kinds.rs` makes
 each kind of music file with ffmpeg and reads it back (and passes without checking anything
 where there is no ffmpeg).

@@ -256,8 +256,7 @@ gives their shape. `image` allows for it.
   steps of size. For other fonts, draw with `trend-text` inside a `picture`.
 - **Hovering** (tips, lit rows, menus that follow the pointer) needs the terminal to report
   plain movement. Most do; a few only report it while a button is held.
-- **Windows has not been run yet.** Everything here was tested on Linux, in tests that need no
-  terminal and by driving the gallery in a pseudo-terminal.
+- **macOS has not been tried.** The kit is tested on Windows and Linux.
 
 It depends on `trend`, on `trend-term` for the events and for `App`, and on `trend-text` for
 the built-in pixel font (`big_text`, and the text of a larger interface). Apart from `App`,

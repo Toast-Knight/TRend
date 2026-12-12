@@ -1,4 +1,4 @@
-# Terminal Video Integration Laboratory
+# Python terminal example
 
 This is a small YouTube-like terminal application that consumes TRend. It is
 an example and compatibility test, not TRend core or a reusable UI dependency.
@@ -169,11 +169,9 @@ extensions return an explicit error; no fallback image is substituted.
   timing. Final visual appearance still requires a human terminal run because
   fonts and terminal rendering cannot be proven by byte tests.
 
-## Readiness
+## Where this fits
 
-This is ready to serve as the reusable integration example for the currently
-validated Windows video backend. It proves an independent terminal application
-can consume TRend for live media while retaining UI, input, layout, scheduling,
-and terminal policy. Its UI code remains replaceable; a Music Terminal or file
-manager can reuse the bridge/adapter/rendering pattern without importing this
-catalog or screen layout.
+This is the integration example for the Windows video backend. It shows that an independent
+terminal program can use TRend for live media and keep its own interface, input, layout and
+scheduling. The interface code is replaceable: a music player or a file manager can reuse the
+bridge and rendering pattern without this catalogue or screen layout.
