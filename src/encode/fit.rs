@@ -200,6 +200,7 @@ fn divide_rounded(sum: i32, count: i32) -> i32 {
 }
 
 /// `840 / n`: scales `|Σc|² / n` to an exact integer for any `n <= 8`.
+/// 840 is the smallest number that 1 to 8 all divide, which is the whole trick.
 const SCALE: [i64; 9] = [0, 840, 420, 280, 210, 168, 140, 120, 105];
 
 /// A fast, near-optimal split for blocks of up to 8 pixels.
@@ -256,7 +257,8 @@ pub(crate) fn fit_projected<const N: usize>(block: &Block<N>) -> Split {
         colors[farthest.1][2] - colors[farthest.0][2],
     ];
 
-    // Order pixels by projection (insertion sort, stable for ties).
+    // Order pixels by projection (insertion sort, stable for ties). There are eight at most;
+    // anything cleverer would be slower.
     let mut order = [0_usize; N];
     let mut keys = [0_i32; N];
     for (index, color) in colors.iter().enumerate() {
@@ -297,6 +299,8 @@ pub(crate) fn fit_projected<const N: usize>(block: &Block<N>) -> Split {
             background: uniform,
         };
     }
+    // Either half could be called the foreground. The convention is that the last pixel is
+    // background, so flip the mask if it disagrees.
     if best_mask >> (N - 1) & 1 == 1 {
         best_mask ^= (1 << N) - 1;
     }

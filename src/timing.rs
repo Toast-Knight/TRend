@@ -99,7 +99,8 @@ pub enum TimelineError {
     NoFrames,
     /// A frame has a duration of zero.
     ZeroDuration,
-    /// The frames' durations add up to more than a `Duration` holds.
+    /// The frames' durations add up to more than a `Duration` holds, which is some 584 billion
+    /// years of animation.
     DurationOverflow,
     /// The frame index is past the last frame.
     FrameOutOfRange,
@@ -148,6 +149,7 @@ impl AnimationTimeline {
     where
         I: IntoIterator<Item = Duration>,
     {
+        // Playing zero times is reported as having no frames. Either way there is nothing to show.
         if total_plays == Some(0) {
             return Err(TimelineError::NoFrames);
         }

@@ -96,7 +96,7 @@ impl From<RegionError> for RenderError {
 pub struct Renderer;
 
 impl Renderer {
-    /// A renderer. It holds no state, so one can be shared.
+    /// A renderer. There is nothing inside it, so make one and share it, or make a hundred.
     pub const fn new() -> Self {
         Self
     }

@@ -452,6 +452,8 @@ impl VideoDecoderInner {
     }
 
     fn seek(&mut self, target: Duration) -> Result<(), VideoError> {
+        // The blunt way to seek: open the file again and decode until the target. Slow on a long
+        // video, and never wrong.
         let file = File::open(&self.path).map_err(platform_error)?;
         self.demuxer = MatroskaFile::open(file).map_err(platform_error)?;
         self.decoder = CodecDecoder::new(&self.codec, self.info.width, self.info.height)?;

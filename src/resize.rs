@@ -29,6 +29,8 @@ impl ResizeCoalescer {
     /// Records a resize, replacing any that is still pending, and returns its generation. Generations count up from 1.
     pub fn submit(&mut self, viewport: Viewport) -> u64 {
         self.generation = self.generation.wrapping_add(1);
+        // Zero means "nothing submitted yet", so skip it on the way round. This comes up after
+        // about 18 quintillion resizes.
         if self.generation == 0 {
             self.generation = 1;
         }

@@ -240,13 +240,13 @@ pub enum VideoError {
         /// The codec inside it.
         codec: VideoCodec,
     },
-    /// The limits allow no buffered frames or no bytes.
+    /// The limits leave room for no frames or no bytes, so there is nothing to decode into.
     InvalidLimits,
     /// The video is wider, taller or has more pixels than the limits allow.
     DimensionLimit,
     /// The buffered frames need more bytes than the limits allow.
     ByteLimit,
-    /// A frame's size does not fit in memory arithmetic.
+    /// A frame's size multiplies out to more bytes than the machine can count.
     SizeOverflow,
     /// The video changes size or format part-way through.
     DynamicFormatUnsupported,
@@ -254,7 +254,7 @@ pub enum VideoError {
     InvalidDecodedBuffer,
     /// The platform's decoder reported an error; this is its message.
     Platform(String),
-    /// The decoded pixels could not be viewed as a frame.
+    /// The decoded pixels do not add up to a frame; the error inside says how.
     Frame(FrameError),
 }
 

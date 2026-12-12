@@ -45,6 +45,8 @@ struct MediaFoundationSession {
 impl MediaFoundationSession {
     fn start() -> Result<Self, VideoError> {
         unsafe {
+            // COM first, then Media Foundation, and the reverse on the way out. Windows keeps
+            // count.
             CoInitializeEx(None, COINIT_MULTITHREADED)
                 .ok()
                 .map_err(platform_error)?;
@@ -436,6 +438,7 @@ impl VideoDecoder {
         }
         let source = unsafe { slice::from_raw_parts(source, required) };
         for output_row in 0..height {
+            // A negative stride is how Windows says the picture is stored upside down.
             let source_row = if self.source_stride < 0 {
                 source_height - output_row - 1
             } else {
@@ -445,6 +448,7 @@ impl VideoDecoder {
             let output_row = &mut self.spare_pixels[output_row * width * 4..][..width * 4];
             let (source_pixels, _) = source_row.as_chunks::<4>();
             let (output_pixels, _) = output_row.as_chunks_mut::<4>();
+            // "RGB32" is blue first, and its fourth byte is not to be trusted.
             for (bgra, rgba) in source_pixels.iter().zip(output_pixels) {
                 rgba.copy_from_slice(&[bgra[2], bgra[1], bgra[0], 255]);
             }

@@ -123,6 +123,7 @@ fn detected(category: MediaCategory, format: MediaFormat) -> MediaDetection {
     MediaDetection::new(category, format, DetectionEvidence::Magic)
 }
 
+/// Recognises a file by its first bytes: the one thing about a file that rarely lies.
 fn detect_magic(bytes: &[u8]) -> Option<MediaDetection> {
     if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         return Some(detected(MediaCategory::Image, MediaFormat::Png));
@@ -149,6 +150,7 @@ fn detect_magic(bytes: &[u8]) -> Option<MediaDetection> {
             _ => {}
         }
     }
+    // Two letters is not much of a signature, but it is all BMP offers.
     if bytes.starts_with(b"BM") {
         return Some(detected(MediaCategory::Image, MediaFormat::Bmp));
     }
@@ -180,11 +182,15 @@ fn detect_magic(bytes: &[u8]) -> Option<MediaDetection> {
     if bytes.starts_with(b"glTF") {
         return Some(detected(MediaCategory::Model, MediaFormat::Glb));
     }
+    // An ID3 tag, or failing that the eleven set bits that start an MPEG audio frame. The
+    // second test is as thin as it sounds.
     if bytes.starts_with(b"ID3")
         || (bytes.len() >= 2 && bytes[0] == 0xff && bytes[1] & 0xe0 == 0xe0)
     {
         return Some(detected(MediaCategory::Audio, MediaFormat::Mp3));
     }
+    // Every file in the MP4 family says `ftyp` four bytes in. Only QuickTime admits to being
+    // QuickTime.
     if bytes.len() >= 12 && &bytes[4..8] == b"ftyp" {
         let format = match &bytes[8..12] {
             b"qt  " => MediaFormat::Mov,
@@ -192,6 +198,8 @@ fn detect_magic(bytes: &[u8]) -> Option<MediaDetection> {
         };
         return Some(detected(MediaCategory::Video, format));
     }
+    // Matroska and WebM open with the same four bytes. The difference is one word somewhere
+    // after them.
     if bytes.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]) {
         let format = if bytes
             .windows(4)

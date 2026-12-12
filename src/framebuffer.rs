@@ -141,7 +141,7 @@ pub enum FrameError {
     StrideTooSmall,
     /// The buffer is too short for the layout.
     BufferTooSmall,
-    /// The layout's size does not fit in memory arithmetic.
+    /// Width, height and stride multiply out to more bytes than the machine can count.
     SizeOverflow,
 }
 

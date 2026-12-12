@@ -380,6 +380,9 @@ impl TrueType {
         }
     }
 
+    /// A glyph made of its own points, not of other glyphs. The points come packed three ways
+    /// at once: flags that may repeat, then every x, then every y, each as a step from the last
+    /// and each in one byte or two as its flag says.
     fn simple_outline(
         &self,
         data: &[u8],
@@ -403,6 +406,7 @@ impl TrueType {
             let flag = *data.get(at)?;
             at += 1;
             flags.push(flag);
+            // Bit 3: this flag repeats. Fonts once had to fit on floppy disks.
             if flag & 8 != 0 {
                 let repeat = *data.get(at)?;
                 at += 1;
@@ -412,6 +416,8 @@ impl TrueType {
             }
         }
         flags.truncate(points);
+        // In a one-byte step the `same` bit is the sign. In a two-byte step it means "no step
+        // at all". One bit, two jobs.
         let mut read_axis = |short: u8, same: u8| -> Option<Vec<f32>> {
             let mut values = Vec::with_capacity(points);
             let mut value = 0_i32;
