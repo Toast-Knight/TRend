@@ -412,20 +412,20 @@ footer p { margin: 0.35rem 0; }
 /* The quotes' own space: solid black so nothing behind shows through, sitting on the row of
    skulls. A quote rises out from behind the skulls and sinks back behind them; the skulls are
    drawn on top, and the stage hides whatever has sunk below them. */
-footer .quote-stage {
-  position: relative; overflow: hidden; margin: 3rem calc(-1 * clamp(1rem, 4vw, 3rem)) 1.6rem;
-  padding-top: 3rem;
-  background: linear-gradient(to bottom, transparent, #000 3rem);
-}
-footer .quote-stage .live { position: relative; z-index: 2; margin-bottom: 0; }
-footer .quote-stage .live canvas { background: #000; }
+footer .quote-stage { position: relative; overflow: hidden; margin-top: 2rem; }
+footer .quote-stage .live { position: relative; z-index: 2; }
 footer .quotes {
-  position: relative; z-index: 1; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem);
-  max-width: 60rem; display: flex; align-items: flex-end; justify-content: center;
-  /* Set by the page script to fit the longest quote, so the space never jumps. */
-  height: var(--quote-height, 16rem);
+  position: relative; z-index: 1; margin: 0 auto; max-width: 62rem; min-height: 15.5rem;
+  display: flex; align-items: flex-end; justify-content: center;
 }
-footer .quote-now { margin: 0 0 1.6rem; will-change: transform; }
+/* A see-through dark box behind each quote, moving with it. */
+footer .quote-now {
+  margin: 0 0 1.2rem; padding: 1.1rem clamp(1rem, 3vw, 2.2rem) 1rem; will-change: transform;
+  background: rgba(6, 6, 6, 0.62); border: 1px solid rgba(255, 255, 255, 0.07);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+}
+footer .quote-now.down { visibility: hidden; }
 footer .quote-text {
   margin: 0; color: #f2f2f2; white-space: pre-line; text-wrap: balance;
   font: 400 clamp(1.4rem, 2.3vw, 2.05rem)/1.32 var(--term), "Courier New", monospace; letter-spacing: 0.02em;
@@ -443,6 +443,7 @@ footer .quote-who:empty::before { content: ""; }
 footer .quote-now.rising { animation: quote-rise 1.5s cubic-bezier(0.16, 0.9, 0.3, 1) both; }
 footer .quote-now.sinking { animation: quote-sink 1.2s cubic-bezier(0.6, 0, 0.85, 0.4) both; }
 footer .quote-now.down { transform: translateY(var(--quote-travel, 22rem)); }
+@media (max-width: 700px) { footer .quotes { min-height: 19rem; } }
 @keyframes quote-rise {
   from { transform: translateY(var(--quote-travel, 22rem)); filter: brightness(2.2); }
   70% { filter: none; }
