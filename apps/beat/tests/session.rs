@@ -83,6 +83,21 @@ impl Session {
         self.frame();
     }
 
+    /// Waits, in real time, until the playing file has been read to its end. A file is read
+    /// on a thread of its own at the speed of the machine, while this clock is moved by hand
+    /// and runs far faster: without the wait, a slow machine can still be reading when the
+    /// test expects the piece to have ended.
+    fn wait_for_the_file(&self) {
+        let started = std::time::Instant::now();
+        while !self.beat.player.track().is_done() {
+            assert!(
+                started.elapsed() < std::time::Duration::from_secs(10),
+                "the file is still being read"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
     fn row(&self, y: u16) -> String {
         self.surface
             .cells()
@@ -245,6 +260,7 @@ fn the_drawers_slide_in_and_the_music_drawer_plays_a_file() {
     let (x, y) = session.find("Alpha.wav").unwrap();
     session.click(x + 2, y);
     session.click(x + 2, y);
+    session.wait_for_the_file();
     session.run(0.3);
     assert_eq!(session.beat.player.track().name, "Alpha");
     assert!(session.row(32).contains("Alpha"), "{}", session.row(32));
