@@ -4,6 +4,24 @@ All notable changes to TRend are documented here.
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-12
+
+A documentation release. No code changed, so anything built on 0.1.0 works as it did.
+
+### Changed
+
+- Every public item in the ten published crates now has a description on docs.rs: 677 methods,
+  struct fields, enum variants and constants that showed only a name and a type in 0.1.0. That
+  covers each crate with all of its features on, and the Windows and Linux video decoders.
+- `trend-audio`, which is not published, has descriptions for its last seven items too.
+
+### Fixed
+
+- ExploreMinal: closing the picture or video viewer while a frame was still being drawn could
+  leave that frame showing in the pixel view. Closing now waits for the frame.
+- Two application tests that depended on timing: one in ExploreMinal changed a file's time by
+  less than Windows records, and one in TRend Beat played a file before it had been read.
+
 ## 0.1.0 - 2026-12-12
 
 The first release on crates.io: `trend` and the optional crates `trend-term`, `trend-3d`,

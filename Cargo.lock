@@ -619,22 +619,22 @@ dependencies = [
 
 [[package]]
 name = "tiny-raster"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "trend"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "trend-3d"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "trend",
 ]
 
 [[package]]
 name = "trend-animation"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "gif",
  "image-webp",
@@ -643,7 +643,7 @@ dependencies = [
 
 [[package]]
 name = "trend-external-renderer"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "tiny-raster",
  "trend",
@@ -651,7 +651,7 @@ dependencies = [
 
 [[package]]
 name = "trend-first-render"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "trend",
  "trend-image",
@@ -659,7 +659,7 @@ dependencies = [
 
 [[package]]
 name = "trend-image"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "image",
  "image-webp",
@@ -671,7 +671,7 @@ dependencies = [
 
 [[package]]
 name = "trend-media"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "trend",
  "trend-animation",
@@ -681,7 +681,7 @@ dependencies = [
 
 [[package]]
 name = "trend-python-tui-bridge"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "trend",
  "trend-media",
@@ -689,7 +689,7 @@ dependencies = [
 
 [[package]]
 name = "trend-site"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "trend",
  "trend-3d",
@@ -700,7 +700,7 @@ dependencies = [
 
 [[package]]
 name = "trend-term"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "crossterm",
  "trend",
@@ -710,7 +710,7 @@ dependencies = [
 
 [[package]]
 name = "trend-test-viewer"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "trend",
  "trend-animation",
@@ -722,14 +722,14 @@ dependencies = [
 
 [[package]]
 name = "trend-text"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "trend",
 ]
 
 [[package]]
 name = "trend-ui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "trend",
  "trend-term",
@@ -738,7 +738,7 @@ dependencies = [
 
 [[package]]
 name = "trend-ui-lab"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "trend",
  "trend-animation",
@@ -748,7 +748,7 @@ dependencies = [
 
 [[package]]
 name = "trend-ui-media"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "trend",
  "trend-3d",
@@ -760,7 +760,7 @@ dependencies = [
 
 [[package]]
 name = "trend-video"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "libvpx-native-sys",
  "matroska-demuxer",

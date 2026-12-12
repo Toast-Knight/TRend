@@ -1,6 +1,6 @@
 [package]
 name = "trend-3d"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.88"
 description = "Optional dependency-free software 3D for TRend: glTF, GLB, OBJ, STL and PLY loading and a physically based renderer that draws into TRend surfaces"
@@ -13,4 +13,4 @@ readme = "README.md"
 include = ["/src/**", "/examples/**", "/README.md", "/LICENSE", "/NOTICE"]
 
 [dependencies]
-trend = { version = "0.1.0", path = "../.." }
+trend = { version = "0.1.1", path = "../.." }

@@ -1,6 +1,6 @@
 # Project status
 
-TRend is at version **0.1.0**. It works, it is tested, and its API can still change before 1.0.
+TRend is at version **0.1.1**. It works, it is tested, and its API can still change before 1.0.
 The core and the nine optional crates are on [crates.io](https://crates.io/crates/trend);
 `trend-audio` is not yet.
 

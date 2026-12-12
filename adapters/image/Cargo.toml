@@ -1,6 +1,6 @@
 [package]
 name = "trend-image"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.88"
 description = "Optional bounded image decoders for TRend"
@@ -20,7 +20,7 @@ image = { version = "0.25.10", default-features = false, features = ["bmp", "tif
 image-webp = { version = "0.2.4", optional = true }
 jpeg-decoder = { version = "0.3.2", default-features = false }
 png = { version = "0.18.1", default-features = false }
-trend = { version = "0.1.0", path = "../.." }
+trend = { version = "0.1.1", path = "../.." }
 
 [dev-dependencies]
 jpeg-encoder = { version = "0.6.1", default-features = false }
