@@ -27,7 +27,7 @@ beside, so there is nothing else to install.
   files scroll. Anything else opens in the system's own program.
 - **Views 3D models.** glTF/GLB, OBJ, STL and PLY files open in a viewer you can turn with the
   mouse, with lighting and surroundings you can change.
-- **Comes in three looks:** Dark, Windows 98 and Frutiger Aero (Settings, or the View menu).
+- **Comes in four looks:** Dark, Windows 98, Frutiger Aero and TRend, which follows the project's website: black and grey with cyan and pink (Settings, or the View menu).
 - **Moves.** Menus, windows and a new folder's cards can bounce or slide into place. *Motion*
   in the View menu sets it to Bouncy, Gentle or Off.
 - **Works with the mouse everywhere:** the menu bar, toolbar, path, search box, places, cards,

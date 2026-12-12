@@ -18,7 +18,7 @@ filesystem code never writes to the terminal.
 | `layout` | Full, compact and minimal arrangements, and the scale that grows icons and cards with the terminal |
 | `view` | What the grid and list show: card sizes with their minimums, and how metadata is written |
 | `ui` | The interface, drawn with `trend-ui`: menu bar, toolbar, path, search, places, grid and list, status bar, settings and viewer windows. Each frame it answers with `Action`s for the loop |
-| `skin` | The three looks (Dark, Windows 98, Frutiger Aero) as palettes |
+| `skin` | The four looks (Dark, Windows 98, Frutiger Aero, TRend) as palettes |
 | `iconset`, `icons`, `logo` | Every icon and the logo, drawn in code and cached as cells |
 | `imaging` | The one path from RGBA pixels to cells: a TRend `ImageSource`, optional dithering, and the chosen `CellEncoder` on a `Surface` |
 | `media` | Which program opens what, background thumbnails, playback sessions, and the in-memory preview caches |

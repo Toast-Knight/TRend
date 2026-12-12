@@ -1,6 +1,7 @@
 //! How ExploreMinal looks: its colours, and the touches that make a look its own (bevels,
-//! title bars, gloss, how cards are framed). Three looks: the dark one it has always had, one
-//! after Windows 98, and one after Frutiger Aero, the glossy sky-blue of the late 2000s.
+//! title bars, gloss, how cards are framed). Four looks: the dark one it has always had, one
+//! after Windows 98, one after Frutiger Aero, the glossy sky-blue of the late 2000s, and one
+//! after TRend's own website: black, greys and white, with cyan and pink where it counts.
 
 use trend::Color;
 
@@ -11,16 +12,18 @@ pub enum Skin {
     Dark,
     Windows98,
     Aero,
+    Trend,
 }
 
 impl Skin {
-    pub const ALL: [Self; 3] = [Self::Dark, Self::Windows98, Self::Aero];
+    pub const ALL: [Self; 4] = [Self::Dark, Self::Windows98, Self::Aero, Self::Trend];
 
     pub const fn label(self) -> &'static str {
         match self {
             Self::Dark => "Dark",
             Self::Windows98 => "Windows 98",
             Self::Aero => "Frutiger Aero",
+            Self::Trend => "TRend",
         }
     }
 
@@ -29,6 +32,7 @@ impl Skin {
             Self::Dark => "dark",
             Self::Windows98 => "win98",
             Self::Aero => "aero",
+            Self::Trend => "trend",
         }
     }
 
@@ -46,6 +50,7 @@ impl Skin {
             Self::Dark => DARK,
             Self::Windows98 => WINDOWS_98,
             Self::Aero => AERO,
+            Self::Trend => TREND,
         }
     }
 }
@@ -111,6 +116,13 @@ pub struct Palette {
     pub name_ink: Color,
     /// Square corners instead of round ones.
     pub square: bool,
+    /// Boxes have their corners picked out in a brighter colour, like the brackets round a
+    /// target on a head-up display.
+    pub brackets: bool,
+    /// The page behind the files is dotted towards its edges, like a halftone print.
+    pub halftone: bool,
+    /// Headings are written as tags in the accent colour: `[ QUICK ACCESS ]`.
+    pub tags: bool,
 }
 
 pub const DARK: Palette = Palette {
@@ -140,6 +152,9 @@ pub const DARK: Palette = Palette {
     button_ink: Color::rgb(226, 230, 236),
     name_ink: Color::rgb(235, 237, 239),
     square: false,
+    brackets: false,
+    halftone: false,
+    tags: false,
 };
 
 const GREY: Color = Color::rgb(192, 192, 192);
@@ -172,6 +187,9 @@ pub const WINDOWS_98: Palette = Palette {
     button_ink: Color::rgb(0, 0, 0),
     name_ink: Color::rgb(0, 0, 0),
     square: true,
+    brackets: false,
+    halftone: false,
+    tags: false,
 };
 
 pub const AERO: Palette = Palette {
@@ -205,6 +223,47 @@ pub const AERO: Palette = Palette {
     button_ink: Color::rgb(30, 90, 160),
     name_ink: Color::rgb(24, 60, 120),
     square: false,
+    brackets: false,
+    halftone: false,
+    tags: false,
+};
+
+const INK: Color = Color::rgb(228, 228, 228);
+const CYAN: Color = Color::rgb(0, 215, 215);
+const PINK: Color = Color::rgb(255, 0, 135);
+
+/// After TRend's website: black, greys and white, square corners, a halftone edge, and the
+/// two colours that are allowed to shout.
+pub const TREND: Palette = Palette {
+    background: Color::rgb(6, 6, 6),
+    panel: Color::rgb(14, 14, 14),
+    toolbar: Color::rgb(10, 10, 10),
+    toolbar_low: Color::rgb(10, 10, 10),
+    glossy: false,
+    menu_bar: Color::rgb(0, 0, 0),
+    status: Color::rgb(10, 10, 10),
+    text: INK,
+    muted: Color::rgb(138, 138, 138),
+    border: Color::rgb(68, 68, 68),
+    hover: Color::rgb(30, 30, 30),
+    selected: Color::rgb(0, 54, 58),
+    selected_text: Color::rgb(236, 255, 255),
+    stripe: Color::rgb(11, 11, 11),
+    input: Color::rgb(0, 0, 0),
+    accent: CYAN,
+    on_accent: Color::rgb(0, 0, 0),
+    warning: PINK,
+    background_low: Color::rgb(6, 6, 6),
+    cards: Cards::Rounded,
+    rule: Rule::Glint(PINK, CYAN),
+    bevels: false,
+    title: Some((INK, Color::rgb(150, 150, 150), Color::rgb(0, 0, 0))),
+    button_ink: INK,
+    name_ink: Color::rgb(238, 238, 238),
+    square: true,
+    brackets: true,
+    halftone: true,
+    tags: true,
 };
 
 /// `from` to `to`, `part` of the way.
@@ -264,6 +323,34 @@ impl Palette {
             .collect()
     }
 
+    /// How strongly the halftone shows at a place on a page `width` by `height` cells: 0 for
+    /// no dot, then 1 to 3, heavier towards the edges. Dots sit on every other cell of every
+    /// other row, staggered.
+    pub fn halftone_at(&self, column: u16, row: u16, width: u16, height: u16) -> u8 {
+        if !self.halftone || width < 8 || height < 4 {
+            return 0;
+        }
+        if !row.is_multiple_of(2) || !(column + row).is_multiple_of(4) {
+            return 0;
+        }
+        let along = |at: u16, size: u16| {
+            let half = f32::from(size) / 2.0;
+            ((f32::from(at) + 0.5 - half) / half).abs()
+        };
+        let edge = along(column, width).max(along(row, height));
+        match edge {
+            edge if edge < 0.62 => 0,
+            edge if edge < 0.78 => 1,
+            edge if edge < 0.92 => 2,
+            _ => 3,
+        }
+    }
+
+    /// The colour of a halftone dot of `level` 1 to 3.
+    pub fn halftone_color(&self, level: u8) -> Color {
+        blend(self.background, self.border, 0.25 + 0.25 * f32::from(level))
+    }
+
     /// A raised edge's light and shadow (a sunken edge swaps them).
     pub const fn edges(&self) -> (Color, Color) {
         (Color::rgb(255, 255, 255), Color::rgb(128, 128, 128))
@@ -287,5 +374,23 @@ mod tests {
         // The step at the middle is the gloss.
         assert!(rows[4].blue < rows[3].blue || rows[4].green < rows[3].green);
         assert!(WINDOWS_98.toolbar_rows(5).iter().all(|&row| row == GREY));
+    }
+
+    #[test]
+    fn the_halftone_is_heavier_towards_the_edges_and_only_where_a_look_has_one() {
+        let (width, height) = (80, 24);
+        let level = |column, row| TREND.halftone_at(column, row, width, height);
+        // Nothing in the middle, where the files are read.
+        assert_eq!(level(40, 12), 0);
+        // Dots at the edge, heavier than those further in.
+        assert_eq!(level(0, 0), 3);
+        assert!(level(8, 12) > 0 && level(8, 12) < 3 || level(12, 12) > 0);
+        // Staggered: a dot's neighbours across and down are bare.
+        assert_eq!(level(1, 0), 0);
+        assert_eq!(level(0, 1), 0);
+        // A page too small to read through dots gets none, and other looks never do.
+        assert_eq!(TREND.halftone_at(0, 0, 6, 3), 0);
+        assert_eq!(DARK.halftone_at(0, 0, width, height), 0);
+        assert_ne!(TREND.halftone_color(3), TREND.halftone_color(1));
     }
 }

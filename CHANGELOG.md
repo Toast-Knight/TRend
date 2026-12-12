@@ -4,6 +4,12 @@ All notable changes to TRend are documented here.
 
 ## Unreleased
 
+### Added
+
+- ExploreMinal has a fourth look, TRend, after the project's website: black, greys and white
+  with cyan and pink, square boxes with their corners picked out, a halftone edge to the page
+  and headings written as tags.
+
 ## 0.1.1 - 2026-12-12
 
 A documentation release. No code changed, so anything built on 0.1.0 works as it did.

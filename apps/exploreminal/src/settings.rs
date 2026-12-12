@@ -548,7 +548,7 @@ pub const SETTING_DESCRIPTIONS: [&str; SETTINGS_ROWS] = [
     "Draw whole frames at once (DEC mode 2026) so the terminal never shows half a frame.",
     "Big labels and headings on large terminals, drawn as pixels: a system font when large, else a pixel font.",
     "How menus, panels and folders arrive: still, with short fades and slides, or with a bounce.",
-    "The whole look: the dark one, Windows 98 (grey bevels, navy title bars) or Frutiger Aero (glossy sky blue).",
+    "The whole look: the dark one, Windows 98 (grey bevels, navy title bars), Frutiger Aero (glossy sky blue) or TRend (black and grey with cyan and pink, after the website).",
     "Music as ExploreMinal starts: the module in its music folder, from 9 seconds, fading out from 25.",
 ];
 

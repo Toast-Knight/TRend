@@ -203,6 +203,17 @@ pub struct ExplorerUi {
 }
 
 impl ExplorerUi {
+    /// How boxes' corners are drawn in this look, on this terminal.
+    fn corners(&self) -> Corners {
+        if !self.unicode {
+            Corners::Ascii
+        } else if self.p.square {
+            Corners::Square
+        } else {
+            Corners::Round
+        }
+    }
+
     pub fn new(unicode: bool) -> Self {
         Self {
             icons: IconRenderer::default(),
@@ -554,16 +565,49 @@ fn clock(time: std::time::Duration) -> String {
     }
 }
 
-/// A box's edge in `color`, with rounded corners on Unicode terminals.
-fn border<E: CellEncoder>(ui: &mut Ui<'_, E>, rect: Rect, color: Color, unicode: bool) {
+/// How a box's corners are drawn.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Corners {
+    Round,
+    Square,
+    /// For terminals without box-drawing characters.
+    Ascii,
+}
+
+impl Corners {
+    /// The four corners (top left, top right, bottom left, bottom right), then the line
+    /// across and the line down.
+    const fn glyphs(self) -> ([char; 4], char, char) {
+        match self {
+            Self::Round => (['╭', '╮', '╰', '╯'], '─', '│'),
+            Self::Square => (['┌', '┐', '└', '┘'], '─', '│'),
+            Self::Ascii => (['+', '+', '+', '+'], '-', '|'),
+        }
+    }
+}
+
+/// The corners of a box again in a brighter `color`, each with a stub of its two lines: the
+/// brackets round a target.
+fn brackets<E: CellEncoder>(ui: &mut Ui<'_, E>, rect: Rect, color: Color, corners: Corners) {
+    if rect.width < 6 || rect.height < 3 {
+        return;
+    }
+    let (corner, across, _) = corners.glyphs();
+    let style = TextStyle::new(color);
+    let (top, bottom) = (i32::from(rect.y), i32::from(rect.bottom() - 1));
+    let (left, right) = (i32::from(rect.x), i32::from(rect.right() - 1));
+    for (row, start, end) in [(top, corner[0], corner[1]), (bottom, corner[2], corner[3])] {
+        ui.text_at(left, row, &format!("{start}{across}"), style);
+        ui.text_at(right - 1, row, &format!("{across}{end}"), style);
+    }
+}
+
+/// A box's edge in `color`.
+fn border<E: CellEncoder>(ui: &mut Ui<'_, E>, rect: Rect, color: Color, corners: Corners) {
     if rect.width < 2 || rect.height < 2 {
         return;
     }
-    let (corners, across, down) = if unicode {
-        (['╭', '╮', '╰', '╯'], '─', '│')
-    } else {
-        (['+', '+', '+', '+'], '-', '|')
-    };
+    let (corners, across, down) = corners.glyphs();
     let style = TextStyle::new(color);
     let line: String = std::iter::repeat_n(across, usize::from(rect.width - 2)).collect();
     let (top, bottom) = (i32::from(rect.y), i32::from(rect.bottom() - 1));
@@ -585,6 +629,40 @@ fn border<E: CellEncoder>(ui: &mut Ui<'_, E>, rect: Rect, color: Color, unicode:
     for row in rect.y + 1..rect.bottom() - 1 {
         ui.text_at(left, i32::from(row), side, style);
         ui.text_at(right, i32::from(row), side, style);
+    }
+}
+
+/// Dots over a page, heavier towards its edges. Each row is written as runs of one weight, so
+/// a page costs a handful of pieces of text a row and not one a dot.
+fn halftone<E: CellEncoder>(ui: &mut Ui<'_, E>, p: Palette, area: Rect, unicode: bool) {
+    let dot = if unicode { '·' } else { '.' };
+    for row in 0..area.height {
+        let mut run = String::new();
+        let (mut start, mut weight) = (0_u16, 0_u8);
+        for column in 0..=area.width {
+            let level = if column < area.width {
+                p.halftone_at(column, row, area.width, area.height)
+            } else {
+                0
+            };
+            // A run ends where the next dot is of another weight, or at the end of the row.
+            if level != 0 && level != weight || column == area.width {
+                if weight != 0 {
+                    ui.text_at(
+                        i32::from(area.x + start),
+                        i32::from(area.y + row),
+                        run.trim_end(),
+                        TextStyle::new(p.halftone_color(weight)),
+                    );
+                }
+                run.clear();
+                start = column;
+                weight = level;
+            }
+            if weight != 0 {
+                run.push(if level != 0 { dot } else { ' ' });
+            }
+        }
     }
 }
 
@@ -1161,7 +1239,10 @@ impl ExplorerUi {
             // Sunk into the toolbar.
             edge_around(ui, p, inside, false);
         } else {
-            border(ui, rect, color, self.unicode && !p.square);
+            border(ui, rect, color, self.corners());
+            if p.brackets && !active {
+                brackets(ui, rect, p.muted, self.corners());
+            }
         }
         (inside, hovered)
     }
@@ -1571,8 +1652,14 @@ impl ExplorerUi {
                 area.width.saturating_sub(2),
                 heading_rows.min(bottom.saturating_sub(y)),
             );
-            if !this.big_label(ui, rect, title, p.muted, p.panel, Align::Left) {
-                let style = TextStyle::new(p.muted).with_attributes(Cell::BOLD);
+            let tag = format!("[ {} ]", title.to_uppercase());
+            let (title, ink_color) = if p.tags {
+                (tag.as_str(), p.accent)
+            } else {
+                (title, p.muted)
+            };
+            if !this.big_label(ui, rect, title, ink_color, p.panel, Align::Left) {
+                let style = TextStyle::new(ink_color).with_attributes(Cell::BOLD);
                 ui.text(rect.row(0), title, style);
             }
         };
@@ -1698,6 +1785,9 @@ impl ExplorerUi {
         let p = self.p;
         for (row, color) in p.page_rows(area.height).into_iter().enumerate() {
             ui.fill(area.row(row as u16), color);
+        }
+        if p.halftone {
+            halftone(ui, p, area, self.unicode);
         }
         // The wheel moves the selection, as the arrows do.
         let wheel = ui.scrolled(area);
@@ -1900,8 +1990,11 @@ impl ExplorerUi {
                     } else {
                         p.border
                     },
-                    self.unicode,
+                    self.corners(),
                 );
+                if p.brackets && !entry.selected {
+                    brackets(ui, card, p.muted, self.corners());
+                }
             }
             if card.width >= 3 && card.height >= 3 {
                 // Previews are always rendered for the whole card, even when the card is cut
@@ -2653,7 +2746,7 @@ impl ExplorerUi {
         };
         let frame = Rect::new(map.x - 1, map.y - 1, map.width + 2, map.height + 2);
         ui.fill(frame, p.panel);
-        border(ui, frame, p.border, self.unicode);
+        border(ui, frame, p.border, self.corners());
         place(ui, map.x, map.y, &picture);
     }
 
