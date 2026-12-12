@@ -33,7 +33,7 @@ pub struct Host {
     /// The cells, four numbers each, for the page: see [`Host::frame`].
     packed: Vec<u32>,
     /// Colours as a 256-colour terminal shows them (the default), or in full.
-    indexed: bool,
+    colours: Colours,
 }
 
 impl Host {
@@ -53,7 +53,7 @@ impl Host {
             scene,
             style,
             packed: Vec::new(),
-            indexed: true,
+            colours: Colours::Palette256,
         }
     }
 
@@ -85,13 +85,13 @@ impl Host {
         self.scene.frame(&mut ui, seconds);
         // Only an impossible size fails here; the last frame then stays up.
         let _ = ui.finish();
-        pack(self.surface.cells().cells(), self.indexed, &mut self.packed);
+        pack(self.surface.cells().cells(), self.colours, &mut self.packed);
         &self.packed
     }
 
-    /// Shows colours as a 256-colour terminal would (`true`, the default) or in full.
-    pub fn set_indexed(&mut self, indexed: bool) {
-        self.indexed = indexed;
+    /// Shows colours as a terminal with that many would.
+    pub fn set_colours(&mut self, colours: Colours) {
+        self.colours = colours;
     }
 
     /// Passes a message from the page to the scene: see [`site_signal`].
@@ -145,14 +145,56 @@ fn surface_for(style: scenes::Style, viewport: Viewport) -> Surface<Dyn> {
         .expect("a surface of at most 400 by 200 cells fits in memory")
 }
 
-fn pack(cells: &[Cell], indexed: bool, out: &mut Vec<u32>) {
+/// How many colours a demo is shown in, as terminals of each kind would show it.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Colours {
+    /// Every colour as drawn (24-bit).
+    Full,
+    /// The 256-colour palette: the 6 × 6 × 6 cube and 24 greys.
+    #[default]
+    Palette256,
+    /// The 16 basic colours.
+    Basic16,
+    /// No colour: greys by brightness, like a monochrome monitor.
+    Mono,
+}
+
+impl Colours {
+    /// The mode the page means by `number`: 0 full, 1 256, 2 16, 3 mono.
+    pub fn from_number(number: u32) -> Self {
+        match number {
+            0 => Self::Full,
+            2 => Self::Basic16,
+            3 => Self::Mono,
+            _ => Self::Palette256,
+        }
+    }
+}
+
+/// The 16 basic colours as most terminals show them.
+const BASIC: [u32; 16] = [
+    0x000000, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080, 0xC0C0C0, 0x808080,
+    0xFF0000, 0x00FF00, 0xFFFF00, 0x0000FF, 0xFF00FF, 0x00FFFF, 0xFFFFFF,
+];
+
+fn pack(cells: &[Cell], colours: Colours, out: &mut Vec<u32>) {
     let colour = |color: Color| {
         if color == Color::DEFAULT {
-            DEFAULT_COLOR
-        } else if indexed {
-            palette_rgb(trend::color::ansi256_index(color))
-        } else {
-            (u32::from(color.red) << 16) | (u32::from(color.green) << 8) | u32::from(color.blue)
+            return DEFAULT_COLOR;
+        }
+        let (r, g, b) = (
+            u32::from(color.red),
+            u32::from(color.green),
+            u32::from(color.blue),
+        );
+        match colours {
+            Colours::Full => (r << 16) | (g << 8) | b,
+            Colours::Palette256 => palette_rgb(trend::color::ansi256_index(color)),
+            Colours::Basic16 => BASIC[usize::from(trend::color::ansi16_index(color))],
+            Colours::Mono => {
+                let grey = (r * 54 + g * 183 + b * 19) / 256;
+                (grey << 16) | (grey << 8) | grey
+            }
         }
     };
     out.clear();
@@ -230,11 +272,11 @@ pub extern "C" fn site_frame(handle: u32, seconds: f64) -> *const u32 {
     with_host(handle, |host| host.frame(seconds as f32).as_ptr()).unwrap_or(std::ptr::null())
 }
 
-/// Shows demo `handle`'s colours as a 256-colour terminal would (`indexed` 1, the default) or
-/// in full (0).
+/// Shows demo `handle`'s colours as a terminal with that many would: `mode` 0 in full (24-bit),
+/// 1 the 256-colour palette (the default), 2 the 16 basic colours, 3 none (greys).
 #[unsafe(no_mangle)]
-pub extern "C" fn site_palette(handle: u32, indexed: u32) {
-    with_host(handle, |host| host.set_indexed(indexed != 0));
+pub extern "C" fn site_palette(handle: u32, mode: u32) {
+    with_host(handle, |host| host.set_colours(Colours::from_number(mode)));
 }
 
 /// A message from the page to demo `handle`. To the intro, code 1: the skull at the top of the

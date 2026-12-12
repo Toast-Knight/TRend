@@ -13,25 +13,13 @@ const PAGE_BG = [0, 0, 0];
 const PAGE_FG = [228, 228, 228];
 const FONT = '"VT323", "Share Tech Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace';
 
-// Every demo, and whether colours are shown as a 256-colour terminal would (the default) or in
-// full. The choice is remembered in this browser when it can be.
+// Every demo on the page.
 const TERMINALS = [];
-let INDEXED = true;
-try {
-  INDEXED = localStorage.getItem('trend-palette') !== 'full';
-} catch (error) {
-  INDEXED = true;
-}
-
-function setPalette(indexed) {
-  INDEXED = indexed;
-  try {
-    localStorage.setItem('trend-palette', indexed ? '256' : 'full');
-  } catch (error) {
-    // Not remembered; it still applies now.
-  }
-  for (const terminal of TERMINALS) terminal.applyPalette();
-}
+// The colour modes a console offers, by the number TRend takes: full, 256, 16, none.
+const COLOURS = ['24-bit', '256', '16', 'Mono'];
+// Where a zoomed console looks: the four corners and the middle.
+const VIEWS = ['TL', 'TR', 'C', 'BL', 'BR'];
+const STILL = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const SPECIAL = {
   Enter: 1, Escape: 2, Tab: 3, Backspace: 4, ArrowLeft: 5, ArrowRight: 6, ArrowUp: 7,
@@ -76,6 +64,14 @@ class Terminal {
     this.context = canvas.getContext('2d', { alpha: this.clear });
     this.kind = Number(canvas.dataset.demo);
     this.wheel = canvas.dataset.wheel === '1';
+    // A console in the page boots like a terminal and takes input only once clicked. Others
+    // (the top of the page, the footer) take the pointer as soon as it is over them.
+    this.live = canvas.closest('.live');
+    this.console = Boolean(this.live?.classList.contains('console'));
+    this.active = !this.console;
+    this.colours = 1;
+    this.zoom = 1;
+    this.view = 2;
     // A background behind the whole page: no label, no pointer, as big as the window.
     this.backdrop = canvas.dataset.backdrop === '1';
     this.visible = false;
@@ -90,23 +86,122 @@ class Terminal {
   }
 
   // Takes the line above the canvas (made by wrap() when the page loaded) and wires up its
-  // palette switch.
+  // controls: colours, zoom and where to look.
   frame() {
-    const bar = this.canvas.parentElement.querySelector('.live-bar');
+    const bar = this.live?.querySelector('.live-bar');
     if (!bar) return;
     this.sizeLabel = bar.querySelector('.size');
-    this.paletteButton = bar.querySelector('button.palette');
-    this.paletteButton.addEventListener('click', () => setPalette(!INDEXED));
+    this.stateLabel = bar.querySelector('.state');
+    for (const button of bar.querySelectorAll('[data-colours]')) {
+      button.addEventListener('click', () => {
+        this.colours = Number(button.dataset.colours);
+        this.applyPalette();
+      });
+    }
+    for (const button of bar.querySelectorAll('[data-zoom]')) {
+      button.addEventListener('click', () => {
+        this.zoom = Math.max(1, Math.min(4, this.zoom + Number(button.dataset.zoom)));
+        this.showControls();
+      });
+    }
+    for (const button of bar.querySelectorAll('[data-view]')) {
+      button.addEventListener('click', () => {
+        this.view = Number(button.dataset.view);
+        if (this.zoom === 1) this.zoom = 2;
+        this.showControls();
+      });
+    }
+    this.showControls();
   }
 
-  // Shows the demo's colours as a 256-colour terminal would, or in full.
+  // Marks the chosen colours, zoom and view in the line above.
+  showControls() {
+    if (!this.live) return;
+    for (const button of this.live.querySelectorAll('[data-colours]')) {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.colours) === this.colours));
+    }
+    for (const button of this.live.querySelectorAll('[data-view]')) {
+      button.setAttribute('aria-pressed', String(this.zoom > 1 && Number(button.dataset.view) === this.view));
+    }
+    const zoom = this.live.querySelector('.zoom');
+    if (zoom) zoom.textContent = `${this.zoom}×`;
+  }
+
+  // Shows the demo's colours as a terminal with that many would.
   applyPalette() {
-    if (this.handle !== null) this.exports.site_palette(this.handle, INDEXED ? 1 : 0);
-    if (!this.paletteButton) return;
-    this.paletteButton.textContent = INDEXED ? '256 colours' : '24-bit colour';
-    this.paletteButton.title = INDEXED
-      ? 'Shown as a 256-colour terminal shows it. Click for full colour.'
-      : 'Shown in full colour. Click for the 256-colour palette.';
+    if (this.handle !== null) this.exports.site_palette(this.handle, this.colours);
+    this.showControls();
+  }
+
+  // The part of the screen on show, in cells: all of it, or a zoomed corner or middle.
+  window() {
+    const width = this.columns / this.zoom;
+    const height = this.rows / this.zoom;
+    const across = [0, this.columns - width, (this.columns - width) / 2, 0, this.columns - width][this.view];
+    const down = [0, 0, (this.rows - height) / 2, this.rows - height, this.rows - height][this.view];
+    return { x: across, y: down, width, height };
+  }
+
+  // The console boots: a short log types out over a black screen, which then wipes away to show
+  // the demo running. It happens the first time the console is scrolled to.
+  boot() {
+    if (!this.console || this.booting || this.booted) return;
+    this.booting = true;
+    const log = this.live.querySelector('.boot');
+    const name = this.canvas.dataset.name || 'demo';
+    const lines = [
+      ['trend.wasm', `demo/${name}`],
+      ['surface', `${this.columns}×${this.rows} cells`],
+      ['encoder', this.canvas.dataset.encoder || 'cells'],
+      ['colours', COLOURS[this.colours]],
+      ['input', 'pointer, wheel, keys'],
+    ];
+    const text = lines.map(([key, value]) => `${key.padEnd(11)}:: ${value}`).join('\n') + '\nboot ..................... ok';
+    const finish = () => {
+      log.classList.add('done');
+      setTimeout(() => {
+        log.hidden = true;
+        this.booted = true;
+        this.live.classList.add('booted');
+      }, STILL ? 0 : 520);
+    };
+    if (STILL) {
+      log.textContent = text;
+      finish();
+      return;
+    }
+    const started = performance.now();
+    const type = (now) => {
+      if (this.booted) return;
+      const shown = Math.min(text.length, Math.floor((now - started) / 6));
+      log.textContent = text.slice(0, shown) + (Math.floor(now / 260) % 2 ? '█' : ' ');
+      if (shown < text.length) requestAnimationFrame(type);
+      else setTimeout(finish, 260);
+    };
+    requestAnimationFrame(type);
+  }
+
+  // Takes the pointer and keys until something else on the page is clicked.
+  activate() {
+    if (this.active) return;
+    if (!this.booted) {
+      this.booted = true;
+      const log = this.live.querySelector('.boot');
+      if (log) log.hidden = true;
+      this.live.classList.add('booted');
+    }
+    this.active = true;
+    this.live.classList.add('active');
+    if (this.stateLabel) this.stateLabel.textContent = 'Interactive // click outside to release';
+    this.canvas.focus({ preventScroll: true });
+  }
+
+  release() {
+    if (!this.console || !this.active) return;
+    this.active = false;
+    this.buttons = 0;
+    this.live.classList.remove('active');
+    if (this.stateLabel) this.stateLabel.textContent = 'Idle // click to interact';
   }
 
   // Columns from the canvas's width on the page; rows from data-rows (or its height).
@@ -130,9 +225,9 @@ class Terminal {
 
   cellAt(event) {
     const box = this.canvas.getBoundingClientRect();
-    const sx = (this.columns * CELL_W) / box.width;
-    const x = Math.floor(((event.clientX - box.left) * sx) / CELL_W);
-    const y = Math.floor((event.clientY - box.top) / CELL_H);
+    const view = this.window();
+    const x = Math.floor(view.x + ((event.clientX - box.left) / box.width) * view.width);
+    const y = Math.floor(view.y + ((event.clientY - box.top) / box.height) * view.height);
     return [Math.max(0, Math.min(this.columns - 1, x)), Math.max(0, Math.min(this.rows - 1, y))];
   }
 
@@ -144,6 +239,12 @@ class Terminal {
     };
     const which = (event) => ({ 0: 0, 1: 1, 2: 2 })[event.button] ?? 0;
     canvas.addEventListener('pointerdown', (event) => {
+      // A console's first click wakes it rather than reaching the demo.
+      if (!this.active) {
+        this.activate();
+        event.preventDefault();
+        return;
+      }
       canvas.focus({ preventScroll: true });
       canvas.setPointerCapture(event.pointerId);
       this.buttons |= 1 << event.button;
@@ -151,10 +252,12 @@ class Terminal {
       event.preventDefault();
     });
     canvas.addEventListener('pointerup', (event) => {
+      if (!this.active) return;
       this.buttons &= ~(1 << event.button);
       mouse(2, which(event), event);
     });
     canvas.addEventListener('pointermove', (event) => {
+      if (!this.active) return;
       const [x, y] = this.cellAt(event);
       const key = `${x},${y}`;
       if (key === this.last) return;
@@ -164,11 +267,12 @@ class Terminal {
     });
     canvas.addEventListener('contextmenu', (event) => event.preventDefault());
     canvas.addEventListener('wheel', (event) => {
-      if (!this.wheel && document.activeElement !== canvas) return;
+      if (!this.active || (!this.wheel && !this.console && document.activeElement !== canvas)) return;
       event.preventDefault();
       mouse(event.deltaY < 0 ? 4 : 5, 0, event);
     }, { passive: false });
     canvas.addEventListener('keydown', (event) => {
+      if (!this.active) return;
       const modifiers = (event.shiftKey ? 1 : 0) | (event.ctrlKey ? 2 : 0) | (event.altKey ? 4 : 0);
       if (event.key in SPECIAL) {
         // Tab leaves the demo unless something in it is being typed into; keep the page usable.
@@ -209,16 +313,22 @@ class Terminal {
     const s = this.scale;
     const w = CELL_W * s;
     const h = CELL_H * s;
-    g.setTransform(1, 0, 0, 1, 0, 0);
+    // Zoomed in, only part of the screen is drawn, larger.
+    const view = this.window();
+    g.setTransform(this.zoom, 0, 0, this.zoom, -this.zoom * view.x * w, -this.zoom * view.y * h);
+    const firstRow = Math.max(0, Math.floor(view.y));
+    const lastRow = Math.min(this.rows, Math.ceil(view.y + view.height));
+    const firstColumn = Math.max(0, Math.floor(view.x));
+    const lastColumn = Math.min(this.columns, Math.ceil(view.x + view.width));
     g.textBaseline = 'middle';
     g.textAlign = 'center';
     const font = `${Math.round(19 * s)}px ${FONT}`;
     const bold = `bold ${Math.round(19 * s)}px ${FONT}`;
     let current = '';
-    for (let row = 0; row < this.rows; row++) {
+    for (let row = firstRow; row < lastRow; row++) {
       const y = Math.round(row * h);
       const y2 = Math.round((row + 1) * h);
-      for (let column = 0; column < this.columns; column++) {
+      for (let column = firstColumn; column < lastColumn; column++) {
         const at = (row * this.columns + column) * 4;
         const glyph = cells[at];
         const fg = rgb(cells[at + 1], PAGE_FG);
@@ -325,6 +435,22 @@ async function start() {
   document.documentElement.classList.add('live-page');
   const terminals = canvases.map((canvas) => new Terminal(module, canvas));
   TERMINALS.push(...terminals);
+  // Consoles boot the first time they are scrolled to, and let go when the page is clicked
+  // elsewhere.
+  const booter = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const terminal = terminals.find((t) => t.live === entry.target);
+      if (terminal) setTimeout(() => terminal.boot(), STILL ? 0 : 350);
+      booter.unobserve(entry.target);
+    }
+  }, { threshold: 0.35 });
+  for (const terminal of terminals) if (terminal.console) booter.observe(terminal.live);
+  document.addEventListener('pointerdown', (event) => {
+    for (const terminal of terminals) {
+      if (terminal.active && terminal.console && !terminal.live.contains(event.target)) terminal.release();
+    }
+  });
   const intro = terminals.find((t) => t.canvas.classList.contains('intro'));
   const hero = terminals.find((t) => t.canvas.closest('.hero'));
   if (intro && introCanvas && introCanvas.isConnected) {
@@ -386,12 +512,37 @@ function wrap(canvas) {
   const live = document.createElement('div');
   live.className = 'live';
   if (canvas.dataset.bare === '1') live.classList.add('bare');
+  const console = Boolean(canvas.closest('main section:not(.hero)'));
   const bar = document.createElement('div');
   bar.className = 'live-bar';
   const name = canvas.dataset.name || 'demo';
-  bar.innerHTML = `<span class="name">Live // ${name}</span><span><span class="size"></span> // <button class="palette" type="button"></button></span>`;
+  if (console) {
+    live.classList.add('console');
+    const buttons = (items, key) =>
+      items.map((label, i) => `<button type="button" data-${key}="${i}" aria-pressed="false">${label}</button>`).join('');
+    bar.innerHTML = `<span class="name">Live // ${name}</span><span class="state">Idle // click to interact</span>`
+      + '<span class="controls"><span class="size"></span>'
+      + `<span class="group"><span class="label">Colour</span>${buttons(COLOURS, 'colours')}</span>`
+      + '<span class="group"><span class="label">Zoom</span><button type="button" data-zoom="-1" aria-label="Zoom out">−</button>'
+      + '<span class="zoom">1×</span><button type="button" data-zoom="1" aria-label="Zoom in">+</button></span>'
+      + `<span class="group"><span class="label">View</span>${buttons(VIEWS, 'view')}</span></span>`;
+  } else {
+    bar.innerHTML = `<span class="name">Live // ${name}</span><span class="size"></span>`;
+  }
+  const screen = document.createElement('div');
+  screen.className = 'screen';
   canvas.replaceWith(live);
-  live.append(bar, canvas);
+  screen.append(canvas);
+  if (console) {
+    const log = document.createElement('pre');
+    log.className = 'boot';
+    log.setAttribute('aria-hidden', 'true');
+    const hint = document.createElement('div');
+    hint.className = 'hint';
+    hint.textContent = '[ Click to interact ]';
+    screen.append(log, hint);
+  }
+  live.append(bar, screen);
 }
 for (const canvas of document.querySelectorAll('canvas.term:not([data-backdrop])')) wrap(canvas);
 
