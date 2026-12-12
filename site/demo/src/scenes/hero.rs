@@ -123,32 +123,13 @@ impl Scene for Hero {
         let glitch = 1.0 + laughing.map_or(0.0, |age| 2.2 * (1.0 - age / 1.8));
         let slot = (seconds * 8.0) as i32;
 
-        // Faint binary rain behind everything.
+        // A black screen: the skull stands on its own.
         self.cells.resize(columns, rows).ok();
-        for column in 0..i32::from(columns) {
-            let speed = 3.0 + 7.0 * hash(column, 1, 0);
-            let head = (seconds * speed + hash(column, 2, 0) * 90.0) % (f32::from(rows) * 2.5);
-            for row in 0..i32::from(rows) {
-                let trail = head - row as f32;
-                let tick = (seconds * (1.0 + 3.0 * hash(column, row, 3))) as i32;
-                let bit = if hash(column, row, tick) < 0.5 {
-                    '0'
-                } else {
-                    '1'
-                };
-                let cell = &mut self.cells.cells_mut()
-                    [row as usize * usize::from(columns) + column as usize];
-                cell.background = Color::rgb(0, 0, 0);
-                cell.attributes = 0;
-                cell.foreground = grey(0.035);
-                cell.glyph = ' ' as u32;
-                if (0.0..10.0).contains(&trail) && hash(column, 5, 0) < 0.5 {
-                    cell.glyph = bit as u32;
-                    cell.foreground = grey(0.06 + 0.2 * (1.0 - trail / 10.0).powi(2));
-                } else if hash(column, row, 7) < 0.3 {
-                    cell.glyph = bit as u32;
-                }
-            }
+        for cell in self.cells.cells_mut() {
+            cell.glyph = ' ' as u32;
+            cell.foreground = grey(0.0);
+            cell.background = Color::rgb(0, 0, 0);
+            cell.attributes = 0;
         }
 
         // The skull is rendered in 3D, a few pixels a cell. Each cell's light picks a

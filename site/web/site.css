@@ -49,6 +49,8 @@
   --yellow: #ffd700;
   --mono: "Share Tech Mono", "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
   --term: "VT323", "Share Tech Mono", Consolas, monospace;
+  /* The widest a demo gets. */
+  --live-max: 1440px;
   --sans: "Chakra Petch", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
   color-scheme: dark;
 }
@@ -66,6 +68,8 @@ body {
   background-color: var(--bg);
 }
 html, body { overflow-x: clip; }
+/* A dark halo behind the words, so the background never fights them. */
+main p, main h2, main h3, main li, .tag, footer p { text-shadow: 0 0 6px #000, 0 0 14px #000, 0 0 24px #000; }
 
 /* Halftone dots at the edges of the screen, over everything, like an old monitor. */
 body::before {
@@ -178,7 +182,8 @@ main { width: min(1180px, 100% - 7rem); margin: 0 auto; }
    of small text above says what it is. */
 .live {
   position: relative;
-  width: 100vw; margin-left: calc(50% - 50vw);
+  /* Wide, but never so wide that the widgets stretch: centred, at most --live-max. */
+  width: min(100vw, var(--live-max)); margin-left: calc(50% - min(50vw, var(--live-max) / 2));
 }
 .live-bar {
   display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap;
@@ -195,11 +200,14 @@ main { width: min(1180px, 100% - 7rem); margin: 0 auto; }
 .live-bar button.palette:hover { color: #fff; }
 .live.bare .live-bar { display: none; }
 /* Clear of the words running down the sides. */
-@media (min-width: 901px) { .live { padding-inline: 2.6rem; } }
+@media (min-width: 901px) and (max-width: 1500px) { .live { padding-inline: 2.6rem; } }
 canvas.term {
   display: block;
   width: 100%;
   background: #000;
+  /* Soft sides, so a demo melts into the page rather than ending at a line. */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
   outline: none;
   touch-action: none;
   cursor: crosshair;
@@ -266,8 +274,14 @@ section.demo .copy p { color: var(--muted); margin: 0; }
 .code-head span::before { content: "// "; color: var(--magenta); }
 .code-head a { color: var(--dim); }
 .code-head a:hover { color: var(--cyan); }
-.code pre { margin: 0; padding: 0.2rem 0 0.2rem 1.1rem; overflow-x: auto; border-left: 1px solid var(--line-bright); }
-.code pre code { background: none; border: 0; padding: 0; font-size: 0.9rem; line-height: 1.55; color: #bcbcbc; }
+.code pre {
+  margin: 0; padding: 1rem 1.3rem; overflow-x: auto;
+  border-left: 1px solid var(--line-bright);
+  /* A dark backing that fades out at its edges instead of ending in a box. */
+  background: rgba(3, 3, 3, 0.94);
+  box-shadow: 0 0 28px 14px rgba(3, 3, 3, 0.9);
+}
+.code pre code { background: none; border: 0; padding: 0; font-size: 1.02rem; line-height: 1.6; color: #d0d0d0; }
 button.copy {
   font: 0.75rem var(--mono); letter-spacing: 0.12em; text-transform: uppercase;
   color: var(--muted); background: none; border: 0;
@@ -277,8 +291,8 @@ button.copy::before { content: "> "; color: var(--dim); }
 button.copy:hover { color: #fff; }
 
 .k { color: var(--magenta); }
-.s { color: #8a8a8a; }
-.c { color: #4e4e4e; font-style: italic; }
+.s { color: #a8a8a8; }
+.c { color: #767676; font-style: italic; }
 .n { color: var(--yellow); }
 .t { color: var(--cyan); }
 .m { color: #ffffff; }
@@ -323,7 +337,8 @@ footer button.backdrop-switch:hover { color: #fff; }
 /* The background: skulls bouncing behind the whole page, dim, and out of the pointer's way. */
 canvas.term.backdrop {
   position: fixed; left: 0; top: 0; width: 100vw; z-index: -1;
-  pointer-events: none; cursor: auto; opacity: 0.26;
+  pointer-events: none; cursor: auto; opacity: 0.22;
+  -webkit-mask-image: none; mask-image: none;
 }
 .no-backdrop canvas.term.backdrop { display: none; }
 
@@ -332,6 +347,7 @@ canvas.term.backdrop {
 canvas.term.intro {
   position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 200;
   background: #000; pointer-events: none; cursor: auto;
+  -webkit-mask-image: none; mask-image: none;
 }
 
 /* Coming in as they are scrolled to: a stepped wipe from the left with a jolt and a flash, and
