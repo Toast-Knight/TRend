@@ -124,6 +124,7 @@ impl PixelLayout {
     }
 }
 
+/// Why a pixel frame could not be described.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum FrameError {

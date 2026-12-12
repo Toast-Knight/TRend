@@ -30,6 +30,7 @@ pub struct RenderOptions {
     pub alpha_background: Option<Color>,
 }
 
+/// Why rendering failed.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum RenderError {
@@ -41,6 +42,7 @@ pub enum RenderError {
     Encode(EncodeError),
 }
 
+/// Whether a render ran to the end or was cancelled.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RenderStatus {
     Complete,

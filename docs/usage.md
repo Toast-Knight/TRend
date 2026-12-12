@@ -117,13 +117,13 @@ another host.
 
 ## Embed in Rust
 
-TRend is not on crates.io yet. Depend on it from the repository, or by path when developing
-alongside a checkout:
+Add the crates you need from crates.io, or depend on a checkout by path when developing
+alongside one:
 
 ```toml
 [dependencies]
-trend = { git = "https://github.com/Toast-Knight/TRend" }
-trend-image = { git = "https://github.com/Toast-Knight/TRend" }
+trend = "0.1"
+trend-image = "0.1"
 # or: trend = { path = "../TRend" }
 ```
 

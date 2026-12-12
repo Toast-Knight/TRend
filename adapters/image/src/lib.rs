@@ -25,6 +25,7 @@ use std::path::Path;
 use image::ImageDecoder;
 use trend::{FrameError, PixelFormat, PixelFrameView};
 
+/// Bounds on what a decoder will accept. They are checked before anything large is allocated.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DecodeLimits {
     pub max_width: u32,
@@ -46,6 +47,7 @@ impl Default for DecodeLimits {
     }
 }
 
+/// Why a picture could not be decoded.
 #[derive(Debug)]
 pub enum DecodeError {
     Png(png::DecodingError),
@@ -119,6 +121,7 @@ impl From<image_webp::DecodingError> for DecodeError {
     }
 }
 
+/// A decoded picture: straight RGBA pixels with their size.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DecodedImage {
     pixels: Vec<u8>,
@@ -191,6 +194,7 @@ pub fn decode(bytes: &[u8], limits: DecodeLimits) -> Result<DecodedImage, Decode
     }
 }
 
+/// Decodes a PNG.
 pub fn decode_png(bytes: &[u8], limits: DecodeLimits) -> Result<DecodedImage, DecodeError> {
     let mut decoder = png::Decoder::new_with_limits(
         Cursor::new(bytes),
@@ -236,6 +240,7 @@ pub fn decode_png(bytes: &[u8], limits: DecodeLimits) -> Result<DecodedImage, De
     })
 }
 
+/// Decodes a JPEG.
 pub fn decode_jpeg(bytes: &[u8], limits: DecodeLimits) -> Result<DecodedImage, DecodeError> {
     let mut decoder = jpeg_decoder::Decoder::new(Cursor::new(bytes));
     decoder.set_max_decoding_buffer_size(limits.max_decoder_bytes);
@@ -278,12 +283,14 @@ pub fn decode_jpeg(bytes: &[u8], limits: DecodeLimits) -> Result<DecodedImage, D
     })
 }
 
+/// Decodes a BMP.
 pub fn decode_bmp(bytes: &[u8], limits: DecodeLimits) -> Result<DecodedImage, DecodeError> {
     validate_input_bytes(bytes, limits)?;
     let decoder = image::codecs::bmp::BmpDecoder::new(Cursor::new(bytes))?;
     decode_portable(decoder, limits)
 }
 
+/// Decodes a TIFF.
 pub fn decode_tiff(bytes: &[u8], limits: DecodeLimits) -> Result<DecodedImage, DecodeError> {
     validate_input_bytes(bytes, limits)?;
     let decoder = image::codecs::tiff::TiffDecoder::new(Cursor::new(bytes))?;

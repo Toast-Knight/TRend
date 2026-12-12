@@ -1,8 +1,37 @@
+//! Video frames for TRend: timestamped RGBA frames from a file, decoded by what the platform
+//! already has.
+//!
+//! - **Windows:** MP4 through Media Foundation. MKV, WebM, AVI and MOV are behind the `mkv`,
+//!   `webm`, `avi` and `mov` features.
+//! - **Linux:** WebM and MKV with VP8 or VP9 through the system's libvpx (`linux-webm`,
+//!   `linux-mkv`), and MKV with H.264 through the system's OpenH264 (`linux-h264`).
+//! - **Elsewhere:** there is no backend, and [`VideoDecoder::open`] says so.
+//!
+//! ```no_run
+//! use std::path::Path;
+//! use std::time::Duration;
+//! use trend_video::{DecodeLimits, VideoDecoder};
+//!
+//! let mut video = VideoDecoder::open(Path::new("clip.mp4"), DecodeLimits::default())?;
+//! println!("{} x {}", video.info().width, video.info().height);
+//! // Ask for the frame due at a moment of media time; `None` means there is nothing new.
+//! if let Some(frame) = video.frame_for_time(Duration::from_millis(500))? {
+//!     let pixels = frame.view()?;
+//!     # let _ = pixels;
+//! }
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
+//! Decoding is synchronous: the crate starts no threads or timers, so your program decides
+//! when to ask for a frame. Sound is not decoded; [`VideoInfo::audio_present`] tells you whether
+//! the file has any, so you can play it yourself and follow its clock.
+
 use core::fmt;
 use core::time::Duration;
 
 use trend::{FrameError, PixelFormat, PixelFrameView};
 
+/// Bounds on what a decoder will accept and how many decoded frames it keeps.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DecodeLimits {
     pub max_width: u32,
@@ -24,11 +53,13 @@ impl Default for DecodeLimits {
     }
 }
 
+/// How exact a seek is.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SeekAccuracy {
     KeyframeThenForward,
 }
 
+/// A video file format.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Container {
     WebM,
@@ -57,6 +88,7 @@ impl Container {
     }
 }
 
+/// How the pictures inside a video file are compressed.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum VideoCodec {
     Vp8,
@@ -84,6 +116,7 @@ impl VideoCodec {
     }
 }
 
+/// One container and the codecs a backend can decode in it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ContainerSupport {
     container: Container,
@@ -104,6 +137,7 @@ impl ContainerSupport {
     }
 }
 
+/// What this build's decoder can open: its name, and the containers and codecs it supports.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct BackendCapabilities {
     backend: &'static str,
@@ -142,6 +176,7 @@ impl BackendCapabilities {
     }
 }
 
+/// What is known about an opened video: its size, length, frame rate and whether it has sound.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VideoInfo {
     pub width: u32,
@@ -153,6 +188,7 @@ pub struct VideoInfo {
     pub seek_accuracy: SeekAccuracy,
 }
 
+/// Why a video could not be opened or decoded.
 #[derive(Debug)]
 pub enum VideoError {
     UnsupportedPlatform,
@@ -212,6 +248,7 @@ impl From<FrameError> for VideoError {
     }
 }
 
+/// One decoded frame: top-down RGBA pixels with a timestamp and a duration.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VideoFrame {
     pixels: Vec<u8>,
@@ -280,6 +317,8 @@ pub use linux_webm_backend::VideoDecoder;
         any(feature = "linux-webm", feature = "linux-mkv", feature = "linux-h264")
     )
 )))]
+/// A video file being decoded. On a platform or build with no backend, `open` returns
+/// [`VideoError::UnsupportedPlatform`].
 pub struct VideoDecoder {
     info: VideoInfo,
 }

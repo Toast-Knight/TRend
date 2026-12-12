@@ -155,10 +155,10 @@
     <section class="start" id="start">
       <span class="tag cursor">08 // Get started</span>
       <h2>Get started</h2>
-      <p>TRend is not on crates.io yet. Depend on it from the repository:</p>
+      <p>TRend is on <a href="https://crates.io/crates/trend">crates.io</a>, with its API documentation on <a href="https://docs.rs/trend">docs.rs</a>. Add it to your project:</p>
       <div class="code"><div class="code-head"><span>Cargo.toml</span><button class="copy" type="button">Copy</button></div><pre><code>[dependencies]
-trend = { git = "https://github.com/Toast-Knight/TRend" }
-trend-term = { git = "https://github.com/Toast-Knight/TRend" }</code></pre></div>
+trend = "0.1"
+trend-term = "0.1"</code></pre></div>
       <p>Then this is a whole program: an animated picture that follows the terminal's size, a square that moves with the arrow keys, and a clean exit on Esc. Run it from a clone with <code>cargo run --release -p trend-term --example starter</code>.</p>
       <!-- file:adapters/term/examples/starter.rs -->
     </section>

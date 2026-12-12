@@ -1,11 +1,14 @@
 use crate::geometry::Viewport;
 
+/// A resize waiting to be handled, with the generation it was submitted as.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PendingResize {
     pub viewport: Viewport,
     pub generation: u64,
 }
 
+/// Keeps only the newest of a burst of resizes, and numbers them so work started for an older
+/// size can be recognised and dropped.
 #[derive(Clone, Debug, Default)]
 pub struct ResizeCoalescer {
     generation: u64,

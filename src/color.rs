@@ -42,6 +42,8 @@ pub(crate) fn ramp_glyph(ramp: &[char], value: u8) -> char {
     ramp[usize::from(value) * (ramp.len() - 1) / 255]
 }
 
+/// The entry of the 256-colour palette nearest to `color`: one of the 6 × 6 × 6 cube's colours or
+/// a step of the grey ramp, whichever is closer.
 pub const fn ansi256_index(color: Color) -> u8 {
     let (red, green, blue) = (
         cube_step(color.red),
@@ -72,6 +74,7 @@ pub const fn ansi256_index(color: Color) -> u8 {
     }
 }
 
+/// The entry of the 16-colour palette nearest to `color`.
 pub fn ansi16_index(color: Color) -> u8 {
     let mut best_index = 0;
     let mut best_distance = u32::MAX;

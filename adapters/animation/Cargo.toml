@@ -8,7 +8,9 @@ license = "Apache-2.0"
 repository = "https://github.com/Toast-Knight/TRend"
 keywords = ["terminal", "gif", "animation", "webp", "decoder"]
 categories = ["multimedia::images"]
-publish = false
+homepage = "https://toast-knight.github.io/TRend/"
+readme = "README.md"
+include = ["/src/**", "/examples/**", "/README.md", "/LICENSE", "/NOTICE"]
 
 [features]
 webp = ["dep:image-webp"]
@@ -16,4 +18,4 @@ webp = ["dep:image-webp"]
 [dependencies]
 gif = { version = "0.14.2", default-features = false, features = ["std"] }
 image-webp = { version = "0.2.4", optional = true }
-trend = { path = "../.." }
+trend = { version = "0.1.0", path = "../.." }

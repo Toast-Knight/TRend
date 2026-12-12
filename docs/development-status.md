@@ -1,7 +1,8 @@
 # Project status
 
 TRend is at version **0.1.0**. It works, it is tested, and its API can still change before 1.0.
-It is not on crates.io yet; depend on it from the repository for now.
+The core and the nine optional crates are on [crates.io](https://crates.io/crates/trend);
+`trend-audio` is not yet.
 
 ## What works
 
@@ -52,7 +53,8 @@ by crate, and the platform pages ([Windows](platforms/windows.md), [Linux](platf
 
 ## Next
 
-1. **A first release on crates.io**, once the public API has had a last review.
+1. **Fuller API documentation.** Every module, type and function has a description; many
+   methods, fields and enum variants do not yet.
 2. **Probing the terminal** for what it supports, and measuring real-terminal throughput.
 3. **Android video** (MP4/H.264) as a separate `trend-video` backend, without changing the
    core: choose the NDK media API, decode frames, add playback and seeking, then check it on

@@ -1,5 +1,6 @@
 use crate::CellFrame;
 
+/// What happened when a frame was offered to a [`CellFrameCache`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CacheInsert {
     Inserted,
@@ -15,6 +16,8 @@ struct Entry<K> {
     last_used: u64,
 }
 
+/// A cache of encoded [`CellFrame`]s by key, bounded by a number of entries and a total size in
+/// bytes. When it is full, the entry used longest ago goes first.
 #[derive(Clone, Debug)]
 pub struct CellFrameCache<K> {
     entries: Vec<Entry<K>>,

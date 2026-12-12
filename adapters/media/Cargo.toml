@@ -8,7 +8,9 @@ license = "Apache-2.0"
 repository = "https://github.com/Toast-Knight/TRend"
 keywords = ["terminal", "media", "image", "video", "preview"]
 categories = ["multimedia"]
-publish = false
+homepage = "https://toast-knight.github.io/TRend/"
+readme = "README.md"
+include = ["/src/**", "/examples/**", "/README.md", "/LICENSE", "/NOTICE"]
 
 [features]
 webp = ["trend-animation/webp", "trend-image/webp"]
@@ -21,7 +23,7 @@ avi = ["trend-video/avi"]
 mov = ["trend-video/mov"]
 
 [dependencies]
-trend = { path = "../.." }
-trend-animation = { path = "../animation" }
-trend-image = { path = "../image" }
-trend-video = { path = "../video" }
+trend = { version = "0.1.0", path = "../.." }
+trend-animation = { version = "0.1.0", path = "../animation" }
+trend-image = { version = "0.1.0", path = "../image" }
+trend-video = { version = "0.1.0", path = "../video" }

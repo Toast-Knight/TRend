@@ -183,6 +183,7 @@ pub enum Key {
     Function(u8),
 }
 
+/// The modifier keys held during a key or mouse event.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Modifiers {
     pub shift: bool,
@@ -198,6 +199,7 @@ pub enum KeyState {
     Release,
 }
 
+/// A mouse button.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum MouseButton {
@@ -206,6 +208,7 @@ pub enum MouseButton {
     Middle,
 }
 
+/// What the mouse did.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum MouseAction {

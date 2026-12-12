@@ -4,6 +4,8 @@ use crate::pixel_buffer::PixelBuffer;
 
 const BAYER_4X4: [[i16; 4]; 4] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 
+/// Applies a 4 × 4 ordered (Bayer) dither to `color` for the pixel at (`x`, `y`). A `strength` of
+/// 0 leaves it unchanged, and the terminal's default colour is never changed.
 pub fn ordered_4x4(color: Color, x: u32, y: u32, strength: u8) -> Color {
     if color.kind == 0 || strength == 0 {
         return color;

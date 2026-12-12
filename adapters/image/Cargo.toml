@@ -8,7 +8,9 @@ license = "Apache-2.0"
 repository = "https://github.com/Toast-Knight/TRend"
 keywords = ["terminal", "image", "png", "jpeg", "decoder"]
 categories = ["multimedia::images"]
-publish = false
+homepage = "https://toast-knight.github.io/TRend/"
+readme = "README.md"
+include = ["/src/**", "/examples/**", "/README.md", "/LICENSE", "/NOTICE"]
 
 [features]
 webp = ["dep:image-webp"]
@@ -18,7 +20,7 @@ image = { version = "0.25.10", default-features = false, features = ["bmp", "tif
 image-webp = { version = "0.2.4", optional = true }
 jpeg-decoder = { version = "0.3.2", default-features = false }
 png = { version = "0.18.1", default-features = false }
-trend = { path = "../.." }
+trend = { version = "0.1.0", path = "../.." }
 
 [dev-dependencies]
 jpeg-encoder = { version = "0.6.1", default-features = false }

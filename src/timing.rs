@@ -1,6 +1,7 @@
 use core::fmt;
 use core::time::Duration;
 
+/// What to do with a video frame at the current media time: wait, show it, or drop it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FrameDecision {
     Wait(Duration),
@@ -24,6 +25,8 @@ impl FrameDecision {
     }
 }
 
+/// A clock for media time that can be paused, resumed and moved. It reads no clock of its own:
+/// you pass in the time.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PlaybackClock {
     wall_anchor: Duration,
@@ -78,6 +81,7 @@ impl PlaybackClock {
     }
 }
 
+/// Why an animation timeline could not be built or used.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TimelineError {
     NoFrames,
@@ -99,6 +103,7 @@ impl fmt::Display for TimelineError {
 
 impl std::error::Error for TimelineError {}
 
+/// Where playback is in an animation: the frame, the loop, and whether it has ended.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct AnimationPosition {
     pub frame_index: usize,
@@ -106,6 +111,7 @@ pub struct AnimationPosition {
     pub ended: bool,
 }
 
+/// An animation's frame durations and loop count; it answers which frame is due at a given time.
 #[derive(Clone, Debug)]
 pub struct AnimationTimeline {
     clock: PlaybackClock,

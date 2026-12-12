@@ -17,12 +17,14 @@ pub enum TerminalColorMode {
     Monochrome,
 }
 
+/// What a terminal can show: its colour depth, and whether it draws Unicode.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TerminalCapabilities {
     pub color: TerminalColorMode,
     pub unicode: bool,
 }
 
+/// A terminal's capabilities, and whether standard input and output are terminals.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TerminalEnvironment {
     pub capabilities: TerminalCapabilities,
@@ -30,6 +32,7 @@ pub struct TerminalEnvironment {
     pub stdout_is_terminal: bool,
 }
 
+/// A render request placed at a row and column of the screen.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PositionedRenderRequest {
     pub render: RenderRequest,
@@ -37,6 +40,7 @@ pub struct PositionedRenderRequest {
     pub origin_column: u16,
 }
 
+/// The bytes of a positioned render, with how long rendering and writing ANSI took.
 #[derive(Debug)]
 pub struct PositionedRenderOutput<'a> {
     pub bytes: &'a [u8],
