@@ -1,6 +1,6 @@
 [package]
 name = "trend-text"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.88"
 description = "Optional dependency-free scaled text for TRend: a built-in pixel font and a TrueType rasterizer that draw text into TRend pixels"
@@ -13,4 +13,4 @@ readme = "README.md"
 include = ["/src/**", "/examples/**", "/README.md", "/LICENSE", "/NOTICE"]
 
 [dependencies]
-trend = { version = "0.1.0", path = "../.." }
+trend = { version = "0.1.1", path = "../.." }

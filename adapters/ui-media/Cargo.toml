@@ -1,6 +1,6 @@
 [package]
 name = "trend-ui-media"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.88"
 description = "Thumbnails and render zones for trend-ui: pictures loaded in the background and kept ready, and areas that show an image, a 3D model, an animation or a video and handle their own mouse"
@@ -24,13 +24,13 @@ avi = ["trend-media/avi"]
 mov = ["trend-media/mov"]
 
 [dependencies]
-trend = { version = "0.1.0", path = "../.." }
-trend-ui = { version = "0.1.0", path = "../ui" }
+trend = { version = "0.1.1", path = "../.." }
+trend-ui = { version = "0.1.1", path = "../ui" }
 # Decoding: pictures from bytes, the first frame of anything, playback of animations and video.
-trend-image = { version = "0.1.0", path = "../image" }
-trend-media = { version = "0.1.0", path = "../media" }
+trend-image = { version = "0.1.1", path = "../image" }
+trend-media = { version = "0.1.1", path = "../media" }
 # The 3D zone.
-trend-3d = { version = "0.1.0", path = "../3d" }
+trend-3d = { version = "0.1.1", path = "../3d" }
 
 [dev-dependencies]
-trend-term = { version = "0.1.0", path = "../term" }
+trend-term = { version = "0.1.1", path = "../term" }

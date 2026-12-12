@@ -1,6 +1,6 @@
 [package]
 name = "trend-animation"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.88"
 description = "Optional bounded animated-image decoders for TRend"
@@ -18,4 +18,4 @@ webp = ["dep:image-webp"]
 [dependencies]
 gif = { version = "0.14.2", default-features = false, features = ["std"] }
 image-webp = { version = "0.2.4", optional = true }
-trend = { version = "0.1.0", path = "../.." }
+trend = { version = "0.1.1", path = "../.." }

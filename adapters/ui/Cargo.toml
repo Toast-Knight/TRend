@@ -1,6 +1,6 @@
 [package]
 name = "trend-ui"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.88"
 description = "Optional interface kit for TRend: layout, a theme, and widgets (lists, tables, trees, text fields, menus, dialogs, charts) that share the screen with live pictures"
@@ -19,12 +19,12 @@ default = ["terminal"]
 terminal = ["trend-term/terminal"]
 
 [dependencies]
-trend = { version = "0.1.0", path = "../.." }
+trend = { version = "0.1.1", path = "../.." }
 # For the event types the widgets read, and (with the `terminal` feature) for `App`, which runs
 # the terminal for you.
-trend-term = { version = "0.1.0", path = "../term", default-features = false }
+trend-term = { version = "0.1.1", path = "../term", default-features = false }
 # The built-in pixel font: for `Ui::big_text`, and for a scaled interface, whose text is drawn.
-trend-text = { version = "0.1.0", path = "../text" }
+trend-text = { version = "0.1.1", path = "../text" }
 
 [[example]]
 name = "gallery"

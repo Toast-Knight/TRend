@@ -1,6 +1,6 @@
 [package]
 name = "trend-site"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.88"
 description = "The live demos on TRend's website: TRend built for WebAssembly, drawn into a page"

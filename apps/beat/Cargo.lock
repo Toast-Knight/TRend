@@ -1118,7 +1118,7 @@ dependencies = [
 
 [[package]]
 name = "trend"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "trend-audio"
@@ -1141,7 +1141,7 @@ dependencies = [
 
 [[package]]
 name = "trend-term"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "crossterm",
  "trend",
@@ -1149,14 +1149,14 @@ dependencies = [
 
 [[package]]
 name = "trend-text"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "trend",
 ]
 
 [[package]]
 name = "trend-ui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "trend",
  "trend-term",

@@ -1,6 +1,6 @@
 [package]
 name = "trend-media"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.88"
 description = "Application-neutral media presentation primitives for TRend"
@@ -23,7 +23,7 @@ avi = ["trend-video/avi"]
 mov = ["trend-video/mov"]
 
 [dependencies]
-trend = { version = "0.1.0", path = "../.." }
-trend-animation = { version = "0.1.0", path = "../animation" }
-trend-image = { version = "0.1.0", path = "../image" }
-trend-video = { version = "0.1.0", path = "../video" }
+trend = { version = "0.1.1", path = "../.." }
+trend-animation = { version = "0.1.1", path = "../animation" }
+trend-image = { version = "0.1.1", path = "../image" }
+trend-video = { version = "0.1.1", path = "../video" }
