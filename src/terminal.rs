@@ -1,8 +1,11 @@
 use std::io::{IsTerminal, stdin, stdout};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::cell::{Cell, CellFrame, CellView, Color};
-use crate::color::{ASCII_RAMP, SHADE_RAMP, ansi16_index, ansi256_index, luminance, ramp_glyph};
+use crate::color::{
+    ASCII_RAMP, SHADE_RAMP, ansi16_index, ansi16_rgb, ansi256_index, ansi256_rgb, luminance,
+    ramp_glyph,
+};
 use crate::framebuffer::PixelFrameView;
 use crate::geometry::{CellRect, RegionError};
 use crate::renderer::{RenderError, RenderOptions, RenderRequest, Renderer};
@@ -374,7 +377,8 @@ impl AnsiPresenter {
         Ok(&self.bytes)
     }
 
-    /// Renders `source` into `output` and presents it at the request's position, timing both steps.
+    /// Renders `source` into `output` and presents it at the request's position, timing both
+    /// steps. Where there is no clock to read (WebAssembly in a browser), both times are zero.
     pub fn render_at<'a>(
         &'a mut self,
         renderer: &Renderer,
@@ -383,12 +387,12 @@ impl AnsiPresenter {
         options: RenderOptions,
         output: &mut CellFrame,
     ) -> Result<PositionedRenderOutput<'a>, RenderError> {
-        let render_started = Instant::now();
+        let render_timer = stopwatch();
         renderer.render_with_options_into(source, request.render, options, output)?;
-        let render_time = render_started.elapsed();
-        let ansi_started = Instant::now();
+        let render_time = render_timer();
+        let ansi_timer = stopwatch();
         let bytes = self.present_at(output, request.origin_row, request.origin_column);
-        let ansi_time = ansi_started.elapsed();
+        let ansi_time = ansi_timer();
         Ok(PositionedRenderOutput {
             bytes,
             render_time,
@@ -577,6 +581,138 @@ impl AnsiPresenter {
 }
 
 /// The colors the terminal was last told, while presenting. See
+/// Starts timing and returns what to call for the time since. A browser gives WebAssembly no
+/// clock, and asking the standard library for one there stops the program, so there the
+/// answer is always zero.
+#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+fn stopwatch() -> impl FnOnce() -> Duration {
+    let started = std::time::Instant::now();
+    move || started.elapsed()
+}
+
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+fn stopwatch() -> impl FnOnce() -> Duration {
+    || Duration::ZERO
+}
+
+/// A cell as a terminal with these capabilities shows it: its colours moved to the nearest
+/// the terminal has, and on a terminal with no colour, a picture's cell turned into a
+/// character as dark or light as it was. A character the terminal cannot draw becomes `#`.
+///
+/// This is the rule [`AnsiPresenter`] applies as it writes. Use it to preview or save what a
+/// lesser terminal would show.
+pub fn shown_cell(cell: Cell, capabilities: TerminalCapabilities) -> Cell {
+    let unicode = capabilities.unicode;
+    let mut shown = cell;
+    let glyph = char::from_u32(cell.glyph).unwrap_or(' ');
+    if cell.glyph != Cell::WIDE_TAIL && !unicode && !glyph.is_ascii() {
+        shown.glyph = u32::from('#');
+    }
+    if capabilities.color == TerminalColorMode::Monochrome {
+        if (cell.foreground.kind != 0 || cell.background.kind != 0)
+            && shaded_in_monochrome(cell.glyph, unicode)
+        {
+            shown.glyph = u32::from(monochrome_glyph(cell, unicode));
+        }
+        shown.foreground = Color::DEFAULT;
+        shown.background = Color::DEFAULT;
+        return shown;
+    }
+    let nearest = |color: Color| match capabilities.color {
+        _ if color.kind == 0 => color,
+        TerminalColorMode::Ansi256 => ansi256_rgb(ansi256_index(color)),
+        TerminalColorMode::Ansi16 => ansi16_rgb(ansi16_index(color)),
+        TerminalColorMode::TrueColor | TerminalColorMode::Monochrome => color,
+    };
+    shown.foreground = nearest(cell.foreground);
+    shown.background = nearest(cell.background);
+    shown
+}
+
+/// Every cell of `cells` through [`shown_cell`], as a frame of its own.
+pub fn shown_cells(cells: CellView<'_>, capabilities: TerminalCapabilities) -> CellFrame {
+    let mut frame = CellFrame::default();
+    if frame.resize(cells.width(), cells.height()).is_err() {
+        return frame;
+    }
+    let width = usize::from(cells.width()).max(1);
+    for (row, shown) in frame.cells_mut().chunks_mut(width).enumerate() {
+        for (to, &from) in shown.iter_mut().zip(cells.row(row as u16)) {
+            *to = shown_cell(from, capabilities);
+        }
+    }
+    frame
+}
+
+/// The cells as plain text: one line for each row, each ended by a line feed, with no escape
+/// sequences at all. Colour is dropped the way a terminal without colour drops it (see
+/// [`shown_cell`]), and spaces at the ends of lines are left off.
+///
+/// For a file, a clipboard or a message. `unicode` says whether the reader can show
+/// characters beyond ASCII.
+pub fn plain_text(cells: CellView<'_>, unicode: bool) -> String {
+    let capabilities = TerminalCapabilities {
+        color: TerminalColorMode::Monochrome,
+        unicode,
+    };
+    let mut text = String::new();
+    for row in 0..cells.height() {
+        let start = text.len();
+        for &cell in cells.row(row) {
+            if cell.glyph == Cell::WIDE_TAIL {
+                // Drawn by the character before it.
+                continue;
+            }
+            text.push(char::from_u32(shown_cell(cell, capabilities).glyph).unwrap_or(' '));
+        }
+        let kept = text[start..].trim_end_matches(' ').len();
+        text.truncate(start + kept);
+        text.push('\n');
+    }
+    text
+}
+
+/// The cells as text with ANSI colour: one line for each row, with no cursor movement, so it
+/// can be saved to a file and shown later with `cat`, or pasted into anything that reads
+/// ANSI.
+///
+/// Every line sets its own colours from nothing and ends by putting the terminal's colours
+/// back (`ESC[0m`) before its line feed, so a background never runs on past the picture, and
+/// any line stands alone. Colours are written at the depth `capabilities` names; with no
+/// colour, only the characters and their attributes are written.
+pub fn ansi_text(cells: CellView<'_>, capabilities: TerminalCapabilities) -> String {
+    let mut bytes = Vec::new();
+    // In 256 and 16 colours many colours share a palette entry. Colour is only written when
+    // the entry changes, which keeps a saved picture small.
+    let indexed = matches!(
+        capabilities.color,
+        TerminalColorMode::Ansi256 | TerminalColorMode::Ansi16
+    );
+    for row in 0..cells.height() {
+        // A line starts in the terminal's own colours: the line before ended by restoring
+        // them, and the first line is taken to start that way, as any program's output is.
+        let mut pen = ColorPen {
+            foreground: Some(Color::DEFAULT),
+            background: Some(Color::DEFAULT),
+            palette_memo: [None; 2],
+        };
+        let mut attributes = 0;
+        for &cell in cells.row(row) {
+            if capabilities.unicode && cell.glyph == Cell::WIDE_TAIL {
+                continue;
+            }
+            if cell.attributes != attributes {
+                write_attributes(&mut bytes, attributes, cell.attributes);
+                attributes = cell.attributes;
+            }
+            write_cell(&mut bytes, capabilities, true, indexed, &mut pen, cell);
+        }
+        bytes.extend_from_slice(b"\x1b[0m\n");
+    }
+    // Only escape sequences in ASCII and characters encoded as UTF-8 were written.
+    String::from_utf8(bytes).unwrap_or_default()
+}
+
 /// [`AnsiPresenter`]'s fields of the same names.
 struct ColorPen {
     foreground: Option<Color>,
@@ -1317,5 +1453,148 @@ mod tests {
         assert!(bytes.windows(5).any(|part| part == b"\x1b[39m"));
         assert!(bytes.windows(5).any(|part| part == b"\x1b[49m"));
         assert!(bytes.ends_with(b" "));
+    }
+}
+
+#[cfg(test)]
+mod export_tests {
+    use super::*;
+    use crate::color::{ansi16_rgb, ansi256_rgb};
+
+    fn frame(cells: &[Cell], width: u16) -> CellFrame {
+        let mut frame = CellFrame::default();
+        frame
+            .resize(width, (cells.len() / usize::from(width)) as u16)
+            .unwrap();
+        frame.cells_mut().copy_from_slice(cells);
+        frame
+    }
+
+    const RED: Color = Color::rgb(250, 10, 10);
+    const BLUE: Color = Color::rgb(10, 10, 250);
+
+    #[test]
+    fn palette_numbers_come_back_as_the_colours_they_were_matched_to() {
+        for index in 16..=255_u8 {
+            assert_eq!(ansi256_index(ansi256_rgb(index)), index, "{index}");
+        }
+        for index in 0..16_u8 {
+            assert_eq!(ansi16_index(ansi16_rgb(index)), index, "{index}");
+            assert_eq!(ansi256_rgb(index), ansi16_rgb(index));
+        }
+        assert_eq!(ansi256_rgb(196), Color::rgb(255, 0, 0));
+        assert_eq!(ansi256_rgb(232), Color::rgb(8, 8, 8));
+        assert_eq!(ansi256_rgb(255), Color::rgb(238, 238, 238));
+    }
+
+    #[test]
+    fn a_cell_is_shown_as_each_kind_of_terminal_would_show_it() {
+        let cell = Cell::half_block(RED, BLUE);
+        let caps = |color, unicode| TerminalCapabilities { color, unicode };
+        assert_eq!(
+            shown_cell(cell, caps(TerminalColorMode::TrueColor, true)),
+            cell
+        );
+        let in_256 = shown_cell(cell, caps(TerminalColorMode::Ansi256, true));
+        assert_eq!(in_256.foreground, Color::rgb(255, 0, 0));
+        assert_eq!(in_256.background, Color::rgb(0, 0, 255));
+        let in_16 = shown_cell(cell, caps(TerminalColorMode::Ansi16, true));
+        assert_eq!(
+            (in_16.foreground, in_16.background),
+            (in_256.foreground, in_256.background)
+        );
+        // No colour: the picture's cell becomes a shade, in the terminal's own colours.
+        let plain = shown_cell(cell, caps(TerminalColorMode::Monochrome, true));
+        assert_eq!(plain.foreground, Color::DEFAULT);
+        assert!(SHADE_RAMP.contains(&char::from_u32(plain.glyph).unwrap()));
+        let ascii = shown_cell(cell, caps(TerminalColorMode::Monochrome, false));
+        assert!(ASCII_RAMP.contains(&char::from_u32(ascii.glyph).unwrap()));
+        // Defaults stay defaults, and a letter the terminal lacks becomes a hash.
+        let letter = Cell::with_glyph('é', Color::DEFAULT, Color::DEFAULT);
+        assert_eq!(
+            shown_cell(letter, caps(TerminalColorMode::Ansi256, true)),
+            letter
+        );
+        assert_eq!(
+            shown_cell(letter, caps(TerminalColorMode::Ansi256, false)).glyph,
+            u32::from('#')
+        );
+        // What it says is what the presenter writes.
+        let one = frame(&[cell], 1);
+        let shown = shown_cells(one.view(), caps(TerminalColorMode::Monochrome, true));
+        let written = AnsiPresenter::with_capabilities(caps(TerminalColorMode::Monochrome, true))
+            .present(&one)
+            .to_vec();
+        let glyph = char::from_u32(shown.cells()[0].glyph).unwrap();
+        assert!(String::from_utf8(written).unwrap().ends_with(glyph));
+    }
+
+    #[test]
+    fn plain_text_is_lines_with_no_escapes_and_no_trailing_spaces() {
+        let blank = Cell::with_glyph(' ', Color::DEFAULT, Color::DEFAULT);
+        let a = Cell::with_glyph('A', RED, Color::DEFAULT);
+        let wide = Cell::with_glyph('日', Color::DEFAULT, Color::DEFAULT);
+        let mut tail = blank;
+        tail.glyph = Cell::WIDE_TAIL;
+        let dots = Cell::with_glyph('⠀', Color::DEFAULT, Color::DEFAULT);
+        let frame = frame(&[a, blank, blank, wide, tail, blank, blank, dots, blank], 3);
+        let text = plain_text(frame.view(), true);
+        assert_eq!(text, "A\n日\n ⠀\n");
+        assert!(!text.contains('\x1b'));
+        assert_eq!(plain_text(frame.view(), false), "A\n#\n #\n");
+    }
+
+    #[test]
+    fn ansi_text_gives_every_line_its_own_colours_and_ends_it_with_a_reset() {
+        let cell = Cell::half_block(RED, BLUE);
+        let frame = frame(&[cell, cell, cell, cell], 2);
+        let caps = TerminalCapabilities {
+            color: TerminalColorMode::TrueColor,
+            unicode: true,
+        };
+        let text = ansi_text(frame.view(), caps);
+        let lines: Vec<&str> = text.split_inclusive('\n').collect();
+        assert_eq!(lines.len(), 2);
+        // Both lines are the same bytes: the second does not lean on the first's colours.
+        assert_eq!(lines[0], lines[1]);
+        assert!(lines[0].ends_with("\x1b[0m\n"));
+        assert!(lines[0].contains("38;2;250;10;10") && lines[0].contains("48;2;10;10;250"));
+        assert_eq!(lines[0].matches('▀').count(), 2);
+        // No cursor movement: every escape sequence ends in `m`.
+        for sequence in text.split('\x1b').skip(1) {
+            let end = sequence.find(|c: char| c.is_ascii_alphabetic()).unwrap();
+            assert_eq!(&sequence[end..=end], "m", "{sequence:?}");
+        }
+        // At a lesser depth it writes that depth's codes.
+        let in_256 = ansi_text(
+            frame.view(),
+            TerminalCapabilities {
+                color: TerminalColorMode::Ansi256,
+                unicode: true,
+            },
+        );
+        assert!(in_256.contains("38;5;") && !in_256.contains("38;2;"));
+        // With no colour it is the plain text, each line still ended by a reset.
+        let none = ansi_text(
+            frame.view(),
+            TerminalCapabilities {
+                color: TerminalColorMode::Monochrome,
+                unicode: true,
+            },
+        );
+        // (Plain text also drops the spaces at the ends of lines; this keeps them.)
+        let untrimmed: String = none
+            .replace("\x1b[0m", "")
+            .lines()
+            .map(|line| format!("{}\n", line.trim_end_matches(' ')))
+            .collect();
+        assert_eq!(untrimmed, plain_text(frame.view(), true));
+        assert!(!none.replace("\x1b[0m", "").contains('\x1b'));
+        // Attributes are written, and do not leak into the next line.
+        let mut bold = Cell::with_glyph('B', Color::DEFAULT, Color::DEFAULT);
+        bold.attributes = Cell::BOLD;
+        let plain = Cell::with_glyph('p', Color::DEFAULT, Color::DEFAULT);
+        let two = super::export_tests::frame(&[bold, plain], 1);
+        assert_eq!(ansi_text(two.view(), caps), "\x1b[1mB\x1b[0m\np\x1b[0m\n");
     }
 }

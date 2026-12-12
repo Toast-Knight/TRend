@@ -11,6 +11,9 @@
 //! - [`Font::from_ttf`] reads a font (`.ttf`, `.otf`, or one font of a `.ttc`) that the
 //!   application supplies, such as a system font, and draws it anti-aliased at any size.
 //!
+//! - [`paint_cells`] paints a frame of terminal cells as a picture, with its letters drawn in
+//!   a font: a frame saved as an image, or shown on a canvas.
+//!
 //! Like the rest of TRend's optional crates it depends only on `trend`.
 //!
 //! ```
@@ -33,7 +36,7 @@ mod truetype;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use trend::PixelViewMut;
+use trend::{Cell, CellPaint, CellView, PixelViewMut};
 
 use coverage::{Accumulator, GlyphBitmap};
 pub use truetype::FontError;
@@ -328,6 +331,51 @@ fn blend(view: &mut PixelViewMut<'_>, x: i32, y: i32, color: [u8; 4], coverage: 
     pixel[3] = out_alpha.min(255) as u8;
 }
 
+/// Paints `cells` into `target` as a terminal would show them, with the top left cell at the
+/// target's top left: blocks, quadrants, sextants, Braille dots and shades as shapes, and every
+/// other character as a letter in `font`, in the middle of its cell and as tall as the cell.
+/// [`CellPaint::size`] gives the size of the picture.
+///
+/// This is [`trend::paint_cells`] with the letters filled in. Bold letters are drawn a little
+/// heavier; italics are drawn upright.
+///
+/// ```
+/// use trend::{Cell, CellFrame, CellPaint, Color, PixelBuffer};
+/// use trend_text::{Font, paint_cells};
+///
+/// let mut frame = CellFrame::default();
+/// frame.resize(2, 1).unwrap();
+/// frame.cells_mut()[0] = Cell::half_block(Color::rgb(255, 120, 0), Color::rgb(0, 60, 200));
+/// frame.cells_mut()[1] = Cell::with_glyph('A', Color::rgb(255, 255, 255), Color::DEFAULT);
+///
+/// let paint = CellPaint::new(12, 24);
+/// let (width, height) = paint.size(frame.width(), frame.height());
+/// let mut picture = PixelBuffer::new(width, height).unwrap();
+/// paint_cells(frame.view(), &paint, &Font::pixel(), &mut picture.view_mut());
+/// assert_eq!(picture.view().rgba(0, 0), Some([255, 120, 0, 255]));
+/// ```
+pub fn paint_cells(
+    cells: CellView<'_>,
+    paint: &CellPaint,
+    font: &Font,
+    target: &mut PixelViewMut<'_>,
+) {
+    trend::paint_cells(cells, paint, target, |view, letter| {
+        let mut bytes = [0; 4];
+        let text = letter.glyph.encode_utf8(&mut bytes);
+        let style = TextStyle::new(letter.height as f32, letter.color);
+        let width = font.measure(text, &style).width;
+        let x = letter.x as f32 + (letter.width as f32 - width) / 2.0;
+        let y = letter.y as f32;
+        draw_text(view, x, y, text, font, &style);
+        if letter.attributes & Cell::BOLD != 0 {
+            // No bold face to switch to, so the same letter again a step to the right.
+            let step = (letter.height as f32 / 16.0).max(1.0);
+            draw_text(view, x + step, y, text, font, &style);
+        }
+    });
+}
+
 /// Draws one line of `text` with its top-left corner at `(x, y)` pixels (fractions allowed; text
 /// outside the view is clipped). Returns the width drawn, as [`Font::measure`] gives it.
 pub fn draw_text(
@@ -430,6 +478,70 @@ mod tests {
     use trend::PixelBuffer;
 
     use super::*;
+
+    #[test]
+    fn cells_are_painted_with_their_letters_inside_their_own_boxes() {
+        use trend::{CellFrame, Color};
+
+        let mut frame = CellFrame::default();
+        frame.resize(3, 2).unwrap();
+        let white = Color::rgb(255, 255, 255);
+        let cells = frame.cells_mut();
+        cells[0] = Cell::half_block(Color::rgb(255, 120, 0), Color::rgb(0, 60, 200));
+        cells[1] = Cell::with_glyph('A', white, Color::rgb(20, 20, 20));
+        cells[4] = Cell::with_glyph('g', white, Color::DEFAULT);
+        cells[5] = Cell::with_glyph('B', white, Color::DEFAULT);
+        cells[5].attributes = Cell::BOLD;
+        let paint = CellPaint::new(12, 24);
+        let (width, height) = paint.size(3, 2);
+        assert_eq!((width, height), (36, 48));
+        let mut picture = PixelBuffer::new(width, height).unwrap();
+        paint_cells(
+            frame.view(),
+            &paint,
+            &Font::pixel(),
+            &mut picture.view_mut(),
+        );
+        let view = picture.view();
+        // The half block is two flat halves.
+        assert_eq!(view.rgba(5, 5), Some([255, 120, 0, 255]));
+        assert_eq!(view.rgba(5, 18), Some([0, 60, 200, 255]));
+        // Each letter has ink, all of it inside its own cell.
+        let lit = |left: u32, top: u32, ground: [u8; 4]| {
+            let mut count = 0;
+            for y in top..top + 24 {
+                for x in left..left + 12 {
+                    count += usize::from(view.rgba(x, y) != Some(ground));
+                }
+            }
+            count
+        };
+        let (a, g, bold) = (
+            lit(12, 0, [20, 20, 20, 255]),
+            lit(12, 24, [0, 0, 0, 255]),
+            lit(24, 24, [0, 0, 0, 255]),
+        );
+        assert!(a > 20 && g > 20, "letters drawn: {a} {g}");
+        // The cells with nothing in them stay the terminal's background.
+        assert_eq!(lit(24, 0, [0, 0, 0, 255]), 0);
+        assert_eq!(lit(0, 24, [0, 0, 0, 255]), 0);
+        // Bold is heavier than the same letter plain.
+        cells_plain(&mut frame);
+        let mut plain = PixelBuffer::new(width, height).unwrap();
+        paint_cells(frame.view(), &paint, &Font::pixel(), &mut plain.view_mut());
+        let plain_view = plain.view();
+        let mut plain_b = 0;
+        for y in 24..48 {
+            for x in 24..36 {
+                plain_b += usize::from(plain_view.rgba(x, y) != Some([0, 0, 0, 255]));
+            }
+        }
+        assert!(bold > plain_b, "bold {bold} against plain {plain_b}");
+
+        fn cells_plain(frame: &mut CellFrame) {
+            frame.cells_mut()[5].attributes = 0;
+        }
+    }
 
     fn ink(buffer: &PixelBuffer) -> Vec<(u32, u32)> {
         let view = buffer.view();

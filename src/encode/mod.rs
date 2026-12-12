@@ -19,11 +19,15 @@ mod quadrant;
 mod sextant;
 
 pub use braille::Braille;
+#[cfg(test)]
+pub(crate) use braille::braille_glyph;
 pub use density::{Density, DensityRamp};
 pub use half_block::HalfBlock;
 pub(crate) use half_block::half_block_cell;
 pub use quadrant::Quadrant;
 pub use sextant::Sextant;
+#[cfg(test)]
+pub(crate) use sextant::sextant_glyph;
 
 /// Converts pixels into terminal cells at a fixed subcell resolution.
 pub trait CellEncoder {

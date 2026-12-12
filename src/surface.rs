@@ -487,8 +487,27 @@ impl<E: CellEncoder + Sync> Surface<E> {
     }
 }
 
+/// A browser gives WebAssembly no threads, and asking the standard library for one there stops
+/// the program. So there the bands are done one after another, and the `_parallel` methods
+/// are the plain ones under another name.
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+fn run_bands<B: Send>(
+    bands: impl Iterator<Item = B>,
+    work: impl Fn(B) -> Result<(), RenderError> + Sync,
+) -> Result<(), RenderError> {
+    let mut result = Ok(());
+    for band in bands {
+        let outcome = work(band);
+        if result.is_ok() {
+            result = outcome;
+        }
+    }
+    result
+}
+
 /// Runs `work` on every band: all but the last on scoped threads, the last
 /// on the calling thread. Returns the first error, after every band ends.
+#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 fn run_bands<B: Send>(
     bands: impl Iterator<Item = B>,
     work: impl Fn(B) -> Result<(), RenderError> + Sync,

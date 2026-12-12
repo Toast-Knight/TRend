@@ -21,7 +21,7 @@ const ANSI_16: [(u8, u8, u8); 16] = [
 
 /// Perceived brightness of a color (BT.709 weights, integer), 0 for the
 /// terminal default color.
-pub(crate) fn luminance(color: Color) -> u8 {
+pub fn luminance(color: Color) -> u8 {
     if color.kind == 0 {
         return 0;
     }
@@ -90,6 +90,33 @@ pub fn ansi16_index(color: Color) -> u8 {
         }
     }
     best_index
+}
+
+/// The colour of entry `index` of the 256-colour palette: the 16 basic colours, then the
+/// 6 × 6 × 6 cube, then 24 greys. The first 16 are a terminal's own to choose; these are the
+/// usual ones, and the ones [`ansi16_index`] matches against.
+pub const fn ansi256_rgb(index: u8) -> Color {
+    match index {
+        0..=15 => ansi16_rgb(index),
+        16..=231 => {
+            let cube = index - 16;
+            Color::rgb(
+                CUBE_LEVELS[(cube / 36) as usize],
+                CUBE_LEVELS[(cube / 6 % 6) as usize],
+                CUBE_LEVELS[(cube % 6) as usize],
+            )
+        }
+        _ => {
+            let grey = 8 + 10 * (index - 232);
+            Color::rgb(grey, grey, grey)
+        }
+    }
+}
+
+/// The colour of entry `index` of the 16-colour palette (`index` is taken modulo 16).
+pub const fn ansi16_rgb(index: u8) -> Color {
+    let (red, green, blue) = ANSI_16[(index % 16) as usize];
+    Color::rgb(red, green, blue)
 }
 
 /// The levels each channel takes in the 6 × 6 × 6 colour cube of the 256-colour palette

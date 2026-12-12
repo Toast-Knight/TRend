@@ -51,6 +51,8 @@ pub mod ffi;
 pub mod framebuffer;
 /// Sizes and fitting: viewports, cell and pixel aspect, raster specs, rectangles and transforms.
 pub mod geometry;
+/// Cells back into pixels: painting a frame as a picture, and the shapes of block characters.
+pub mod paint;
 /// An owned RGBA pixel buffer.
 pub mod pixel_buffer;
 /// [`ImageSource`]: fitting and resampling a picture into a raster of pixels.
@@ -91,6 +93,7 @@ pub use geometry::{
     Alignment, CellAspect, CellRect, FitMode, GeometryError, PixelAspect, PixelRect, RasterSpec,
     RegionError, RenderGeometry, RenderTransform, SubcellGrid, Viewport,
 };
+pub use paint::{BlockShape, CellPaint, Letter, block_shape, paint_cells, shade_quarters};
 pub use pixel_buffer::PixelBuffer;
 pub use raster::{ImageSource, SourceMapping};
 pub use renderer::{RenderError, RenderOptions, RenderRequest, RenderStatus, Renderer};
@@ -99,7 +102,8 @@ pub use scale::SamplingFilter;
 pub use surface::Surface;
 pub use terminal::{
     AnsiPresenter, OutputOptions, PositionedRenderOutput, PositionedRenderRequest, PresentStats,
-    TerminalCapabilities, TerminalColorMode, TerminalEnvironment,
+    TerminalCapabilities, TerminalColorMode, TerminalEnvironment, ansi_text, plain_text,
+    shown_cell, shown_cells,
 };
 pub use timing::{
     AnimationPosition, AnimationTimeline, FrameDecision, PlaybackClock, TimelineError,
