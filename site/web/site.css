@@ -167,6 +167,9 @@ h3 { font: 400 1.6rem/1.1 var(--term); margin: 0 0 0.35rem; text-transform: uppe
   position: fixed; inset: 0; z-index: 201; display: grid; place-content: center; gap: 0.6rem;
   text-align: center; background: #000; cursor: pointer;
 }
+/* Hidden unless the page decided (in its head) that it is needed. */
+.gate { display: none; }
+.intro-gated .gate { display: grid; }
 .gate p { margin: 0; }
 .gate-name { font: 1.2rem var(--mono); letter-spacing: 0.4em; text-transform: uppercase; color: var(--muted); }
 .gate-name span { color: var(--orange); }
