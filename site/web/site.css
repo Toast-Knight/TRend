@@ -409,6 +409,21 @@ footer {
   font: 0.9rem var(--mono); letter-spacing: 0.06em;
 }
 footer p { margin: 0.35rem 0; }
+/* Quotes above the footer's skulls, typed out one at a time. */
+footer .quotes { margin: 2rem auto 0.4rem; max-width: 62rem; min-height: 15.5rem; display: flex; align-items: flex-end; justify-content: center; }
+footer .quote-now { margin: 0; padding: 0 1rem; }
+footer .quote-text {
+  margin: 0; color: #e4e4e4; white-space: pre-line;
+  font: 400 clamp(1.35rem, 2.4vw, 2rem)/1.25 var(--term), "Courier New", monospace; letter-spacing: 0.02em;
+}
+footer .quote-text::before { content: "“"; color: var(--orange); }
+footer .quote-text.done::after { content: "”"; color: var(--orange); }
+footer .quote-text:not(.done)::after { content: "█"; color: var(--cyan); animation: quote-caret 0.8s steps(1) infinite; }
+footer .quote-who { margin-top: 0.7rem; color: var(--dim); font: 0.82rem var(--mono); letter-spacing: 0.12em; text-transform: uppercase; min-height: 1.2em; }
+footer .quote-who::before { content: "// "; color: var(--magenta); }
+footer .quote-who:empty::before { content: ""; }
+@keyframes quote-caret { 50% { opacity: 0; } }
+@media (max-width: 700px) { footer .quotes { min-height: 19rem; } }
 footer .live { margin-bottom: 1.4rem; }
 footer button.backdrop-switch {
   font: 0.78rem var(--mono); letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer;

@@ -629,6 +629,13 @@ const Sound = {
     source.start(now);
     source.stop(now + length + 1);
     this.music(now + length - 0.4);
+    // Once the main glitch has gone, a scatter of short ones close together while the song slows.
+    let at = length + 0.8;
+    const count = 5 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < count; i++) {
+      setTimeout(() => this.glitch(0.16 + Math.random() * 0.2, Math.random() < 0.6, true), at * 1000);
+      at += 0.22 + Math.random() * (i < count / 2 ? 0.7 : 1.4);
+    }
   },
   // Beach Awakening, slowing to 45% and looping, from `at` (the audio clock).
   music(at) {
@@ -643,10 +650,13 @@ const Sound = {
     gain.gain.linearRampToValueAtTime(0.7, start + 1.6);
     source.playbackRate.setValueAtTime(0.75, start);
     source.playbackRate.linearRampToValueAtTime(0.45, start + 10);
-    source.connect(gain).connect(this.master);
+    // Glitches chop this one and bend the song's pitch (detune), leaving the fade and the
+    // slowing above alone.
+    const chop = this.context.createGain();
+    source.connect(gain).connect(chop).connect(this.master);
     source.start(start);
     this.song = source;
-    this.songGain = gain;
+    this.songGain = chop;
     const later = () => {
       this.glitch(0.3, true);
       setTimeout(later, 7000 + Math.random() * 11000);
@@ -654,34 +664,41 @@ const Sound = {
     setTimeout(later, (start - this.context.currentTime + 12 + Math.random() * 6) * 1000);
   },
   // A short slice of the glitch, and (with `song`) a stutter or a tape dip in the music.
-  glitch(level = 0.3, song = false) {
+  // `short` makes it a quick blip, panned to a random side.
+  glitch(level = 0.3, song = false, short = false) {
     const glitch = this.buffers.glitch;
     if (!this.context || !glitch || !this.on || this.context.state !== 'running') return;
     const now = this.context.currentTime;
-    const length = 0.15 + Math.random() * 0.5;
+    const length = short ? 0.06 + Math.random() * 0.22 : 0.15 + Math.random() * 0.5;
     const source = this.context.createBufferSource();
     source.buffer = glitch;
-    source.playbackRate.value = 0.8 + Math.random() * 0.5;
+    source.playbackRate.value = short ? 0.6 + Math.random() * 0.9 : 0.8 + Math.random() * 0.5;
     const gain = this.context.createGain();
     gain.gain.value = level;
-    source.connect(gain).connect(this.master);
+    let out = source.connect(gain);
+    if (short && this.context.createStereoPanner) {
+      const pan = this.context.createStereoPanner();
+      pan.pan.value = Math.random() * 1.6 - 0.8;
+      out = out.connect(pan);
+    }
+    out.connect(this.master);
     source.start(now, Math.random() * (glitch.duration - length), length);
     if (song && this.song) {
       if (Math.random() < 0.5) {
-        const rate = this.song.playbackRate;
-        rate.cancelScheduledValues(now);
-        rate.setValueAtTime(0.45, now);
-        rate.linearRampToValueAtTime(0.3, now + length * 0.6);
-        rate.linearRampToValueAtTime(0.45, now + length + 0.15);
+        const bend = this.song.detune;
+        bend.cancelScheduledValues(now);
+        bend.setValueAtTime(0, now);
+        bend.linearRampToValueAtTime(-700, now + length * 0.6);
+        bend.linearRampToValueAtTime(0, now + length + 0.15);
       } else {
         const volume = this.songGain.gain;
         volume.cancelScheduledValues(now);
         let time = now;
         for (let i = 0; i < 6; i++) {
-          volume.setValueAtTime(i % 2 ? 0.7 : 0.06, time);
+          volume.setValueAtTime(i % 2 ? 1 : 0.08, time);
           time += length / 6;
         }
-        volume.setValueAtTime(0.7, time);
+        volume.setValueAtTime(1, time);
       }
       document.documentElement.classList.add('glitching');
       setTimeout(() => document.documentElement.classList.remove('glitching'), 240);
@@ -857,71 +874,226 @@ function revealVisible() {
 if (!document.documentElement.classList.contains('intro-playing')) revealVisible();
 
 // Little pixel-art things in the margins on wide screens, one or two beside each part of the
-// page. They pixelate in as they are scrolled to, bob, wiggle under the pointer, and burst
-// into pixels when clicked (with a blip of the glitch), then put themselves back together.
-const PIXEL_COLOURS = {
-  w: '#e4e4e4', g: '#8a8a8a', d: '#3a3a3a', o: '#ff8700', y: '#ffd700', r: '#af5f00',
-  c: '#5fd7ff', p: '#ff005f', k: '#000000',
-};
-const SPRITES = [
-  ['...wwwww...', '.wwwwwwwww.', 'wwwwwwwwwww', 'ww...w...ww', 'ww...w...ww', 'wwwwwdwwwww',
-    '.wwww.wwww.', '..wwwwwww..', '..w.w.w.w..', '..wwwwwww..'],
-  ['.....yy.....', '...yyyyyy...', '.yyyyyyyyyy.', 'oyyyyyyyyyyr', 'oooyyyyyyrrr', 'oooooyyrrrrr',
-    'oooooorrrrrr', 'oooooorrrrrr', 'oooooorrrrrr', '.ooooorrrrr.', '...ooorrr...', '.....or.....'],
-  ['gggggggg..', 'gddddddgg.', 'gddddwdggg', 'gddddwdggg', 'gggggggggg', 'gwwwwwwwwg', 'gwccccccwg',
-    'gwwwwwwwwg', 'gwccccccwg', 'gggggggggg'],
-  ['...wwww...', '.wwwwwwww.', 'wwwwwwwwww', 'ww.www.www', 'ww.www.www', 'wwwwwwwwww', 'wwwwwwwwww',
-    'wwwwwwwwww', 'wwwwwwwwww', 'w.ww.ww.ww'],
-  ['d.......', 'dd......', 'dwd.....', 'dwwd....', 'dwwwd...', 'dwwwwd..', 'dwwwwwd.', 'dwwwwwwd',
-    'dwwwdddd', 'dwdwd...', 'dd.dwd..', '....dd..'],
-  ['gggggggggggg', 'gkkkkkkkkkkg', 'gkckkkkkkkkg', 'gkkckkkkkkkg', 'gkckkcccckkg', 'gkkkkkkkkkkg',
-    'gggggggggggg', '....gggg....', '..gggggggg..'],
-  ['.pp...pp.', 'ppppppppp', 'ppppppppp', 'ppppppppp', '.ppppppp.', '..ppppp..', '...ppp...', '....p....'],
-  ['....y....', '....y....', '...yyy...', 'yyyyyyyyy', '.yyyyyyy.', '..yyyyy..', '.yyy.yyy.', '.yy...yy.',
-    'y.......y'],
-];
+// page: turning cubes, eyes that follow the pointer and blink, beating hearts and spinning
+// Greek letters. Each is drawn a pixel at a time, a few times a second, while it is on screen.
+// They pixelate in as they are scrolled to, wiggle under the pointer, and burst into pixels when
+// clicked (with a blip of the glitch), then put themselves back together.
 const PIXEL = 5;
+const INK = {
+  white: [228, 228, 228], light: [178, 178, 178], grey: [128, 128, 128], dim: [78, 78, 78],
+  dark: [44, 44, 44], black: [0, 0, 0], cyan: [95, 215, 255], pink: [255, 0, 95],
+  rose: [255, 95, 135], deep: [135, 0, 47], orange: [255, 135, 0], yellow: [255, 215, 0],
+  brown: [135, 63, 0],
+};
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const pointer = { x: -1e4, y: -1e4 };
+addEventListener('pointermove', (event) => { pointer.x = event.clientX; pointer.y = event.clientY; }, { passive: true });
+
+class Pixels {
+  constructor(width, height) {
+    this.width = width;
+    this.height = height;
+    this.image = new ImageData(width, height);
+  }
+  clear() { this.image.data.fill(0); }
+  set(x, y, ink) {
+    x = Math.round(x);
+    y = Math.round(y);
+    if (x < 0 || y < 0 || x >= this.width || y >= this.height) return;
+    const i = (y * this.width + x) * 4;
+    const d = this.image.data;
+    [d[i], d[i + 1], d[i + 2]] = ink;
+    d[i + 3] = 255;
+  }
+  // One of three inks by light, dithered between them (the hatched look of the background).
+  shade(x, y, light, inks) {
+    const level = Math.max(0, Math.min(0.999, light)) * (inks.length - 1);
+    const low = Math.floor(level);
+    const above = level - low > (BAYER4[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+    this.set(x, y, inks[Math.min(inks.length - 1, low + (above ? 1 : 0))]);
+  }
+}
+
+// A cube turning on two axes, its faces shaded by the light and dithered.
+const CUBE_FACES = [
+  [[0, 1, 3, 2], [-1, 0, 0]], [[4, 6, 7, 5], [1, 0, 0]], [[0, 4, 5, 1], [0, -1, 0]],
+  [[2, 3, 7, 6], [0, 1, 0]], [[0, 2, 6, 4], [0, 0, -1]], [[1, 5, 7, 3], [0, 0, 1]],
+];
+function drawCube(px, t, sprite) {
+  const n = px.width;
+  const a = t * sprite.speed + sprite.phase;
+  const b = t * sprite.speed * 0.63 + 0.7;
+  const turn = ([x, y, z]) => {
+    const x1 = x * Math.cos(a) + z * Math.sin(a);
+    const z1 = -x * Math.sin(a) + z * Math.cos(a);
+    return [x1, y * Math.cos(b) - z1 * Math.sin(b), y * Math.sin(b) + z1 * Math.cos(b)];
+  };
+  const corners = [];
+  for (let i = 0; i < 8; i++) corners.push(turn([i & 4 ? 1 : -1, i & 2 ? 1 : -1, i & 1 ? 1 : -1]));
+  const scale = n * 0.29;
+  const flat = corners.map(([x, y]) => [n / 2 + x * scale - 0.5, n / 2 + y * scale - 0.5]);
+  for (const [face, normal] of CUBE_FACES) {
+    const [nx, ny, nz] = turn(normal);
+    if (nz >= 0) continue;
+    const light = 0.15 + 0.85 * Math.max(0, -nx * 0.35 - ny * 0.55 - nz * 0.75);
+    const quad = face.map((k) => flat[k]);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      let inside = true;
+      for (let k = 0; k < 4 && inside; k++) {
+        const [x0, y0] = quad[k];
+        const [x1, y1] = quad[(k + 1) % 4];
+        inside = (x1 - x0) * (y - y0) - (y1 - y0) * (x - x0) <= 0.35;
+      }
+      if (inside) px.shade(x, y, light, sprite.inks);
+    }
+  }
+}
+
+// An eye: the iris follows the pointer, and it blinks now and then.
+function drawEye(px, t, sprite) {
+  const w = px.width;
+  const h = px.height;
+  const cx = (w - 1) / 2;
+  const cy = (h - 1) / 2;
+  const box = sprite.canvas.getBoundingClientRect();
+  const dx = pointer.x - (box.left + box.width / 2);
+  const dy = pointer.y - (box.top + box.height / 2);
+  const far = Math.hypot(dx, dy) || 1;
+  const reach = Math.min(1, far / 260);
+  const look = [(dx / far) * reach * w * 0.24, (dy / far) * reach * h * 0.2];
+  sprite.look = sprite.look ? sprite.look.map((v, i) => v + (look[i] - v) * 0.35) : look;
+  if (t > sprite.blinkAt + 0.22) sprite.blinkAt = t + 2 + Math.random() * 4.5;
+  const blink = t > sprite.blinkAt ? Math.sin(((t - sprite.blinkAt) / 0.22) * Math.PI) : 0;
+  const open = 1 - blink;
+  const rx = w / 2 - 0.4;
+  const ry = (h / 2 - 0.4) * Math.max(0.12, open);
+  const ix = cx + sprite.look[0];
+  const iy = cy + sprite.look[1];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const e = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+    if (e > 1) continue;
+    if (e > 0.62) { px.set(x, y, INK.dim); continue; }
+    const d = Math.hypot(x - ix, (y - iy) * 1.05);
+    if (d < h * 0.13) px.set(x, y, INK.black);
+    else if (d < h * 0.3) px.shade(x, y, 0.95 - d / (h * 0.3) * 0.7, sprite.inks);
+    else px.shade(x, y, 0.95 - Math.max(0, (y - cy) / h) * 0.9, [INK.grey, INK.light, INK.white]);
+  }
+  if (open > 0.5) px.set(ix - h * 0.12, iy - h * 0.12, INK.white);
+}
+
+// A heart that beats twice, then rests.
+function drawHeart(px, t, sprite) {
+  const n = px.width;
+  const beat = (t * 1.1 + sprite.phase) % 1;
+  const pulse = Math.max(0, Math.sin(beat * Math.PI * 7) * (beat < 0.3 ? 1 : 0));
+  const size = n * (0.36 + 0.05 * pulse);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const u = (x - (n - 1) / 2) / size;
+    const v = -(y - n * 0.46) / size;
+    const f = (u * u + v * v - 1) ** 3 - u * u * v * v * v;
+    if (f > 0) continue;
+    const light = 0.85 - (u + 0.3) * 0.35 - (0.6 - v) * 0.3 + pulse * 0.25;
+    px.shade(x, y, f > -0.03 ? light * 0.4 : light, sprite.inks);
+  }
+}
+
+// A Greek letter spinning about its upright, changing to another letter as it turns edge-on.
+const GREEK = ['Σ', 'Ω', 'Δ', 'Ψ', 'λ', 'Φ', 'π', 'Ξ', 'θ', 'Γ', 'μ', 'Λ'];
+const glyphMasks = new Map();
+function glyphMask(letter, n) {
+  const key = letter + n;
+  if (!glyphMasks.has(key)) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = n;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#fff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `bold ${Math.round(n * 0.92)}px "Times New Roman", serif`;
+    g.fillText(letter, n / 2, n / 2 + n * 0.04);
+    const data = g.getImageData(0, 0, n, n).data;
+    const mask = new Uint8Array(n * n);
+    for (let i = 0; i < n * n; i++) mask[i] = data[i * 4 + 3] > 110 ? 1 : 0;
+    glyphMasks.set(key, mask);
+  }
+  return glyphMasks.get(key);
+}
+function drawGlyph(px, t, sprite) {
+  const n = px.width;
+  const angle = t * sprite.speed + sprite.phase;
+  const turns = Math.floor(angle / Math.PI + 0.5);
+  if (turns !== sprite.turns) {
+    sprite.turns = turns;
+    sprite.letter = GREEK[(sprite.seed + turns * 5) % GREEK.length];
+  }
+  const width = Math.cos(angle);
+  const mask = glyphMask(sprite.letter, n);
+  const back = width < 0;
+  const span = Math.max(0.08, Math.abs(width));
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const u = (x - (n - 1) / 2) / span + (n - 1) / 2;
+    const source = Math.round(back ? n - 1 - u : u);
+    if (source < 0 || source >= n || !mask[y * n + source]) continue;
+    const light = (back ? 0.35 : 0.55 + 0.45 * span) - (y / n) * 0.25;
+    px.shade(x, y, light, sprite.inks);
+  }
+}
+
+const KINDS = {
+  cube: { size: [18, 18], draw: drawCube },
+  eye: { size: [17, 11], draw: drawEye },
+  heart: { size: [13, 12], draw: drawHeart },
+  glyph: { size: [16, 16], draw: drawGlyph },
+};
+// The order they are handed out in: mostly cubes, eyes and letters, a few hearts.
+const LINEUP = [
+  ['cube', [INK.dark, INK.grey, INK.white]], ['eye', [INK.dim, INK.cyan, INK.white]],
+  ['glyph', [INK.dim, INK.light, INK.white]], ['cube', [INK.brown, INK.orange, INK.yellow]],
+  ['heart', [INK.deep, INK.pink, INK.rose]], ['glyph', [INK.dim, INK.grey, INK.white]],
+  ['eye', [INK.dim, INK.orange, INK.yellow]], ['cube', [INK.dark, INK.dim, INK.light]],
+  ['glyph', [INK.brown, INK.orange, INK.yellow]], ['eye', [INK.dim, INK.pink, INK.white]],
+  ['cube', [INK.dark, INK.grey, INK.cyan]], ['heart', [INK.deep, INK.pink, INK.rose]],
+  ['glyph', [INK.dim, INK.cyan, INK.white]],
+];
+
 const crumbs = document.createElement('canvas');
 crumbs.className = 'crumbs';
 crumbs.setAttribute('aria-hidden', 'true');
 document.body.append(crumbs);
 const flying = [];
-function drawSprite(canvas, rows) {
-  canvas.width = rows[0].length;
-  canvas.height = rows.length;
-  canvas.style.width = `${canvas.width * PIXEL}px`;
-  canvas.style.height = `${canvas.height * PIXEL}px`;
-  const g = canvas.getContext('2d');
-  rows.forEach((line, y) => [...line].forEach((key, x) => {
-    if (PIXEL_COLOURS[key]) {
-      g.fillStyle = PIXEL_COLOURS[key];
-      g.fillRect(x, y, 1, 1);
-    }
-  }));
+const sprites = [];
+const STILL_SPRITES = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function paint(sprite, t) {
+  sprite.pixels.clear();
+  KINDS[sprite.kind].draw(sprite.pixels, t, sprite);
+  sprite.canvas.getContext('2d').putImageData(sprite.pixels.image, 0, 0);
 }
 function burst(sprite) {
-  if (sprite.classList.contains('gone')) return;
-  const rows = SPRITES[Number(sprite.dataset.sprite)];
-  const box = sprite.getBoundingClientRect();
-  rows.forEach((line, y) => [...line].forEach((key, x) => {
-    if (!PIXEL_COLOURS[key]) return;
+  const canvas = sprite.canvas;
+  if (canvas.classList.contains('gone')) return;
+  const box = canvas.getBoundingClientRect();
+  const { width, height, image } = sprite.pixels;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const i = (y * width + x) * 4;
+    if (!image.data[i + 3]) continue;
     const angle = Math.random() * Math.PI * 2;
     const speed = 60 + Math.random() * 220;
     flying.push({
-      x: box.left + x * PIXEL, y: box.top + y * PIXEL, colour: PIXEL_COLOURS[key],
+      x: box.left + x * PIXEL, y: box.top + y * PIXEL,
+      colour: `rgb(${image.data[i]},${image.data[i + 1]},${image.data[i + 2]})`,
       vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 160, life: 1,
     });
-  }));
-  sprite.classList.add('gone');
-  Sound.glitch(0.22);
+  }
+  canvas.classList.add('gone');
+  Sound.glitch(0.22, false, true);
   // Back together, pixelating in again.
   setTimeout(() => {
-    sprite.classList.remove('gone', 'awake');
-    requestAnimationFrame(() => requestAnimationFrame(() => sprite.classList.add('awake')));
+    canvas.classList.remove('gone', 'awake');
+    requestAnimationFrame(() => requestAnimationFrame(() => canvas.classList.add('awake')));
   }, 1400);
   if (flying.length && !crumbs.running) requestAnimationFrame(fly);
 }
-function fly(now) {
+function fly() {
   crumbs.running = true;
   const ratio = window.devicePixelRatio || 1;
   if (crumbs.width !== Math.round(innerWidth * ratio) || crumbs.height !== Math.round(innerHeight * ratio)) {
@@ -951,27 +1123,99 @@ function fly(now) {
 }
 const waking = new IntersectionObserver((entries) => {
   for (const entry of entries) {
-    if (!entry.isIntersecting) continue;
-    entry.target.classList.add('awake');
-    waking.unobserve(entry.target);
+    const sprite = sprites.find((s) => s.canvas === entry.target);
+    sprite.seen = entry.isIntersecting;
+    if (entry.isIntersecting) entry.target.classList.add('awake');
   }
-}, { threshold: 0.5 });
+}, { threshold: 0.3 });
+let handed = 0;
 [...document.querySelectorAll('main > section')].forEach((section, index) => {
   const count = index % 3 === 1 ? 2 : 1;
   for (let k = 0; k < count; k++) {
-    const sprite = document.createElement('canvas');
-    const which = (index * 3 + k * 5) % SPRITES.length;
-    sprite.className = `critter ${(index + k) % 2 ? 'right' : 'left'}`;
-    sprite.dataset.sprite = String(which);
-    sprite.setAttribute('aria-hidden', 'true');
-    sprite.style.top = `${12 + ((index * 37 + k * 41) % 70)}%`;
-    sprite.style.animationDelay = `${((index + k) % 5) * -0.4}s`;
-    drawSprite(sprite, SPRITES[which]);
-    sprite.addEventListener('click', () => burst(sprite));
-    section.append(sprite);
-    waking.observe(sprite);
+    const [kind, inks] = LINEUP[handed % LINEUP.length];
+    const [width, height] = KINDS[kind].size;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    canvas.style.width = `${width * PIXEL}px`;
+    canvas.style.height = `${height * PIXEL}px`;
+    canvas.className = `critter ${(index + k) % 2 ? 'right' : 'left'}`;
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.style.top = `${12 + ((index * 37 + k * 41) % 70)}%`;
+    canvas.style.animationDelay = `${((index + k) % 5) * -0.4}s`;
+    const sprite = {
+      kind, inks, canvas, pixels: new Pixels(width, height), seen: false, seed: handed * 7,
+      phase: handed * 1.7, speed: 0.7 + (handed % 3) * 0.25, blinkAt: 1 + (handed % 4), turns: null,
+    };
+    handed += 1;
+    sprites.push(sprite);
+    paint(sprite, 0);
+    canvas.addEventListener('click', () => burst(sprite));
+    section.append(canvas);
+    waking.observe(canvas);
   }
 });
+// Redrawn about twelve times a second, which keeps the pixel-art feel and costs next to nothing.
+let lastSprites = 0;
+function animateSprites(now) {
+  if (now - lastSprites > 80) {
+    lastSprites = now;
+    for (const sprite of sprites) if (sprite.seen) paint(sprite, now / 1000);
+  }
+  requestAnimationFrame(animateSprites);
+}
+if (!STILL_SPRITES) requestAnimationFrame(animateSprites);
+
+// Quotes above the footer's skulls: each is typed out, held long enough to read, broken up into
+// noise and replaced by the next. They only run while the footer is on screen.
+const quoteBox = document.querySelector('footer .quotes');
+if (quoteBox) {
+  const list = [...quoteBox.querySelectorAll('.quote-list li')].map((item) => ({
+    text: item.querySelector('q').textContent, who: item.querySelector('cite').innerHTML,
+  }));
+  const shown = quoteBox.querySelector('.quote-text');
+  const who = quoteBox.querySelector('.quote-who');
+  const order = [0, ...list.slice(1).map((_, i) => i + 1).sort(() => Math.random() - 0.5)];
+  let turn = 0;
+  let visible = false;
+  let running = false;
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  const whileHidden = async () => { while (!visible) await wait(250); };
+  const noise = (c) => (c === ' ' || c === '\n' ? c : NOISE[Math.floor(Math.random() * NOISE.length)]);
+  async function cycle() {
+    running = true;
+    for (;;) {
+      await whileHidden();
+      const quote = list[order[turn++ % order.length]];
+      shown.classList.remove('done');
+      who.innerHTML = '';
+      // Typed in, with a few scrambled letters running just ahead of the cursor.
+      for (let i = 0; i <= quote.text.length; i += 1) {
+        const ahead = [...quote.text.slice(i, i + 3)].map(noise).join('');
+        shown.textContent = quote.text.slice(0, i) + ahead;
+        await wait(quote.text[i - 1] === '\n' ? 240 : 24 + Math.random() * 22);
+      }
+      shown.textContent = quote.text;
+      shown.classList.add('done');
+      who.innerHTML = quote.who;
+      await wait(4200 + quote.text.length * 42);
+      await whileHidden();
+      // Broken up into noise, from the end back.
+      const letters = [...quote.text];
+      for (let step = 0; step < 14; step += 1) {
+        const keep = Math.floor(letters.length * (1 - step / 13));
+        shown.textContent = letters.slice(0, keep).map((c) => (Math.random() < step / 14 ? noise(c) : c)).join('');
+        await wait(40);
+      }
+      shown.textContent = '';
+      await wait(500);
+    }
+  }
+  new IntersectionObserver((entries) => {
+    visible = entries.some((entry) => entry.isIntersecting);
+    if (visible && !running) cycle();
+  }, { threshold: 0.2 }).observe(quoteBox);
+}
 
 // Headings that tear now and then (the copies are drawn by CSS from data-text).
 for (const heading of document.querySelectorAll('main h2')) {
