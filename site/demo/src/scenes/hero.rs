@@ -30,6 +30,8 @@ pub fn brand(along: f32, light: f32) -> Color {
 }
 
 pub struct Hero {
+    /// The intro handed its skull over: it does not decode out of noise again.
+    arrived: bool,
     pointer: Option<(f32, f32)>,
     /// Where the skull is looking (yaw, pitch), eased toward the pointer.
     look: (f32, f32),
@@ -45,6 +47,7 @@ pub struct Hero {
 impl Hero {
     pub fn new() -> Self {
         Self {
+            arrived: false,
             pointer: None,
             look: (0.0, 0.0),
             laugh: None,
@@ -54,6 +57,26 @@ impl Hero {
             title: None,
         }
     }
+}
+
+/// What the page tells the top when the intro hands its skull over.
+pub const ARRIVED: u32 = 2;
+
+/// Where the skull sits in a top `columns` by `rows` cells: its left column, its top row, and
+/// its height in rows (it is twice as wide). Its space is square in pixels (a cell is twice as
+/// tall as wide), so the whole head fits whatever the shape of the screen.
+pub fn skull_place(columns: u16, rows: u16) -> (u16, u16, u16) {
+    let wide = columns >= 100;
+    let room_rows = if wide { rows } else { rows.saturating_sub(3) };
+    let room_columns = if wide { columns * 46 / 100 } else { columns };
+    let tall = room_rows.min(room_columns / 2).max(1);
+    let top = (room_rows - tall) / 2;
+    let left = if wide {
+        columns / 12
+    } else {
+        columns.saturating_sub(tall * 2) / 2
+    };
+    (left, top, tall)
 }
 
 fn put(frame: &mut CellFrame, columns: u16, x: i32, y: i32, glyph: char, color: Color) {
@@ -71,6 +94,12 @@ impl Scene for Hero {
         true
     }
 
+    fn signal(&mut self, code: u32, _values: [i32; 4]) {
+        if code == ARRIVED {
+            self.arrived = true;
+        }
+    }
+
     fn frame(&mut self, ui: &mut Ui<'_, Dyn>, seconds: f32) {
         let area = ui.area();
         let (columns, rows) = (area.width, area.height);
@@ -86,18 +115,8 @@ impl Scene for Hero {
 
         // Where things go: the skull on the left of a wide screen, or alone on a narrow one.
         let wide = columns >= 100;
-        // The skull's space is square in pixels (a cell is twice as tall as wide), so the whole
-        // head fits whatever the shape of the screen.
-        let room_rows = if wide { rows } else { rows.saturating_sub(3) };
-        let room_columns = if wide { columns * 46 / 100 } else { columns };
-        let skull_rows = room_rows.min(room_columns / 2).max(1);
+        let (skull_x, skull_y, skull_rows) = skull_place(columns, rows);
         let skull_columns = skull_rows * 2;
-        let skull_y = (room_rows - skull_rows) / 2;
-        let skull_x = if wide {
-            columns / 12
-        } else {
-            (columns.saturating_sub(skull_columns)) / 2
-        };
 
         // The pose: idling and talking to itself, turning toward the pointer, laughing at a
         // click.
@@ -190,7 +209,12 @@ impl Scene for Hero {
                     bright = (lit * 2.5 + 0.45).min(1.0);
                 }
                 // The first second: the skull decodes out of noise.
-                let reveal = ((seconds - 0.2 - hash(column, row, 11) * 1.1) / 0.25).clamp(0.0, 1.0);
+                // Unless it arrived from the intro, already whole.
+                let reveal = if self.arrived {
+                    1.0
+                } else {
+                    ((seconds - 0.2 - hash(column, row, 11) * 1.1) / 0.25).clamp(0.0, 1.0)
+                };
                 if reveal < 1.0 {
                     glyph = RAMP[(roll * glyphs) as usize % RAMP.len()] as char;
                     bright *= 0.35 + 0.4 * reveal;

@@ -94,6 +94,11 @@ impl Host {
         self.indexed = indexed;
     }
 
+    /// Passes a message from the page to the scene: see [`site_signal`].
+    pub fn signal(&mut self, code: u32, values: [i32; 4]) {
+        self.scene.signal(code, values);
+    }
+
     /// The size in cells.
     pub fn size(&self) -> (u16, u16) {
         let viewport = self.surface.viewport();
@@ -230,6 +235,22 @@ pub extern "C" fn site_frame(handle: u32, seconds: f64) -> *const u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn site_palette(handle: u32, indexed: u32) {
     with_host(handle, |host| host.set_indexed(indexed != 0));
+}
+
+/// A message from the page to demo `handle`. To the intro, code 1: the skull at the top of the
+/// page sits at column `a`, row `b` of the window, `c` rows tall, so the intro's skull goes
+/// there at the end. To the top, code 2: the intro has handed its skull over.
+#[unsafe(no_mangle)]
+pub extern "C" fn site_signal(handle: u32, code: u32, a: i32, b: i32, c: i32, d: i32) {
+    with_host(handle, |host| host.signal(code, [a, b, c, d]));
+}
+
+/// Where the skull sits in a top `columns` by `rows` cells: its column, row and height in rows,
+/// a byte each, low to high.
+#[unsafe(no_mangle)]
+pub extern "C" fn site_hero_skull(columns: u32, rows: u32) -> u32 {
+    let (left, top, tall) = scenes::hero::skull_place(columns as u16, rows as u16);
+    u32::from(left.min(255)) | (u32::from(top.min(255)) << 8) | (u32::from(tall.min(255)) << 16)
 }
 
 /// How many numbers the last frame of demo `handle` holds: four per cell.
