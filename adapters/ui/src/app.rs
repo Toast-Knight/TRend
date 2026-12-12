@@ -121,6 +121,7 @@ impl<E: CellEncoder> App<E> {
         self
     }
 
+    /// The colours and characters the interface is drawn with.
     pub fn theme(mut self, theme: Theme) -> Self {
         self.theme = theme;
         self

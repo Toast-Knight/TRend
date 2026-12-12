@@ -51,14 +51,17 @@ impl Density {
     /// ASCII ramp without color: shown faithfully by every terminal.
     pub const ASCII: Self = Self::new(DensityRamp::Ascii, false);
 
+    /// An encoder that picks characters from `ramp`, in colour if `colored` is set and in the terminal's default colour otherwise.
     pub const fn new(ramp: DensityRamp, colored: bool) -> Self {
         Self { ramp, colored }
     }
 
+    /// The characters this encoder draws with.
     pub const fn ramp(&self) -> DensityRamp {
         self.ramp
     }
 
+    /// Whether cells take the colour of their pixels.
     pub const fn is_colored(&self) -> bool {
         self.colored
     }

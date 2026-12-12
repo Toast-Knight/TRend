@@ -3,9 +3,13 @@
 /// A rectangle of terminal cells: `x` and `y` from the top left of the screen, starting at 0.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Rect {
+    /// The column of the left edge.
     pub x: u16,
+    /// The row of the top edge.
     pub y: u16,
+    /// Width in cells.
     pub width: u16,
+    /// Height in cells.
     pub height: u16,
 }
 
@@ -21,6 +25,7 @@ pub enum Size {
 }
 
 impl Rect {
+    /// A rectangle from its top-left cell and size.
     pub const fn new(x: u16, y: u16, width: u16, height: u16) -> Self {
         Self {
             x,
@@ -40,10 +45,12 @@ impl Rect {
         self.y.saturating_add(self.height)
     }
 
+    /// Whether it covers no cells.
     pub const fn is_empty(&self) -> bool {
         self.width == 0 || self.height == 0
     }
 
+    /// Whether the cell at `column` and `row` is inside it.
     pub const fn contains(&self, column: u16, row: u16) -> bool {
         column >= self.x && column < self.right() && row >= self.y && row < self.bottom()
     }

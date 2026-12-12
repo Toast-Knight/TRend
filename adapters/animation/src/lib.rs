@@ -39,12 +39,19 @@ type IncrementalWebPDecoder = WebPDecoder<BufReader<Cursor<Arc<[u8]>>>>;
 /// Bounds on what a decoder will accept: size, number of frames and memory.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DecodeLimits {
+    /// The widest animation accepted, in pixels.
     pub max_width: u32,
+    /// The tallest animation accepted, in pixels.
     pub max_height: u32,
+    /// The most pixels one frame may have.
     pub max_pixels: u64,
+    /// The most frames an animation may have.
     pub max_frames: usize,
+    /// The most bytes decoded frames may take.
     pub max_decoded_bytes: usize,
+    /// The most memory the format's decoder may use for its own working data, in bytes.
     pub max_decoder_bytes: u64,
+    /// Frames shorter than this are shown for this long instead.
     pub minimum_frame_duration: Duration,
 }
 
@@ -69,15 +76,24 @@ impl Default for DecodeLimits {
 /// Why an animation could not be decoded.
 #[derive(Debug)]
 pub enum DecodeError {
+    /// The GIF decoder reported an error.
     Gif(gif::DecodingError),
+    /// The WebP decoder reported an error.
     #[cfg(feature = "webp")]
     WebP(image_webp::DecodingError),
+    /// The animation is wider, taller or has more pixels than the limits allow.
     DimensionLimit,
+    /// The animation has more frames than the limits allow.
     FrameLimit,
+    /// The animation needs more bytes than the limits allow.
     ByteLimit,
+    /// A size does not fit in memory arithmetic.
     SizeOverflow,
+    /// The frame index is past the last frame, or the decoder returned a frame that does not fit the canvas.
     InvalidFrame,
+    /// The frames' timings do not make a valid timeline.
     Timeline(TimelineError),
+    /// The decoded pixels could not be viewed as a frame.
     Frame(FrameError),
 }
 
@@ -178,6 +194,7 @@ pub struct AnimationDecoder {
     limits: DecodeLimits,
 }
 
+/// An animated WebP decoded a frame at a time, as frames are asked for.
 #[cfg(feature = "webp")]
 pub struct WebPAnimationDecoder {
     decoder: IncrementalWebPDecoder,
@@ -193,38 +210,47 @@ pub struct WebPAnimationDecoder {
 
 #[cfg(feature = "webp")]
 impl WebPAnimationDecoder {
+    /// Width in pixels.
     pub const fn width(&self) -> u32 {
         self.width
     }
 
+    /// Height in pixels.
     pub const fn height(&self) -> u32 {
         self.height
     }
 
+    /// How many frames the animation has.
     pub fn frame_count(&self) -> usize {
         self.frames.len()
     }
 
+    /// How long one play through lasts.
     pub const fn duration(&self) -> Duration {
         self.timeline.duration()
     }
 
+    /// The bytes set aside for decoded pixels.
     pub const fn decoded_bytes(&self) -> usize {
         self.decoded_bytes
     }
 
+    /// The bytes this decoder holds: its frame buffers and the file's data.
     pub const fn retained_bytes(&self) -> usize {
         self.retained_bytes
     }
 
+    /// How many frames' worth of pixels are held at the moment: always one.
     pub const fn buffered_frames(&self) -> usize {
         1
     }
 
+    /// The frame and loop due at `wall_now`.
     pub fn position(&self, wall_now: Duration) -> AnimationPosition {
         self.timeline.position(wall_now)
     }
 
+    /// When frame `frame_index` starts, measured from the start of a play.
     pub fn frame_timestamp(&self, frame_index: usize) -> Result<Duration, DecodeError> {
         self.frames
             .get(frame_index)
@@ -232,6 +258,7 @@ impl WebPAnimationDecoder {
             .ok_or(DecodeError::InvalidFrame)
     }
 
+    /// How long frame `frame_index` is shown.
     pub fn frame_duration(&self, frame_index: usize) -> Result<Duration, DecodeError> {
         self.frames
             .get(frame_index)
@@ -239,6 +266,7 @@ impl WebPAnimationDecoder {
             .ok_or(DecodeError::InvalidFrame)
     }
 
+    /// Decodes up to frame `frame_index` and returns it. Going back to an earlier frame decodes again from the start.
     pub fn frame_at(&mut self, frame_index: usize) -> Result<PixelFrameView<'_>, DecodeError> {
         if frame_index >= self.frames.len() {
             return Err(DecodeError::InvalidFrame);
@@ -270,30 +298,37 @@ impl WebPAnimationDecoder {
 }
 
 impl AnimationDecoder {
+    /// Width in pixels.
     pub const fn width(&self) -> u32 {
         self.width
     }
 
+    /// Height in pixels.
     pub const fn height(&self) -> u32 {
         self.height
     }
 
+    /// How many frames the animation has.
     pub fn frame_count(&self) -> usize {
         self.frames.len()
     }
 
+    /// How long one play through lasts.
     pub const fn duration(&self) -> Duration {
         self.timeline.duration()
     }
 
+    /// The bytes this decoder holds: its frame buffers and the file's data.
     pub const fn retained_bytes(&self) -> usize {
         self.retained_bytes
     }
 
+    /// The bytes set aside for decoded pixels.
     pub const fn decoded_bytes(&self) -> usize {
         self.decoded_bytes
     }
 
+    /// How many frames' worth of pixels are held at the moment: one, or two while a frame waits to be restored.
     pub fn buffered_frames(&self) -> usize {
         1 + usize::from(matches!(
             self.pending_disposal,
@@ -301,10 +336,12 @@ impl AnimationDecoder {
         ))
     }
 
+    /// The frame and loop due at `wall_now`.
     pub fn position(&self, wall_now: Duration) -> AnimationPosition {
         self.timeline.position(wall_now)
     }
 
+    /// When frame `frame_index` starts, measured from the start of a play.
     pub fn frame_timestamp(&self, frame_index: usize) -> Result<Duration, DecodeError> {
         self.frames
             .get(frame_index)
@@ -312,6 +349,7 @@ impl AnimationDecoder {
             .ok_or(DecodeError::InvalidFrame)
     }
 
+    /// How long frame `frame_index` is shown.
     pub fn frame_duration(&self, frame_index: usize) -> Result<Duration, DecodeError> {
         self.frames
             .get(frame_index)
@@ -319,6 +357,7 @@ impl AnimationDecoder {
             .ok_or(DecodeError::InvalidFrame)
     }
 
+    /// Decodes up to frame `frame_index` and returns it. Going back to an earlier frame decodes again from the start.
     pub fn frame_at(&mut self, frame_index: usize) -> Result<PixelFrameView<'_>, DecodeError> {
         if frame_index >= self.frames.len() {
             return Err(DecodeError::InvalidFrame);
@@ -346,6 +385,7 @@ impl AnimationDecoder {
         )?)
     }
 
+    /// The frame due at `wall_now`.
     pub fn current_frame(&mut self, wall_now: Duration) -> Result<PixelFrameView<'_>, DecodeError> {
         self.frame_at(self.position(wall_now).frame_index)
     }
@@ -467,6 +507,7 @@ pub fn decode_gif_streaming(
     })
 }
 
+/// Opens an animated WebP for frame-by-frame decoding. `wall_now` is the current time on your own clock; playback positions are measured from it.
 #[cfg(feature = "webp")]
 pub fn decode_webp_streaming(
     bytes: &[u8],
@@ -589,30 +630,37 @@ fn clear_rect(
 }
 
 impl DecodedAnimation {
+    /// Width in pixels.
     pub const fn width(&self) -> u32 {
         self.width
     }
 
+    /// Height in pixels.
     pub const fn height(&self) -> u32 {
         self.height
     }
 
+    /// How many frames the animation has.
     pub fn frame_count(&self) -> usize {
         self.frames.len()
     }
 
+    /// The bytes the decoded frames take.
     pub const fn decoded_bytes(&self) -> usize {
         self.decoded_bytes
     }
 
+    /// How long one play through lasts.
     pub const fn duration(&self) -> Duration {
         self.timeline.duration()
     }
 
+    /// The frame and loop due at `wall_now`.
     pub fn position(&self, wall_now: Duration) -> AnimationPosition {
         self.timeline.position(wall_now)
     }
 
+    /// Frame `frame_index`, counted from 0.
     pub fn frame_at(&self, frame_index: usize) -> Result<PixelFrameView<'_>, DecodeError> {
         let frame = self
             .frames
@@ -632,6 +680,7 @@ impl DecodedAnimation {
         )?)
     }
 
+    /// When frame `frame_index` starts, measured from the start of a play.
     pub fn frame_timestamp(&self, frame_index: usize) -> Result<Duration, DecodeError> {
         self.frames
             .get(frame_index)
@@ -639,6 +688,7 @@ impl DecodedAnimation {
             .ok_or(DecodeError::InvalidFrame)
     }
 
+    /// How long frame `frame_index` is shown.
     pub fn frame_duration(&self, frame_index: usize) -> Result<Duration, DecodeError> {
         let start = self.frame_timestamp(frame_index)?;
         let end = self
@@ -648,26 +698,32 @@ impl DecodedAnimation {
         Ok(end.saturating_sub(start))
     }
 
+    /// The frame due at `wall_now`.
     pub fn current_frame(&self, wall_now: Duration) -> Result<PixelFrameView<'_>, DecodeError> {
         self.frame_at(self.position(wall_now).frame_index)
     }
 
+    /// Pauses playback.
     pub fn pause(&mut self, wall_now: Duration) {
         self.timeline.pause(wall_now);
     }
 
+    /// Resumes playback.
     pub fn play(&mut self, wall_now: Duration) {
         self.timeline.play(wall_now);
     }
 
+    /// Starts again from the first frame.
     pub fn restart(&mut self, wall_now: Duration) {
         self.timeline.restart(wall_now);
     }
 
+    /// Moves playback to `media_time`.
     pub fn seek_time(&mut self, media_time: Duration, wall_now: Duration) {
         self.timeline.seek_time(media_time, wall_now);
     }
 
+    /// Moves playback to the start of frame `frame_index`.
     pub fn seek_frame(
         &mut self,
         frame_index: usize,
@@ -766,6 +822,7 @@ pub fn decode_gif(
     })
 }
 
+/// Decodes every frame of an animated WebP. `wall_now` is the current time on your own clock; playback positions are measured from it.
 #[cfg(feature = "webp")]
 pub fn decode_webp(
     bytes: &[u8],

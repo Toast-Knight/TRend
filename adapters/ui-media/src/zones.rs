@@ -70,7 +70,9 @@ impl ImageView {
 
 /// A 3D model with the camera looking at it, for a model zone.
 pub struct ModelView {
+    /// The model's triangles.
     pub mesh: Mesh,
+    /// Where the model is viewed from. Dragging the zone turns it.
     pub camera: OrbitCamera,
     /// How it is lit and drawn; change any of it.
     pub style: RenderStyle,
@@ -138,11 +140,13 @@ pub struct MediaView {
 /// How a media zone stands after a frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MediaResponse {
+    /// Whether it is playing.
     pub playing: bool,
     /// The run has reached its end (and is not set to go round).
     pub ended: bool,
     /// It was clicked this frame, which pauses it or sets it going again.
     pub clicked: bool,
+    /// Whether the pointer is over it.
     pub hovered: bool,
 }
 
@@ -191,6 +195,7 @@ impl MediaView {
         self.session.info()
     }
 
+    /// Whether it is playing.
     pub fn is_playing(&self) -> bool {
         self.session.state() == SessionState::Playing
     }
@@ -200,11 +205,13 @@ impl MediaView {
         self.looping = looping;
     }
 
+    /// Pauses it where it is.
     pub fn pause(&mut self) {
         let now = self.now();
         self.session.pause(now);
     }
 
+    /// Sets it going again from where it was paused.
     pub fn resume(&mut self) {
         let now = self.now();
         self.session.resume(now);

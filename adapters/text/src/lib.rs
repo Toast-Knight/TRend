@@ -77,6 +77,7 @@ impl std::fmt::Debug for Font {
 /// lines of text set one under the other.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TextStyle {
+    /// The height of a line, in pixels.
     pub size: f32,
     /// Straight RGBA; the alpha fades the whole text.
     pub color: [u8; 4],
@@ -85,6 +86,7 @@ pub struct TextStyle {
 }
 
 impl TextStyle {
+    /// Text of this size and colour, with no extra letter spacing.
     pub const fn new(size: f32, color: [u8; 4]) -> Self {
         Self {
             size,
@@ -97,7 +99,9 @@ impl TextStyle {
 /// The size of a piece of text, in pixels.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct TextSize {
+    /// Width in pixels.
     pub width: f32,
+    /// Height in pixels.
     pub height: f32,
 }
 

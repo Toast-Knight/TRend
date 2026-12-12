@@ -11,6 +11,7 @@ use crate::{KeyPress, Rect};
 /// selected.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TextState {
+    /// The text itself.
     pub text: String,
     /// How many characters are before the cursor.
     pub cursor: usize,
@@ -55,6 +56,7 @@ impl TextState {
         }
     }
 
+    /// Selects all the text and puts the cursor at its end.
     pub fn select_all(&mut self) {
         self.anchor = Some(0);
         self.cursor = self.text.chars().count();
@@ -64,9 +66,11 @@ impl TextState {
 /// What the person did with a text field or text area this frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TextResponse {
+    /// The text was edited.
     pub changed: bool,
     /// Enter was pressed in a one-line field.
     pub submitted: bool,
+    /// The field has the keyboard.
     pub focused: bool,
 }
 

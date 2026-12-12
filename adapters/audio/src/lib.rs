@@ -50,7 +50,12 @@ pub enum AudioError {
     /// The bytes are not a WAV file, or one cut short.
     NotWav(&'static str),
     /// A WAV file in a format this crate does not read: its format tag and bits a sample.
-    Unsupported { format: u16, bits: u16 },
+    Unsupported {
+        /// The WAV format tag.
+        format: u16,
+        /// Bits in one sample.
+        bits: u16,
+    },
     /// There is no sound output, or it could not be opened.
     NoDevice,
 }

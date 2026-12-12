@@ -47,10 +47,12 @@ impl PixelBuffer {
         Ok(())
     }
 
+    /// Width in pixels.
     pub const fn width(&self) -> u32 {
         self.width
     }
 
+    /// Height in pixels.
     pub const fn height(&self) -> u32 {
         self.height
     }

@@ -14,6 +14,7 @@ use trend_ui::Fit;
 pub enum ThumbState {
     /// Asked for, not there yet.
     Loading,
+    /// Loaded, and can be drawn.
     Ready,
     /// It could not be loaded, and will not be tried again until it is forgotten.
     Failed,

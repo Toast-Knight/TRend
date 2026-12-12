@@ -3,9 +3,13 @@ use crate::CellFrame;
 /// What happened when a frame was offered to a [`CellFrameCache`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CacheInsert {
+    /// The frame was added under a new key.
     Inserted,
+    /// The frame took the place of the one already stored under that key.
     Replaced,
+    /// Nothing was stored: the cache has room for no entries or no bytes.
     Disabled,
+    /// Nothing was stored: the frame alone is larger than the cache's byte limit.
     RejectedTooLarge,
 }
 
@@ -28,6 +32,7 @@ pub struct CellFrameCache<K> {
 }
 
 impl<K: Eq> CellFrameCache<K> {
+    /// An empty cache holding at most `max_entries` frames and `max_bytes` bytes. Zero for either turns the cache off.
     pub fn new(max_entries: usize, max_bytes: usize) -> Self {
         Self {
             entries: Vec::new(),
@@ -38,6 +43,7 @@ impl<K: Eq> CellFrameCache<K> {
         }
     }
 
+    /// The frame stored under `key`, if there is one. Looking it up counts as using it.
     pub fn get(&mut self, key: &K) -> Option<&CellFrame> {
         let index = self.entries.iter().position(|entry| &entry.key == key)?;
         self.access_counter = self.access_counter.saturating_add(1);
@@ -45,6 +51,7 @@ impl<K: Eq> CellFrameCache<K> {
         Some(&self.entries[index].frame)
     }
 
+    /// Stores `frame` under `key`, replacing any frame already there and removing the entries used longest ago until it fits.
     pub fn insert(&mut self, key: K, frame: CellFrame) -> CacheInsert {
         if self.max_entries == 0 || self.max_bytes == 0 {
             return CacheInsert::Disabled;
@@ -80,27 +87,33 @@ impl<K: Eq> CellFrameCache<K> {
         result
     }
 
+    /// Removes every entry.
     pub fn clear(&mut self) {
         self.entries.clear();
         self.used_bytes = 0;
     }
 
+    /// How many frames are stored.
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
+    /// Whether the cache holds nothing.
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
+    /// The most frames the cache will hold.
     pub const fn max_entries(&self) -> usize {
         self.max_entries
     }
 
+    /// The most bytes the cache will hold.
     pub const fn max_bytes(&self) -> usize {
         self.max_bytes
     }
 
+    /// The bytes held by the stored frames.
     pub const fn used_bytes(&self) -> usize {
         self.used_bytes
     }

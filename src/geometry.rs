@@ -16,19 +16,27 @@ pub enum FitMode {
 /// Where a fitted picture sits along an axis when it does not fill the viewport.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Alignment {
+    /// Against the left or top edge.
     Start,
+    /// In the middle.
     #[default]
     Center,
+    /// Against the right or bottom edge.
     End,
 }
 
 /// Zoom, pan and alignment applied when a picture is fitted to a viewport.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RenderTransform {
+    /// Size in percent of the fitted size; 100 leaves it as fitted.
     pub zoom_percent: u16,
+    /// Scrolls a picture wider than the viewport by this many cells; positive shows more of its right side.
     pub pan_x_cells: i32,
+    /// Scrolls a picture taller than the viewport by this many cells; positive shows more of its lower part.
     pub pan_y_cells: i32,
+    /// Where the picture sits sideways when it is narrower than the viewport.
     pub horizontal_alignment: Alignment,
+    /// Where the picture sits vertically when it is shorter than the viewport.
     pub vertical_alignment: Alignment,
 }
 
@@ -47,17 +55,24 @@ impl Default for RenderTransform {
 /// Terminal output dimensions measured in character cells.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Viewport {
+    /// Width in cells.
     pub width: u16,
+    /// Height in cells.
     pub height: u16,
 }
 
 /// Where a fitted picture lands: the viewport, the size it is sampled to, and its offset.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RenderGeometry {
+    /// The viewport the picture was fitted to.
     pub viewport: Viewport,
+    /// The width the picture is sampled to, in the encoder's pixels.
     pub sample_width: u32,
+    /// The height the picture is sampled to, in the encoder's pixels.
     pub sample_height: u32,
+    /// Where the picture's left edge lands, in encoder pixels from the left of the surface. Negative when the picture is cropped.
     pub offset_x: i64,
+    /// Where the picture's top edge lands, in encoder pixels from the top of the surface. Negative when the picture is cropped.
     pub offset_y: i64,
 }
 
@@ -65,8 +80,11 @@ pub struct RenderGeometry {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum GeometryError {
+    /// A source or viewport dimension is zero.
     ZeroDimension,
+    /// The zoom is zero percent.
     ZeroZoom,
+    /// A size does not fit in the arithmetic.
     SizeOverflow,
 }
 
@@ -83,6 +101,7 @@ impl fmt::Display for GeometryError {
 impl std::error::Error for GeometryError {}
 
 impl RenderGeometry {
+    /// Fits a source into a half-block viewport with no zoom or pan.
     pub fn calculate(
         source_width: u32,
         source_height: u32,
@@ -120,7 +139,9 @@ impl RenderGeometry {
 /// Pixels resolved per terminal cell by a [`crate::CellEncoder`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SubcellGrid {
+    /// Pixels across one cell.
     pub columns: u8,
+    /// Pixels down one cell.
     pub rows: u8,
 }
 
@@ -153,7 +174,9 @@ impl SubcellGrid {
 /// common monospace cell shape and the value today's half-block output assumes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CellAspect {
+    /// Width, in the same unit as `height`.
     pub width: u16,
+    /// Height, in the same unit as `width`.
     pub height: u16,
 }
 
@@ -169,7 +192,9 @@ impl Default for CellAspect {
 /// Physical width:height of one encoder pixel, in lowest terms.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PixelAspect {
+    /// Width, in the same unit as `height`.
     pub width: u32,
+    /// Height, in the same unit as `width`.
     pub height: u32,
 }
 
@@ -185,6 +210,7 @@ pub struct RasterSpec {
 }
 
 impl RasterSpec {
+    /// The surface `grid` needs to fill `viewport`, with pixels shaped by `cell`. Fails if any dimension is zero.
     pub fn new(
         viewport: Viewport,
         grid: SubcellGrid,
@@ -250,6 +276,7 @@ impl RasterSpec {
         self.viewport
     }
 
+    /// How many pixels each cell resolves.
     pub const fn grid(&self) -> SubcellGrid {
         self.grid
     }
@@ -264,6 +291,7 @@ impl RasterSpec {
         self.height
     }
 
+    /// The shape of one pixel on screen.
     pub const fn pixel_aspect(&self) -> PixelAspect {
         self.pixel_aspect
     }
@@ -332,13 +360,18 @@ impl RasterSpec {
 /// A rectangle in pixel coordinates (top-left origin, rows downward).
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct PixelRect {
+    /// Left edge, in pixels.
     pub x: u32,
+    /// Top edge, in pixels.
     pub y: u32,
+    /// Width in pixels.
     pub width: u32,
+    /// Height in pixels.
     pub height: u32,
 }
 
 impl PixelRect {
+    /// A rectangle from its top-left corner and size.
     pub const fn new(x: u32, y: u32, width: u32, height: u32) -> Self {
         Self {
             x,
@@ -381,13 +414,18 @@ impl PixelRect {
 /// A rectangle in terminal cell coordinates (top-left origin, rows downward).
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct CellRect {
+    /// Left edge, in cells.
     pub x: u16,
+    /// Top edge, in cells.
     pub y: u16,
+    /// Width in cells.
     pub width: u16,
+    /// Height in cells.
     pub height: u16,
 }
 
 impl CellRect {
+    /// A rectangle from its top-left corner and size.
     pub const fn new(x: u16, y: u16, width: u16, height: u16) -> Self {
         Self {
             x,

@@ -7,12 +7,15 @@ use crate::mesh::{Bounds, Mesh};
 /// printing) is usually Z-up.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum UpAxis {
+    /// Y points up.
     #[default]
     Y,
+    /// Z points up.
     Z,
 }
 
 impl UpAxis {
+    /// The other axis.
     pub const fn toggled(self) -> Self {
         match self {
             Self::Y => Self::Z,
@@ -37,8 +40,11 @@ impl UpAxis {
 /// The camera's view: where it is and which way its axes point.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ViewBasis {
+    /// Where the camera is.
     pub eye: Vec3,
+    /// Points to the camera's right.
     pub right: Vec3,
+    /// Points up out of the top of the camera.
     pub up: Vec3,
     /// Points from the eye into the scene.
     pub forward: Vec3,
@@ -68,14 +74,17 @@ impl ViewBasis {
 /// A camera orbiting `target` at `distance`, turned by `yaw` about the up axis and tilted by `pitch`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct OrbitCamera {
+    /// The point the camera circles and looks at.
     pub target: Vec3,
     /// Radians about the up axis.
     pub yaw: f32,
     /// Radians above (positive) or below the horizon, kept inside ±89°.
     pub pitch: f32,
+    /// How far the eye is from the target.
     pub distance: f32,
     /// Vertical field of view, radians.
     pub fov_y: f32,
+    /// Which world axis is up.
     pub up: UpAxis,
     /// Size of the subject, which bounds zoom and sets the near plane.
     pub subject_radius: f32,
@@ -98,6 +107,7 @@ impl Default for OrbitCamera {
 impl OrbitCamera {
     /// A three-quarter view from the front left and a little above.
     pub const DEFAULT_YAW: f32 = -0.6;
+    /// The pitch a new camera starts with, in radians: a little above the horizon.
     pub const DEFAULT_PITCH: f32 = 0.42;
     const MAX_PITCH: f32 = 89.0 * std::f32::consts::PI / 180.0;
 
@@ -181,6 +191,7 @@ impl OrbitCamera {
         self.target = add(self.target, shift);
     }
 
+    /// Where the eye is and which way the camera's axes point.
     pub fn basis(&self) -> ViewBasis {
         let (sin_yaw, cos_yaw) = self.yaw.sin_cos();
         let (sin_pitch, cos_pitch) = self.pitch.sin_cos();

@@ -12,7 +12,9 @@ use crate::math::{Vec3, add, cross, dot, length, normalize_or, scale, sub};
 /// both survive; when a file has none, [`Mesh::compute_normals`] derives them.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Mesh {
+    /// The vertices.
     pub positions: Vec<Vec3>,
+    /// The triangles, each as three indices into `positions`.
     pub triangles: Vec<[u32; 3]>,
     /// One normal per triangle corner (`3 * triangles.len()`), or empty.
     pub corner_normals: Vec<Vec3>,
@@ -34,12 +36,14 @@ pub struct Mesh {
     pub uvs: Vec<[f32; 2]>,
     /// The material of each triangle, as an index into [`Self::materials`], or empty.
     pub triangle_materials: Vec<u32>,
+    /// The materials that `triangle_materials` points into.
     pub materials: Vec<Material>,
 }
 
 /// A surface's look: a colour and an optional texture.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Material {
+    /// The material's name, as the file gives it.
     pub name: String,
     /// Base colour (sRGB); multiplies the base colour texture.
     pub color: [u8; 4],
@@ -56,6 +60,7 @@ pub struct Material {
     pub translucent: bool,
     /// Tangent-space normal map (linear; X right, Y up unless `normal_green_down`).
     pub normal_texture: Option<Arc<Texture>>,
+    /// How strongly the normal map bends the surface; 1 uses it as it is.
     pub normal_scale: f32,
     /// DirectX-style normal maps (Source, Unreal) store Y pointing down.
     pub normal_green_down: bool,
@@ -71,6 +76,7 @@ pub struct Material {
     pub metallic_roughness_texture: Option<Arc<Texture>>,
     /// Ambient occlusion in red (linear).
     pub occlusion_texture: Option<Arc<Texture>>,
+    /// How strongly the occlusion texture darkens; 0 ignores it and 1 uses it fully.
     pub occlusion_strength: f32,
     /// Shown as its colour, without lighting.
     pub unlit: bool,
@@ -84,6 +90,7 @@ pub struct Material {
 }
 
 impl Material {
+    /// A plain white material with this name and no textures.
     pub fn new(name: impl Into<String>) -> Self {
         Self {
             name: name.into(),
@@ -284,14 +291,17 @@ impl Texture {
         Some(texture)
     }
 
+    /// Width in texels.
     pub const fn width(&self) -> u32 {
         self.width
     }
 
+    /// Height in texels.
     pub const fn height(&self) -> u32 {
         self.height
     }
 
+    /// The texels as RGBA bytes, row by row from the top.
     pub fn pixels(&self) -> &[u8] {
         &self.pixels
     }
@@ -374,15 +384,19 @@ impl Texture {
 /// An axis-aligned box around a mesh.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bounds {
+    /// The corner with the smallest coordinates.
     pub min: Vec3,
+    /// The corner with the largest coordinates.
     pub max: Vec3,
 }
 
 impl Bounds {
+    /// The middle of the box.
     pub fn center(&self) -> Vec3 {
         scale(add(self.min, self.max), 0.5)
     }
 
+    /// The box's width, height and depth.
     pub fn size(&self) -> Vec3 {
         sub(self.max, self.min)
     }
@@ -397,17 +411,23 @@ impl Bounds {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 #[non_exhaustive]
 pub struct MeshStats {
+    /// How many vertices the mesh has.
     pub vertices: usize,
+    /// How many triangles the mesh has.
     pub triangles: usize,
+    /// Whether every triangle corner has a normal.
     pub has_normals: bool,
+    /// Whether the mesh has colours per vertex or per triangle.
     pub has_colors: bool,
 }
 
 impl Mesh {
+    /// Whether the mesh has no triangles.
     pub fn is_empty(&self) -> bool {
         self.triangles.is_empty()
     }
 
+    /// The mesh's vertex and triangle counts, and whether it has normals and colours.
     pub fn stats(&self) -> MeshStats {
         MeshStats {
             vertices: self.positions.len(),

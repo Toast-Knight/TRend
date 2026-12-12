@@ -126,26 +126,32 @@ impl<E: CellEncoder> Surface<E> {
         self.origin = (row.max(1), column.max(1));
     }
 
+    /// The encoder that turns this surface's pixels into cells.
     pub const fn encoder(&self) -> &E {
         &self.encoder
     }
 
+    /// The pixel size and shape the encoder needs for this surface.
     pub const fn spec(&self) -> &RasterSpec {
         &self.spec
     }
 
+    /// The surface's size in cells.
     pub const fn viewport(&self) -> Viewport {
         self.spec.viewport()
     }
 
+    /// The shape of one terminal cell this surface was built for.
     pub const fn cell_aspect(&self) -> CellAspect {
         self.cell_aspect
     }
 
+    /// The terminal capabilities output is written for.
     pub const fn capabilities(&self) -> TerminalCapabilities {
         self.presenter.capabilities()
     }
 
+    /// The output options in use.
     pub const fn output_options(&self) -> OutputOptions {
         self.presenter.options()
     }

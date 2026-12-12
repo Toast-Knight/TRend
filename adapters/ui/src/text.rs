@@ -5,9 +5,12 @@ use trend::text::columns;
 /// Where text sits in the space it is given.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Align {
+    /// Against the left edge.
     #[default]
     Left,
+    /// In the middle.
     Center,
+    /// Against the right edge.
     Right,
 }
 
