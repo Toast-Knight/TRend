@@ -346,7 +346,7 @@ impl Default for ExplorerSettings {
             color_fidelity: ColorFidelity::FullColor,
             dithering: DitherLevel::Off,
             cell_style: CellStyle::HalfBlock,
-            compact_colors: false,
+            compact_colors: true,
             synchronized_updates: false,
             scaled_text: ScaledText::Auto,
             motion: MotionLevel::Lively,
