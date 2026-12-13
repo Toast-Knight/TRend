@@ -509,6 +509,12 @@ canvas.term.intro {
   0% { opacity: 1; clip-path: inset(0 0 100% 0); filter: brightness(2.2); }
   100% { opacity: 1; clip-path: inset(0 0 0 0); filter: none; }
 }
+/* On the home page: the studio's own section, with a window onto it. */
+.peek { display: block; margin-top: 1.6rem; max-width: 980px; }
+.peek canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; background: #000; }
+.peek .button { margin-top: 0.6rem; }
+.peek:hover .button::after { color: currentColor; animation: blink 1s steps(1) infinite; }
+
 footer .sign { color: #fff; font: 400 2rem var(--term); letter-spacing: 0.35em; text-transform: uppercase; }
 footer .sign span { color: var(--magenta); }
 footer .small { font-size: 0.8rem; }

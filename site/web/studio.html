@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASCII Studio: turn any picture into characters with TRend</title>
+  <meta name="description" content="A free tool that turns a picture into ASCII art, blocks or Braille dots, in colour or in one ink, and saves it as a picture, text, ANSI or a web page. It runs in your browser on TRend, a Rust library, and your picture never leaves your device.">
+  <meta name="theme-color" content="#000000">
+  <link rel="preload" href="fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/share-tech-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="studio.css">
+</head>
+<body class="studio-page">
+  <header class="top">
+    <a class="brand" href="index.html"><span class="mark" aria-hidden="true">▚</span> TRend</a>
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="#bench" aria-current="page">Studio</a>
+      <a href="#how">How it works</a>
+      <a class="github" href="https://github.com/Toast-Knight/TRend">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="studio-intro">
+      <span class="tag cursor">TRend // ASCII Studio</span>
+      <h1 class="glitch" data-text="ASCII Studio">ASCII Studio</h1>
+      <p class="lead">Turn any picture into characters, blocks or dots, and save it as a picture, text, ANSI or a web page.</p>
+      <p class="note">It runs here in your browser, on <strong>TRend itself</strong>. Your picture is never uploaded anywhere.</p>
+    </section>
+
+    <section class="bench" id="bench">
+      <div class="stage" id="stage">
+        <p class="hud" aria-live="polite"><span class="dot" aria-hidden="true">●</span> <span id="status">Loading TRend</span></p>
+        <div class="screen" id="screen">
+          <canvas id="view" width="600" height="336" role="img" aria-label="The picture, made of characters."></canvas>
+          <p class="drop-here" aria-hidden="true">[ Drop the picture ]</p>
+        </div>
+        <div class="stage-actions">
+          <button class="button primary" type="button" id="open">Open a picture</button>
+          <button class="button" type="button" id="save-png">Save PNG</button>
+          <button class="button" type="button" id="copy-text">Copy text</button>
+        </div>
+        <p class="hint">Drop a picture anywhere on this page, or paste one. <span id="said" role="status"></span></p>
+        <input type="file" id="file" accept="image/*" hidden>
+      </div>
+
+      <form class="controls" id="controls" autocomplete="off">
+        <fieldset>
+          <legend class="tag">01 // Source</legend>
+          <div class="chips" data-key="effect" role="group" aria-label="What to draw">
+            <button type="button" data-value="0" id="picture-chip" hidden>Your picture</button>
+            <button type="button" data-value="1">Plasma</button>
+            <button type="button" data-value="2">Rings</button>
+            <button type="button" data-value="3">Tunnel</button>
+            <button type="button" data-value="4">Blobs</button>
+            <button type="button" data-value="5">Stars</button>
+            <button type="button" data-value="6">Rain</button>
+          </div>
+          <div class="row picture-tools" id="picture-tools" hidden>
+            <button type="button" class="tool" id="turn">Turn</button>
+            <button type="button" class="tool" id="mirror">Mirror</button>
+          </div>
+          <label class="slider"><span>Columns</span><input type="range" id="columns" min="16" max="240" step="1" value="100"><output for="columns">100</output></label>
+        </fieldset>
+
+        <fieldset>
+          <legend class="tag">02 // Looks</legend>
+          <div class="chips looks" id="looks" role="group" aria-label="Ready-made looks"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend class="tag">03 // Style</legend>
+          <div class="chips" data-key="style" role="group" aria-label="How pixels become characters">
+            <button type="button" data-value="0">Text</button>
+            <button type="button" data-value="1">Half blocks</button>
+            <button type="button" data-value="2">Quadrants</button>
+            <button type="button" data-value="3">Sextants</button>
+            <button type="button" data-value="4">Braille</button>
+            <button type="button" data-value="5">Dots</button>
+          </div>
+          <div class="only" data-when="style=0">
+            <p class="sub">Characters, lightest first</p>
+            <div class="chips" data-key="ramp" role="group" aria-label="Which characters">
+              <button type="button" data-value="0">ASCII</button>
+              <button type="button" data-value="1">Shades</button>
+              <button type="button" data-value="2">Detailed</button>
+              <button type="button" data-value="3">Bars</button>
+              <button type="button" data-value="4">Rounds</button>
+              <button type="button" data-value="5">Binary</button>
+              <button type="button" data-value="6">Your own</button>
+            </div>
+            <label class="text only" data-when="ramp=6"><span>Your characters</span><input type="text" id="own" value=" .,:;oO8@" maxlength="256" spellcheck="false" aria-describedby="own-note"></label>
+            <p class="sub only" data-when="ramp=6" id="own-note">At least two, starting with the one for the darkest parts (often a space).</p>
+          </div>
+          <label class="slider only" data-when="style=5"><span>Dot level</span><input type="range" id="threshold" min="1" max="255" step="1" value="128"><output for="threshold">128</output></label>
+        </fieldset>
+
+        <fieldset>
+          <legend class="tag">04 // Colour</legend>
+          <div class="chips" data-key="depth" role="group" aria-label="How many colours">
+            <button type="button" data-value="0">24-bit</button>
+            <button type="button" data-value="1">256</button>
+            <button type="button" data-value="2">16</button>
+            <button type="button" data-value="3">None</button>
+          </div>
+          <p class="sub">Ink</p>
+          <div class="chips inks" data-key="tint" role="group" aria-label="Ink">
+            <button type="button" data-value="0">Its own</button>
+            <button type="button" data-value="1" style="--ink:#33ff66">Green</button>
+            <button type="button" data-value="2" style="--ink:#ffb000">Amber</button>
+            <button type="button" data-value="3" style="--ink:#5fd7ff">Cyan</button>
+            <button type="button" data-value="4" style="--ink:#ff005f">Pink</button>
+            <button type="button" data-value="5" style="--ink:#e4e4e4">White</button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class="tag">05 // Tone</legend>
+          <label class="slider"><span>Brightness</span><input type="range" id="brightness" min="-100" max="100" step="1" value="0"><output for="brightness">0</output></label>
+          <label class="slider"><span>Contrast</span><input type="range" id="contrast" min="-100" max="100" step="1" value="0"><output for="contrast">0</output></label>
+          <label class="slider"><span>Colour</span><input type="range" id="saturation" min="0" max="200" step="1" value="100"><output for="saturation">100</output></label>
+          <label class="slider"><span>Dither</span><input type="range" id="dither" min="0" max="255" step="1" value="0"><output for="dither">0</output></label>
+          <div class="chips switches">
+            <button type="button" data-switch="invert" aria-pressed="false">Invert</button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class="tag">06 // Signal</legend>
+          <div class="chips switches">
+            <button type="button" data-switch="scanlines" aria-pressed="false">Scan lines</button>
+            <button type="button" data-switch="tear" aria-pressed="false">Tearing</button>
+            <button type="button" data-switch="split" aria-pressed="false">Colour split</button>
+            <button type="button" data-switch="playing" aria-pressed="true">Motion</button>
+          </div>
+          <p class="sub">Saved picture</p>
+          <div class="chips" data-key="cell" role="group" aria-label="The size of a character in the saved picture">
+            <button type="button" data-value="12">6 × 12 px a character</button>
+            <button type="button" data-value="24">12 × 24 px</button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class="tag">07 // Save</legend>
+          <div class="saves">
+            <button class="button" type="button" id="save-png-2">PNG picture</button>
+            <button class="button" type="button" id="save-txt">Plain text</button>
+            <button class="button" type="button" id="save-ans">ANSI text</button>
+            <button class="button" type="button" id="save-html">Web page</button>
+            <button class="button" type="button" id="copy-text-2">Copy text</button>
+            <button class="button quiet" type="button" id="reset">Start over</button>
+          </div>
+          <p class="sub">ANSI text shows in colour in a terminal: <code>cat trend-ascii.ans</code> on Linux and macOS, <code>type trend-ascii.ans</code> in Windows Terminal.</p>
+        </fieldset>
+      </form>
+    </section>
+
+    <section class="how" id="how">
+      <div class="copy">
+        <span class="tag">How it works</span>
+        <h2>Five calls to a library</h2>
+        <p>The studio is a few hundred lines of Rust on top of <a href="index.html">TRend</a>, built for WebAssembly. It scales your picture to the grid a style needs, lets one of TRend's encoders pick a character and two colours for every cell, shows the cells as a terminal with that many colours would, and paints them back into the picture you see. The text you save is the same cells, written out as lines.</p>
+      </div>
+      <!-- snippet:studio-pipeline site/demo/src/studio.rs -->
+      <ul class="facts">
+        <li>Runs on your device</li>
+        <li>Nothing is uploaded</li>
+        <li>No account, no watermark</li>
+        <li>Open source, Apache 2.0</li>
+      </ul>
+      <div class="actions">
+        <a class="button primary" href="index.html#start">Use TRend in your program</a>
+        <a class="button" href="https://github.com/Toast-Knight/TRend/blob/main/site/demo/src/studio.rs">Read the studio's source</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p class="sign">Toast <span>//</span> Knight</p>
+    <p>TRend is open source under the Apache License 2.0. <a href="https://github.com/Toast-Knight/TRend">github.com/Toast-Knight/TRend</a></p>
+    <p class="small">What you make here is yours. The studio adds no mark and keeps no copy.</p>
+  </footer>
+  <script src="studio.js" defer></script>
+</body>
+</html>

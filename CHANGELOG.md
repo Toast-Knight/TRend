@@ -4,6 +4,17 @@ All notable changes to TRend are documented here.
 
 ## Unreleased
 
+### Website
+
+- **ASCII Studio.** A [page of its own](https://toast-knight.github.io/TRend/studio.html) on the site that
+  turns a picture into characters, half blocks, quadrants, sextants, Braille or one-colour dots,
+  at 24-bit, 256, 16 or no colours, in the picture's own colours or one ink. It has twelve
+  ready-made looks, six sets of characters and room for your own, tone controls, scan lines,
+  tearing and a colour split, six moving patterns to try it on, and saves a PNG, plain text,
+  ANSI text or a web page. It is the library's own `paint_cells`, `shown_cells`, `plain_text`
+  and `ansi_text` behind a page of controls, and the picture never leaves the browser.
+- The home page has a section for it, with a live window onto it.
+
 ## 0.1.2 - 2026-12-12
 
 A frame can now leave the terminal: as a picture, or as text a file can hold. Everything here

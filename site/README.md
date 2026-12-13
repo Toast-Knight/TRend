@@ -14,12 +14,20 @@ changes it or the crates it uses.
   crate holds a `Host` per canvas (a surface, the interface
   kit's state and a scene) and the few functions the page calls. Every demo also runs natively
   in its tests (`cargo test -p trend-site`).
+- [`demo/src/studio.rs`](demo/src/studio.rs) is the ASCII Studio's engine, in the same module:
+  a picture (or a moving pattern) scaled to the grid a style reads, encoded into cells, shown
+  as a terminal of some colour depth would show it, and painted back into pixels with
+  `trend_text::paint_cells`. `plain_text` and `ansi_text` give the same cells as text. The
+  page hands it pixels and settings as numbers and gets pixels and text back.
+- [`web/studio.html`](web/studio.html), `studio.css` and `studio.js` are the studio's page: the
+  controls, opening and dropping pictures (the browser decodes them), and saving PNG, plain
+  text, ANSI text and a web page. Nothing is sent anywhere; the picture stays in the tab.
 - [`web/`](web/) is the page: `index.html`, `site.css`, and `site.js`, which loads the module and
   draws its cells. Block, quadrant, sextant, braille and box-drawing characters are drawn as
   shapes so they line up in any font. [`web/fonts/`](web/fonts/) holds the page's two fonts,
   both under the SIL Open Font License.
-- [`build.py`](build.py) puts it together. The code on the page is real: each
-  `<!-- snippet:NAME PATH -->` in `index.html` becomes the lines of PATH between
+- [`build.py`](build.py) puts it together. The code on the pages is real: each
+  `<!-- snippet:NAME PATH -->` in a page becomes the lines of PATH between
   `// [snippet:NAME]` and `// [/snippet]`.
 
 To build and look at it locally:
@@ -31,5 +39,6 @@ python3 site/build.py --wasm target/wasm32-unknown-unknown/release/trend_site.wa
 python3 -m http.server --directory site/dist 8000
 ```
 
-Then open <http://localhost:8000>. The page needs to be served, not opened as a file, because
-it fetches the WebAssembly module.
+Then open <http://localhost:8000>, and <http://localhost:8000/studio.html> for the studio.
+The pages need to be served, not opened as a file, because
+they fetch the WebAssembly module.

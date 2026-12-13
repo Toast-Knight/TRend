@@ -1,0 +1,142 @@
+/* The ASCII studio: the same terminal after dark as the rest of the site, with a bench of
+   controls beside the picture. Everything here is on top of site.css. */
+
+.studio-page main { width: min(1500px, 100% - 4rem); }
+.studio-page .top nav a[aria-current] { color: #fff; }
+.studio-page .top nav a[aria-current]::before { content: "> "; color: var(--cyan); }
+
+.studio-intro { padding: clamp(1rem, 2.4vw, 2rem) 0 clamp(1.1rem, 2.4vw, 1.8rem); max-width: 980px; }
+.studio-intro h1 {
+  font: 400 clamp(3rem, 7vw, 5rem)/0.9 var(--term); margin: 0 0 0.7rem;
+  text-transform: uppercase; letter-spacing: 0.05em;
+  background: linear-gradient(90deg, var(--orange), var(--yellow)); -webkit-background-clip: text; background-clip: text;
+  color: transparent;
+}
+.studio-intro h1.glitch::before, .studio-intro h1.glitch::after { -webkit-text-fill-color: currentColor; }
+.studio-intro .lead { margin-bottom: 0.4rem; }
+.studio-intro .note { margin-bottom: 0; }
+
+/* The bench: the picture on the left, held in view, and the controls beside it. */
+.bench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: clamp(1.4rem, 3vw, 2.6rem); align-items: start; }
+.stage { position: sticky; top: 64px; min-width: 0; }
+
+.hud {
+  margin: 0 0 0.5rem; font: 0.82rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hud .dot { color: var(--magenta); animation: blink 1.6s steps(1) infinite; }
+.still .hud .dot { color: var(--dim); animation: none; }
+
+/* The picture, with brackets at its corners. */
+.screen {
+  position: relative; display: grid; place-items: center; min-height: 180px; padding: 10px;
+  background:
+    linear-gradient(var(--line-bright), var(--line-bright)) left top / 18px 1px no-repeat,
+    linear-gradient(var(--line-bright), var(--line-bright)) left top / 1px 18px no-repeat,
+    linear-gradient(var(--line-bright), var(--line-bright)) right top / 18px 1px no-repeat,
+    linear-gradient(var(--line-bright), var(--line-bright)) right top / 1px 18px no-repeat,
+    linear-gradient(var(--line-bright), var(--line-bright)) left bottom / 18px 1px no-repeat,
+    linear-gradient(var(--line-bright), var(--line-bright)) left bottom / 1px 18px no-repeat,
+    linear-gradient(var(--line-bright), var(--line-bright)) right bottom / 18px 1px no-repeat,
+    linear-gradient(var(--line-bright), var(--line-bright)) right bottom / 1px 18px no-repeat,
+    #000;
+}
+.screen canvas { display: block; background: #000; image-rendering: pixelated; cursor: pointer; }
+.screen canvas.shrunk { image-rendering: auto; }
+.drop-here {
+  position: absolute; inset: 0; margin: 0; display: none; place-items: center;
+  font: 2.2rem var(--term); letter-spacing: 0.16em; text-transform: uppercase; color: var(--cyan);
+  background: rgba(0, 0, 0, 0.82); outline: 1px dashed var(--cyan); outline-offset: -6px; pointer-events: none;
+}
+.dropping .drop-here { display: grid; }
+
+.stage-actions { display: flex; flex-wrap: wrap; gap: 0.2rem 2rem; margin-top: 0.9rem; }
+.studio-page button.button { border: 0; cursor: pointer; padding: 0.3rem 0; }
+.studio-page .stage-actions .button, .studio-page .saves .button { font-size: 1.5rem; }
+.studio-page button.button:focus-visible, .chips button:focus-visible, .tool:focus-visible {
+  outline: 1px solid var(--cyan); outline-offset: 3px;
+}
+.button.quiet { color: var(--muted); }
+.hint { margin: 0.5rem 0 0; font: 0.82rem var(--mono); letter-spacing: 0.06em; color: var(--dim); }
+.hint #said { color: var(--cyan); }
+.hint #said.bad { color: var(--magenta); }
+
+/* The controls: groups under their tags, nothing boxed in. */
+.controls { min-width: 0; }
+.controls fieldset { border: 0; margin: 0 0 1.7rem; padding: 0; min-width: 0; }
+.controls legend { padding: 0; margin-bottom: 0.7rem; color: var(--cyan); }
+.controls .sub { margin: 0.9rem 0 0.45rem; font: 0.78rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+.controls .sub code { text-transform: none; letter-spacing: 0; color: var(--muted); }
+.controls fieldset > .sub:last-child { text-transform: none; letter-spacing: 0.02em; line-height: 1.5; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 0.45rem 0.5rem; }
+.chips button, .tool {
+  font: 0.86rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
+  color: var(--muted); background: #0a0a0a; border: 1px solid var(--line); padding: 0.34rem 0.6rem; min-height: 2rem;
+  /* A corner cut off, like the rest of the site's edges. */
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+}
+.chips button:hover, .tool:hover { color: #fff; border-color: var(--line-bright); }
+.chips button[aria-pressed="true"] { color: #000; background: var(--cyan); border-color: var(--cyan); }
+.chips.switches button::before { content: "[ ] "; color: var(--dim); }
+.chips.switches button[aria-pressed="true"] { color: var(--cyan); background: #0a0a0a; border-color: var(--cyan); }
+.chips.switches button[aria-pressed="true"]::before { content: "[x] "; color: var(--magenta); }
+.chips.inks button[style]::before { content: "■ "; color: var(--ink); }
+.chips.inks button[aria-pressed="true"]::before { color: #000; }
+.chips.looks button[aria-pressed="true"] { background: var(--magenta); border-color: var(--magenta); color: #fff; }
+.row { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
+.tool::before { content: "> "; color: var(--dim); }
+
+.slider {
+  display: grid; grid-template-columns: 6.6rem minmax(0, 1fr) 2.6rem; gap: 0.7rem; align-items: center; margin-top: 0.7rem;
+  font: 0.82rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.slider output { text-align: right; color: #fff; }
+.slider input[type="range"] {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 1.6rem; margin: 0; background: transparent; cursor: pointer;
+}
+.slider input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--line-bright); }
+.slider input[type="range"]::-moz-range-track { height: 2px; background: var(--line-bright); }
+.slider input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 9px; height: 18px; margin-top: -8px; background: var(--cyan); border: 0;
+}
+.slider input[type="range"]::-moz-range-thumb { width: 9px; height: 18px; background: var(--cyan); border: 0; }
+.slider input[type="range"]:focus-visible { outline: 1px solid var(--cyan); outline-offset: 2px; }
+
+.text { display: block; margin-top: 0.8rem; font: 0.82rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.text input {
+  display: block; width: 100%; margin-top: 0.35rem; padding: 0.4rem 0.55rem;
+  font: 1.15rem var(--mono); color: #fff; background: #0a0a0a; border: 1px solid var(--line-bright);
+}
+.text input:focus { outline: 0; border-color: var(--cyan); }
+
+.saves { display: grid; grid-template-columns: 1fr 1fr; gap: 0.1rem 1rem; justify-items: start; }
+[hidden] { display: none !important; }
+
+/* Under the bench. */
+.how { margin: clamp(3.5rem, 8vw, 6rem) 0 2rem; max-width: 940px; }
+.how .copy p { color: #b4b4b4; }
+.how .facts { justify-content: flex-start; margin: 1.6rem 0; }
+.how .actions { justify-content: flex-start; }
+.studio-page footer { padding-top: 3rem; }
+
+/* A narrow screen: the picture stays at the top while the controls scroll under it. */
+@media (max-width: 980px) {
+  .studio-page main { width: min(1500px, 100% - 2rem); }
+  .bench { grid-template-columns: minmax(0, 1fr); }
+  .stage { top: var(--top-height, 56px); z-index: 10; background: #000; padding-bottom: 0.6rem; margin-inline: -1rem; padding-inline: 1rem; }
+  .stage::after {
+    content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 20px; pointer-events: none;
+    background: linear-gradient(#000, rgba(0, 0, 0, 0));
+  }
+  .stage .hint, .stage #copy-text { display: none; }
+  .studio-page .stage-actions { gap: 0 1.4rem; margin-top: 0.5rem; }
+  .studio-page .stage-actions .button { font-size: 1.3rem; }
+  .screen { min-height: 120px; padding: 6px; }
+}
+@media (max-width: 640px) {
+  .studio-page .top { padding-block: 0.55rem; }
+  /* The way home stays in the bar; the links down this page do not. */
+  .studio-page .top nav a[href="index.html"] { display: inline; }
+  .slider { grid-template-columns: 5.6rem minmax(0, 1fr) 2.2rem; }
+}

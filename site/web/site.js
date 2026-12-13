@@ -439,6 +439,51 @@ class Terminal {
   }
 }
 
+// A window onto the ASCII studio in its section: the studio's own engine, in the same module,
+// showing its moving patterns one look after another while the section is on screen.
+const PEEKS = [
+  // [pattern, style, characters, ink, scan lines]
+  [1, 0, 2, 0, 0],
+  [2, 5, 0, 1, 1],
+  [3, 3, 0, 0, 0],
+  [6, 0, 0, 0, 0],
+  [4, 4, 0, 0, 0],
+  [5, 0, 1, 2, 1],
+];
+function peek(studio) {
+  const canvas = document.querySelector('canvas.studio-peek');
+  if (!canvas || !studio.studio_render) return;
+  const context = canvas.getContext('2d');
+  let seen = false;
+  let look = -1;
+  let last = 0;
+  new IntersectionObserver((entries) => { seen = entries[0].isIntersecting; }).observe(canvas);
+  function draw(now) {
+    if (!STILL) {
+      requestAnimationFrame(draw);
+      if (!seen || document.hidden || now - last < 50) return;
+    }
+    last = now;
+    const next = Math.floor(now / 5000) % PEEKS.length;
+    if (next !== look) {
+      look = next;
+      const [pattern, style, characters, ink, lines] = PEEKS[look];
+      // Setting numbers as in `Settings::set`: columns, style, characters, ink, scan lines, pattern.
+      for (const [key, value] of [[0, 100], [1, style], [9, characters], [10, ink], [12, lines], [15, pattern]]) {
+        studio.studio_set(key, value);
+      }
+    }
+    if (!studio.studio_render(now / 1000)) return;
+    const width = studio.studio_made(0);
+    const height = studio.studio_made(1);
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+    const pixels = new Uint8ClampedArray(studio.memory.buffer, studio.studio_pixels(), width * height * 4);
+    context.putImageData(new ImageData(pixels, width, height), 0, 0);
+  }
+  // With less motion asked for, one still picture.
+  if (STILL) draw(0); else requestAnimationFrame(draw);
+}
+
 async function start() {
   const canvases = [...document.querySelectorAll('canvas.term')];
   if (!canvases.length) return;
@@ -455,6 +500,7 @@ async function start() {
     return;
   }
   document.documentElement.classList.add('live-page');
+  peek(module.instance.exports);
   const terminals = canvases.map((canvas) => new Terminal(module, canvas));
   TERMINALS.push(...terminals);
   // Consoles boot the first time they are scrolled to, and let go when the page is clicked

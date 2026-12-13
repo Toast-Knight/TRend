@@ -16,6 +16,7 @@ use trend_term::{Event, Key, KeyState, Modifiers, MouseAction, MouseButton};
 use trend_ui::{Motions, Theme, UiState};
 
 pub mod scenes;
+pub mod studio;
 
 pub use scenes::{Scene, SceneKind};
 

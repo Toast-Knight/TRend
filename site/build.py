@@ -2,10 +2,11 @@
 
     python3 site/build.py --wasm target/wasm32-unknown-unknown/release/trend_site.wasm --out site/dist
 
-The page's code blocks are real code: a `<!-- snippet:NAME PATH -->` comment in
-`web/index.html` becomes the lines of PATH between `// [snippet:NAME]` and `// [/snippet]`, and
-`<!-- file:PATH -->` becomes the whole file, both with a link to them on GitHub. A missing
-file or snippet stops the build, so the page cannot show code that is no longer there.
+The pages' code blocks are real code: a `<!-- snippet:NAME PATH -->` comment in a page
+(`web/index.html`, `web/studio.html`) becomes the lines of PATH between `// [snippet:NAME]`
+and `// [/snippet]`, and `<!-- file:PATH -->` becomes the whole file, both with a link to them
+on GitHub. A missing file or snippet stops the build, so a page cannot show code that is no
+longer there.
 Standard library only.
 """
 
@@ -107,6 +108,12 @@ def whole_file(path: str) -> str:
     return code_block(code, path, 1, count, "A whole program")
 
 
+# The pages, and the files they load that are named with a tag of their contents.
+PAGES = ("index.html", "studio.html")
+STYLES = ("site.css", "studio.css")
+SCRIPTS = ("site.js", "studio.js")
+
+
 def tag(path: Path) -> str:
     """The first eight hex digits of a file's SHA-256."""
     return hashlib.sha256(path.read_bytes()).hexdigest()[:8]
@@ -122,33 +129,40 @@ def main() -> None:
         shutil.rmtree(out)
     shutil.copytree(WEB, out)
     shutil.copy(arguments.wasm, out / "trend_site.wasm")
-    page = (WEB / "index.html").read_text(encoding="utf-8")
-    page = re.sub(
-        r"<!-- snippet:(\S+) (\S+) -->",
-        lambda match: snippet(match.group(1), match.group(2)),
-        page,
-    )
-    page = re.sub(r"<!-- file:(\S+) -->", lambda match: whole_file(match.group(1)), page)
     size = arguments.wasm.stat().st_size
-    page = page.replace(
-        "<span data-wasm-size>WebAssembly module</span>",
-        f"<span data-wasm-size>{size / 1024:.0f} KB WebAssembly module</span>",
-    )
-    # Cargo.toml blocks in the page are highlighted too.
-    page = re.sub(
-        r"(<span>Cargo\.toml</span>.*?<pre><code>)(.*?)(</code></pre>)",
-        lambda match: match.group(1) + highlight(html.unescape(match.group(2)), toml=True) + match.group(3),
-        page,
-        flags=re.DOTALL,
-    )
-    # Each file the page loads is named with a tag of its contents (`site.css?v=1a2b3c4d`), so a
+    pages = {}
+    for name in PAGES:
+        page = (WEB / name).read_text(encoding="utf-8")
+        page = re.sub(
+            r"<!-- snippet:(\S+) (\S+) -->",
+            lambda match: snippet(match.group(1), match.group(2)),
+            page,
+        )
+        page = re.sub(r"<!-- file:(\S+) -->", lambda match: whole_file(match.group(1)), page)
+        page = page.replace(
+            "<span data-wasm-size>WebAssembly module</span>",
+            f"<span data-wasm-size>{size / 1024:.0f} KB WebAssembly module</span>",
+        )
+        # Cargo.toml blocks in the page are highlighted too.
+        page = re.sub(
+            r"(<span>Cargo\.toml</span>.*?<pre><code>)(.*?)(</code></pre>)",
+            lambda match: match.group(1) + highlight(html.unescape(match.group(2)), toml=True) + match.group(3),
+            page,
+            flags=re.DOTALL,
+        )
+        pages[name] = page
+    # Each file a page loads is named with a tag of its contents (`site.css?v=1a2b3c4d`), so a
     # browser holding an older copy fetches the new one rather than mixing old and new.
-    script = (out / "site.js").read_text(encoding="utf-8")
-    script = script.replace("'trend_site.wasm'", f"'trend_site.wasm?v={tag(out / 'trend_site.wasm')}'")
-    (out / "site.js").write_text(script, encoding="utf-8")
-    for name in ("site.css", "site.js"):
-        page = page.replace(f'"{name}"', f'"{name}?v={tag(out / name)}"')
-    (out / "index.html").write_text(page, encoding="utf-8")
+    wasm = f"'trend_site.wasm?v={tag(out / 'trend_site.wasm')}'"
+    for name in SCRIPTS:
+        script = (out / name).read_text(encoding="utf-8")
+        if "'trend_site.wasm'" not in script:
+            sys.exit(f"{name} does not load 'trend_site.wasm'")
+        (out / name).write_text(script.replace("'trend_site.wasm'", wasm), encoding="utf-8")
+    for name, page in pages.items():
+        for linked in STYLES + SCRIPTS:
+            page = page.replace(f'"{linked}"', f'"{linked}?v={tag(out / linked)}"')
+        (out / name).write_text(page, encoding="utf-8")
     # GitHub Pages: serve the files as they are.
     (out / ".nojekyll").write_text("", encoding="utf-8")
     print(f"site built in {out} ({size / 1024:.0f} KB of WebAssembly)")
