@@ -4,12 +4,28 @@ on:
   push:
     tags:
       - "v*.*.*"
+  # Rebuilds the packages for a tag that already exists, using this workflow as it stands on the
+  # branch it is started from. The tag is never moved: the source comes from the tag itself.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to package, such as v1.0.0
+        required: true
+        type: string
+      publish:
+        description: Publish the GitHub release (off builds and checks the packages only)
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -21,6 +37,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
@@ -30,7 +48,7 @@ jobs:
 
       - name: Validate tag and workspace versions
         shell: pwsh
-        run: ./scripts/validate-release.ps1
+        run: ./scripts/validate-release.ps1 -Tag $env:RELEASE_TAG
 
       - name: Validate repository structure
         shell: pwsh
@@ -45,7 +63,7 @@ jobs:
       - name: Export version
         id: version
         shell: pwsh
-        run: '"version=$($env:GITHUB_REF_NAME.Substring(1))" >> $env:GITHUB_OUTPUT'
+        run: '"version=$($env:RELEASE_TAG.Substring(1))" >> $env:GITHUB_OUTPUT'
 
   windows:
     name: Package Windows x64
@@ -54,6 +72,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
@@ -61,7 +81,10 @@ jobs:
           toolchain: stable
 
       - name: Build and validate package
-        run: cmd.exe /d /c scripts\build-windows.bat
+        # Run from cmd, not pwsh: PowerShell 7 rewrites PSModulePath for its children, and the
+        # Windows PowerShell 5.1 that packages the build then cannot load Get-FileHash.
+        shell: cmd
+        run: scripts\build-windows.bat
 
       - name: Create archive
         shell: pwsh
@@ -86,6 +109,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
@@ -97,7 +122,7 @@ jobs:
 
       - name: Build and validate package
         run: |
-          ./scripts/build-linux.sh
+          bash ./scripts/build-linux.sh
           pwsh ./scripts/validate-package.ps1 -Platform linux
 
       - name: Create deterministic archive
@@ -123,6 +148,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
@@ -131,9 +158,15 @@ jobs:
           targets: aarch64-linux-android
 
       - name: Build Android ARM64
-        env:
-          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: ${{ env.ANDROID_NDK_HOME }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang
-        run: cargo build --workspace --all-features --release --target aarch64-linux-android
+        # ANDROID_NDK_HOME comes from the runner image, so it is only visible to the shell, not
+        # to the env context.
+        run: |
+          ndk_bin="${ANDROID_NDK_HOME:?ANDROID_NDK_HOME is not set}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -x "$ndk_bin/aarch64-linux-android21-clang"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ndk_bin/aarch64-linux-android21-clang"
+          export CC_aarch64_linux_android="$ndk_bin/aarch64-linux-android21-clang"
+          export AR_aarch64_linux_android="$ndk_bin/llvm-ar"
+          cargo build --workspace --all-features --release --target aarch64-linux-android
 
       - name: Build and validate package
         shell: pwsh
@@ -158,6 +191,7 @@ jobs:
   publish:
     name: Publish GitHub release
     needs: [validate, windows, linux, android]
+    if: github.event_name == 'push' || inputs.publish
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -178,7 +212,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.validate.outputs.version }}
         run: >-
-          gh release create "$GITHUB_REF_NAME" release/*
+          gh release create "$RELEASE_TAG" release/*
           --verify-tag
           --title "TRend $VERSION"
           --generate-notes
