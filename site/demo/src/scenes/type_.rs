@@ -43,10 +43,11 @@ impl Type {
         Self {
             text: TextState::new("Hello, terminal"),
             fonts,
-            font: 1,
-            fill: 0,
+            // It opens in Karma Future, in rainbow colours, waving, drawn in Braille dots.
+            font: 2,
+            fill: 1,
             effect: 0,
-            encoder: 0,
+            encoder: 3,
             mask: None,
             size: 0.0,
         }
