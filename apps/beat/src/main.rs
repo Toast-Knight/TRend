@@ -10,7 +10,6 @@
 use std::error::Error;
 use std::path::PathBuf;
 
-use trend::Sextant;
 use trend_beat::app::{Beat, usual_folder};
 use trend_beat::music;
 use trend_beat::player::Player;
@@ -113,7 +112,10 @@ fn run() -> Result<(), Box<dyn Error>> {
     App::new()
         .title("TRend Beat")
         .theme(beat.theme())
-        .encoder(Sextant)
+        .encoder(trend_gpu::Switchable::new(
+            trend_gpu::GpuEncoding::Sextant,
+            beat.gpu.clone(),
+        ))
         .frames_per_second(60)
         .run(|ui| beat.frame(ui))?;
     Ok(())

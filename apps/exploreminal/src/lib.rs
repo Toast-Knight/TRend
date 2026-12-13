@@ -5,6 +5,7 @@ pub mod archives;
 pub mod bigtext;
 pub mod commands;
 pub mod filesystem;
+pub mod gpu;
 pub mod icons;
 pub mod iconset;
 pub mod imaging;

@@ -2,10 +2,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use trend::{
-    Braille, CellEncoder, Density, DensityRamp, HalfBlock, OutputOptions, Quadrant, SamplingFilter,
-    Sextant, TerminalColorMode,
-};
+use trend::{CellEncoder, Density, DensityRamp, OutputOptions, SamplingFilter, TerminalColorMode};
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum CardSize {
@@ -277,14 +274,25 @@ impl CellStyle {
         Self::ALL[(index + direction.signum()).rem_euclid(count) as usize]
     }
 
-    /// The TRend encoder for this style.
+    /// The TRend encoder for this style, on the CPU or the graphics card as the Drawing
+    /// setting says (see [`crate::gpu`]).
     pub fn encoder(self) -> Box<dyn CellEncoder + Send + Sync> {
+        Box::new(trend_gpu::Switchable::new(
+            self.gpu_encoding(),
+            crate::gpu::switch(),
+        ))
+    }
+
+    /// The same encoder as the graphics card runs it.
+    pub const fn gpu_encoding(self) -> trend_gpu::GpuEncoding {
         match self {
-            Self::HalfBlock => Box::new(HalfBlock),
-            Self::Quadrant => Box::new(Quadrant),
-            Self::Sextant => Box::new(Sextant),
-            Self::Braille => Box::new(Braille),
-            Self::Density => Box::new(Density::new(DensityRamp::Shades, true)),
+            Self::HalfBlock => trend_gpu::GpuEncoding::HalfBlock,
+            Self::Quadrant => trend_gpu::GpuEncoding::Quadrant,
+            Self::Sextant => trend_gpu::GpuEncoding::Sextant,
+            Self::Braille => trend_gpu::GpuEncoding::Braille,
+            Self::Density => {
+                trend_gpu::GpuEncoding::Density(Density::new(DensityRamp::Shades, true))
+            }
         }
     }
 }
@@ -335,6 +343,8 @@ pub struct ExplorerSettings {
     pub start_music: bool,
     /// Shows the developer section of the settings, and the pixel view in the media viewer.
     pub developer: bool,
+    /// Turns pictures into cells on the graphics card rather than the CPU.
+    pub gpu: bool,
 }
 
 impl Default for ExplorerSettings {
@@ -355,6 +365,7 @@ impl Default for ExplorerSettings {
             skin: crate::skin::Skin::Dark,
             start_music: true,
             developer: false,
+            gpu: false,
         }
     }
 }
@@ -439,6 +450,8 @@ impl ExplorerSettings {
                 ("start_music", "false") => settings.start_music = false,
                 ("developer", "true") => settings.developer = true,
                 ("developer", "false") => settings.developer = false,
+                ("gpu", "true") => settings.gpu = true,
+                ("gpu", "false") => settings.gpu = false,
                 ("skin", value) => {
                     if let Some(skin) = crate::skin::Skin::from_key(value) {
                         settings.skin = skin;
@@ -465,7 +478,7 @@ impl ExplorerSettings {
         fs::write(
             path,
             format!(
-                "version=1\nthumbnails={}\ncard_size={}\ncards_per_row={}\nrows_on_screen={}\nsampling={}\ncolor_fidelity={}\ndithering={}\ncell_style={}\ncompact_colors={}\nsynchronized_updates={}\nscaled_text={}\nmotion={}\nskin={}\nstart_music={}\ndeveloper={}\n",
+                "version=1\nthumbnails={}\ncard_size={}\ncards_per_row={}\nrows_on_screen={}\nsampling={}\ncolor_fidelity={}\ndithering={}\ncell_style={}\ncompact_colors={}\nsynchronized_updates={}\nscaled_text={}\nmotion={}\nskin={}\nstart_music={}\ndeveloper={}\ngpu={}\n",
                 self.thumbnails,
                 match self.card_size {
                     CardSize::Compact => "compact",
@@ -497,6 +510,7 @@ impl ExplorerSettings {
                 self.skin.key(),
                 self.start_music,
                 self.developer,
+                self.gpu,
             ),
         )
     }
@@ -518,7 +532,7 @@ pub fn config_directory() -> Option<PathBuf> {
         .map(|directory| directory.join("ExploreMinal-TRend"))
 }
 
-pub const SETTINGS_ROWS: usize = 16;
+pub const SETTINGS_ROWS: usize = 17;
 
 /// Settings panel row names, in row order.
 pub const SETTING_LABELS: [&str; SETTINGS_ROWS] = [
@@ -538,6 +552,7 @@ pub const SETTING_LABELS: [&str; SETTINGS_ROWS] = [
     "Theme",
     "Start music",
     "Developer options",
+    "Drawing",
 ];
 
 /// One-line help for each settings row, shown for the selected row.
@@ -558,13 +573,14 @@ pub const SETTING_DESCRIPTIONS: [&str; SETTINGS_ROWS] = [
     "The whole look: the dark one, Windows 98 (grey bevels, navy title bars), Frutiger Aero (glossy sky blue) or TRend (black and grey with cyan and pink, after the website).",
     "Music as ExploreMinal starts: the module in its music folder, from 9 seconds, fading out from 25.",
     "Adds the Developer section, and the pixel view: P in the media viewer opens a larger copy of the picture in your browser.",
+    "What turns pictures into cells: the CPU, or the graphics card. The cells are the same; the card can be quicker on large windows. With no card, the CPU draws.",
 ];
 
 /// Settings sections: a title and the rows it holds, in the order they are shown.
 pub const SETTING_GROUPS: [(&str, &[usize]); 5] = [
     ("Look", &[13, 12, 0, 11]),
     ("Folders", &[1, 2, 3, 4]),
-    ("Pictures", &[8, 6]),
+    ("Pictures", &[8, 6, 16]),
     ("System", &[14, 15]),
     ("Developer", &[5, 7, 9, 10]),
 ];
@@ -733,6 +749,7 @@ mod tests {
             skin: crate::skin::Skin::Aero,
             start_music: false,
             developer: true,
+            gpu: true,
         };
         expected.save_to(&path).unwrap();
         assert_eq!(ExplorerSettings::load_from(&path).unwrap(), expected);

@@ -142,7 +142,9 @@ impl CellImager {
     ) -> Result<(), RenderError> {
         let image = job.image();
         let threads = self.threads;
+        // On the graphics card a frame is one trip, not one per band of rows.
         let parallel = threads > 1
+            && !crate::gpu::enabled()
             && usize::from(job.viewport.width) * usize::from(job.viewport.height) >= 2_000;
         let surface = self.surface_for(job.style, job.viewport)?;
         if job.dither_strength == 0 {

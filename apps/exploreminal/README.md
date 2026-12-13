@@ -83,7 +83,7 @@ with the screen.
 | --- | --- |
 | Look | Theme, motion, grid or list, scaled text |
 | Folders | Thumbnails on or off, card size, cards per row, rows on screen |
-| Pictures | The cell encoder (half block, quadrant, sextant, Braille or density) and colour depth |
+| Pictures | The cell encoder (half block, quadrant, sextant, Braille or density), colour depth, and Drawing: whether pictures become cells on the CPU or the graphics card (the same cells either way; with no card, the CPU draws) |
 | System | Start music, developer options |
 | Developer | Only with developer options on: Fast, Balanced or Quality scaling, dithering, compact colours (fewer bytes in 256 and 16 colours) and synchronized updates (whole frames, no tearing). Developer options also turn on the pixel view. |
 

@@ -21,6 +21,8 @@ trend-ui = { path = "../../adapters/ui" }
 exploreminal-plugin = { path = "plugins/api" }
 trend-media = { path = "../../adapters/media", features = ["webp"] }
 trend-video = { path = "../../adapters/video" }
+# Drawing on the graphics card, when the Drawing setting asks for it.
+trend-gpu = { path = "../../adapters/gpu" }
 
 # The start-up music's sound output. Not built for Android.
 [target.'cfg(not(target_os = "android"))'.dependencies]

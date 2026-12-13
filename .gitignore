@@ -2,6 +2,8 @@
 /target/
 /adapters/audio/target/
 /adapters/audio/Cargo.lock
+/adapters/gpu/target/
+/adapters/gpu/Cargo.lock
 /dist/
 /android-ndk-*/
 *.pdb

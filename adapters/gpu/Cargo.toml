@@ -1,0 +1,20 @@
+[package]
+name = "trend-gpu"
+version = "0.1.2"
+edition = "2024"
+rust-version = "1.88"
+description = "Optional GPU encoders for TRend: pixels into cells on the graphics card, giving exactly the cells the CPU encoders give"
+license = "Apache-2.0"
+repository = "https://github.com/Toast-Knight/TRend"
+homepage = "https://toast-knight.github.io/TRend/"
+keywords = ["terminal", "gpu", "wgpu", "rendering", "ascii"]
+categories = ["rendering", "graphics"]
+readme = "README.md"
+include = ["/src/**", "/examples/**", "/README.md", "/LICENSE", "/NOTICE"]
+
+[dependencies]
+trend = { version = "0.1.2", path = "../.." }
+wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "vulkan", "metal", "dx12", "gles"] }
+pollster = "0.4"
+
+[workspace]

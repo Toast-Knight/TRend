@@ -94,6 +94,9 @@ slider or a list has the keyboard the arrows belong to it; Esc gives them back.
   lets it seek at once. Anything past 45 minutes is left unread, and the app says so.
 - **Zoom the terminal out** for a finer picture (Ctrl and minus in most terminals), then turn
   on *Large interface* in the look drawer so the text stays readable.
+- **Draw on the GPU**, at the bottom of the look drawer, turns the picture into cells on the
+  graphics card (through `trend-gpu`) instead of the CPU. The picture is the same; with no card,
+  the CPU carries on.
 - `cargo build --release --no-default-features` builds it without the sound library.
 
 ## How it is built

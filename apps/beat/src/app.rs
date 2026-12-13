@@ -203,6 +203,9 @@ pub struct Beat {
     /// The picture alone, without the menu and the controls.
     pub full: bool,
     pub large: bool,
+    /// Whether the picture is turned into cells on the graphics card; the encoder holds a
+    /// copy of this switch.
+    pub gpu: std::sync::Arc<std::sync::atomic::AtomicBool>,
     help_open: bool,
     about_open: bool,
     quitting: bool,
@@ -278,6 +281,7 @@ impl Beat {
             motion: 2,
             full: false,
             large: false,
+            gpu: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
             help_open: false,
             about_open: false,
             quitting: false,
@@ -1030,6 +1034,21 @@ impl Beat {
                     .changed
                 {
                     self.set_large(ui, large);
+                }
+                let mut gpu = self.gpu.load(std::sync::atomic::Ordering::Relaxed);
+                if ui
+                    .toggle(inside.take_top(1), "Draw on the GPU", &mut gpu)
+                    .changed
+                {
+                    self.gpu.store(gpu, std::sync::atomic::Ordering::Relaxed);
+                    ui.toast(if gpu {
+                        match trend_gpu::shared() {
+                            Some(card) => format!("Drawing on {}", card.name()),
+                            None => "No graphics card answered: the CPU draws".to_string(),
+                        }
+                    } else {
+                        "Drawing on the CPU".to_string()
+                    });
                 }
                 ui.button(close.take_right(9), "Close").clicked
             })

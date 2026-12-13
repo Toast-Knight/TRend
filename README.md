@@ -216,6 +216,12 @@ for programs that want it (WAV files and tones, a small mixer, the system's outp
 feature). It is not a member of the workspace, nothing here depends on it, and it is not on
 crates.io yet.
 
+The graphics card is optional in the same way. [`trend-gpu`](adapters/gpu/) runs the cell
+encoders on the GPU through `wgpu` (Vulkan, Metal, DirectX 12 or OpenGL) and gives exactly the
+cells the CPU gives. Its `Switchable` encoder lets a program move between the two while it
+runs; ExploreMinal and TRend Beat use it. It sits outside the workspace too, so the rest of
+TRend builds without `wgpu`.
+
 <sub><code>[ 05 // CELLS ]</code></sub>
 
 ## Cell encoders

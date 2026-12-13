@@ -121,7 +121,15 @@ jobs:
 
       - name: Install Linux sound and video build dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install --yes pkg-config libasound2-dev libvpx-dev
+        # mesa-vulkan-drivers is a software graphics card, so trend-gpu's tests really run.
+        run: sudo apt-get update && sudo apt-get install --yes pkg-config libasound2-dev libvpx-dev mesa-vulkan-drivers
+
+      - name: Lint and test trend-gpu
+        working-directory: adapters/gpu
+        run: |
+          cargo fmt -- --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
 
       # Each app is a workspace of its own, built against the library beside it.
       - name: Lint and test TRend Beat

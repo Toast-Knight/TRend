@@ -4,6 +4,14 @@ All notable changes to TRend are documented here.
 
 ## Unreleased
 
+### Added
+
+- **`trend-gpu`**, a new optional crate: TRend's cell encoders (half block, quadrant, sextant,
+  Braille and density) on the graphics card, through `wgpu`. It gives exactly the cells the CPU
+  encoders give, for every pixel layout, and falls back to the CPU by itself if the card stops
+  answering. `Switchable` moves a program between the CPU and the card while it runs. It sits
+  outside the main workspace, so nothing else needs `wgpu`.
+
 ### Website
 
 - **ASCII Studio.** An image editor inside the site that works in characters, opened from
@@ -37,6 +45,27 @@ All notable changes to TRend are documented here.
   a browser has no WebGL 2 the GPU button is greyed out. The bar shows how long each frame
   takes to draw.
 
+### Applications
+
+- ExploreMinal no longer stops with an error when a card is larger than its picture caches
+  can hold, as with one card per row on a large terminal; such a picture is kept aside and
+  drawn. A card with a fixed number per row is also never taller than the pane, so one card
+  to a row shows its whole picture.
+- ExploreMinal's settings and menus are rebuilt. The settings window has five sections (Look,
+  Folders, Pictures, System and Developer) down its left, and each setting shows all of its
+  choices as buttons, so one click picks one. The menus are simpler (bigger or smaller cards,
+  ticks on what is on) and open from the keyboard with F10. On a large terminal with scaled
+  text on, the settings window, its words and the menu bar grow with the screen instead of
+  staying a row tall. A new setting, Developer options, keeps the technical settings and the
+  pixel view out of the way until it is turned on.
+- ExploreMinal has a fourth look, TRend, after the project's website: black, greys and white
+  with cyan and pink, square boxes with their corners picked out, a halftone edge to the page
+  and headings written as tags. It has icons of its own: hard-edged plates in white and grey,
+  each with one bright mark, and chevrons, a square loop and sliders in the toolbar.
+- ExploreMinal and TRend Beat can draw on the graphics card. ExploreMinal has a Drawing setting
+  (CPU or GPU) under Pictures; Beat has "Draw on the GPU" in its Look drawer. Both use
+  `trend-gpu`, so the pictures are the same either way, and with no card the CPU draws.
+
 ## 0.1.2 - 2026-12-12
 
 A frame can now leave the terminal: as a picture, or as text a file can hold. Everything here
@@ -68,24 +97,6 @@ adds to 0.1.1; nothing was removed or changed in meaning.
   `Surface` methods ending in `_parallel` stopped the program: the first asked for a clock and
   the others for threads, and a browser gives WebAssembly neither. `render_at` now reports
   zero for its two times there, and the parallel methods do their bands one after another.
-
-### Applications
-
-- ExploreMinal no longer stops with an error when a card is larger than its picture caches
-  can hold, as with one card per row on a large terminal; such a picture is kept aside and
-  drawn. A card with a fixed number per row is also never taller than the pane, so one card
-  to a row shows its whole picture.
-- ExploreMinal's settings and menus are rebuilt. The settings window has five sections (Look,
-  Folders, Pictures, System and Developer) down its left, and each setting shows all of its
-  choices as buttons, so one click picks one. The menus are simpler (bigger or smaller cards,
-  ticks on what is on) and open from the keyboard with F10. On a large terminal with scaled
-  text on, the settings window, its words and the menu bar grow with the screen instead of
-  staying a row tall. A new setting, Developer options, keeps the technical settings and the
-  pixel view out of the way until it is turned on.
-- ExploreMinal has a fourth look, TRend, after the project's website: black, greys and white
-  with cyan and pink, square boxes with their corners picked out, a halftone edge to the page
-  and headings written as tags. It has icons of its own: hard-edged plates in white and grey,
-  each with one bright mark, and chevrons, a square loop and sliders in the toolbar.
 
 ## 0.1.1 - 2026-12-12
 

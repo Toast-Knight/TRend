@@ -15,6 +15,8 @@ trend-text = { path = "../../adapters/text" }
 trend-term = { path = "../../adapters/term" }
 trend-ui = { path = "../../adapters/ui" }
 trend-audio = { path = "../../adapters/audio" }
+# Drawing on the graphics card, from the Look drawer.
+trend-gpu = { path = "../../adapters/gpu" }
 # Reads the music: MP3, Ogg Vorbis, FLAC, WAV and AAC in MP4, in plain Rust.
 symphonia = { version = "0.5", default-features = false, features = ["mp3", "ogg", "vorbis", "flac", "wav", "pcm", "aac", "isomp4"] }
 
