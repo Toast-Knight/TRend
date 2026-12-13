@@ -227,11 +227,13 @@ class Terminal {
     const usual = Number(this.canvas.dataset.rows) || Math.floor(box.height / CELL_H);
     // On a narrow screen, fewer rows, so a demo is never much taller than it is wide.
     let height = Math.max(12, Math.min(usual, Math.round(Math.floor(box.width / CELL_W) * 0.6))) * CELL_H;
-    // A console is closer to square than a strip: about five tall to eight wide (nearly square
-    // on a phone), and never taller than most of the window.
+    // A console is closer to square than a strip, and never taller than most of the window.
+    // A console can ask to be flatter (data-shape, height over width) and to take less of the
+    // window (data-reach); on a phone every console is nearly square.
     if (this.console) {
-      const shape = box.width < 700 ? 0.95 : 0.62;
-      height = Math.max(14 * CELL_H, Math.min(box.width * shape, window.innerHeight * 0.8));
+      const shape = box.width < 700 ? 0.95 : Number(this.canvas.dataset.shape || 0.62);
+      const reach = Number(this.canvas.dataset.reach || 0.8);
+      height = Math.max(14 * CELL_H, Math.min(box.width * shape, window.innerHeight * reach));
     }
     this.columns = Math.max(10, Math.floor(box.width / this.cw));
     this.rows = this.backdrop

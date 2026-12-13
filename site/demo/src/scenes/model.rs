@@ -139,7 +139,17 @@ impl Scene for ModelView {
     fn frame(&mut self, ui: &mut Ui<'_, Dyn>, _seconds: f32) {
         let area = ui.area();
         let panel_width = 30.min(area.width / 2);
-        let picture = area;
+        // The model is drawn beside the panel while it is open, so the panel never covers it.
+        let picture = if self.panel {
+            trend_ui::Rect::new(
+                area.x,
+                area.y,
+                area.width.saturating_sub(panel_width),
+                area.height,
+            )
+        } else {
+            area
+        };
         // Turn with a drag, zoom with the wheel.
         for input in ui.mouse(picture, "model") {
             match input.action {
