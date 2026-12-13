@@ -8,9 +8,8 @@ The first stable release. From here TRend follows semantic versioning: 1.x relea
 things and fix bugs, so code written for 1.0 keeps building, and anything that would break it
 waits for 2.0.
 
-Since 0.1.1 it can paint cells back into a picture or text, draw on the graphics card if you
-choose (`trend-gpu`), and it has had a security review. Version 0.1.2 was prepared but never
-published; its changes are part of this release.
+Since 0.1.2 it can draw on the graphics card if you choose (`trend-gpu`), the C interface reads
+older and newer headers safely, and it has had a security review.
 
 ### Added
 
@@ -35,23 +34,6 @@ published; its changes are part of this release.
 - `ImageSource` can be asked for its pixels, fit, sampling, transform and matte, and
   `SourceMapping` for its geometry, so another sampler can read the same source pixels.
 - trend-3d: `Texture::level` hands out a texture's smaller copies.
-- **Cells into pixels.** `trend::paint_cells` paints a frame of cells as a picture: blanks,
-  half blocks, quadrants, sextants, Braille dots, eighth blocks and shades as shapes, edge to
-  edge, with reverse, dim, underline and strikethrough honoured. Letters need a font, so they
-  are handed to a function you give; `trend_text::paint_cells` is the same call with the
-  letters drawn. `CellPaint` sets the cell size and what the terminal's default colours are.
-  A picture encoded by `HalfBlock`, `Quadrant`, `Sextant` or `Braille` and painted back at one
-  pixel a part is the same picture.
-- `trend::block_shape` and `shade_quarters`: which parts of a block character are lit. They
-  are the encoders' character tables read the other way.
-- **Cells as text.** `trend::plain_text` gives a frame as lines with no escape sequences, and
-  `trend::ansi_text` gives it with ANSI colour at the depth you name and no cursor movement:
-  every line sets its own colours and ends by restoring the terminal's, so it can be saved to
-  a file and shown with `cat`.
-- `trend::shown_cell` and `shown_cells`: a cell as a terminal of a given colour depth shows
-  it, which is the rule the presenter applies as it writes.
-- `trend::color::ansi256_rgb` and `ansi16_rgb` turn a palette number back into its colour, and
-  `trend::color::luminance` is public.
 
 ### Fixed
 
@@ -62,10 +44,6 @@ published; its changes are part of this release.
   older headers are accepted (missing fields count as zero), and so are structs from newer ones
   whose extra fields are zero. The layout and `trend.h` are unchanged; `trend_version()` is now
   ABI 1.1 so callers can tell.
-- In a browser (the `wasm32-unknown-unknown` target), `AnsiPresenter::render_at` and the
-  `Surface` methods ending in `_parallel` stopped the program: the first asked for a clock and
-  the others for threads, and a browser gives WebAssembly neither. `render_at` now reports
-  zero for its two times there, and the parallel methods do their bands one after another.
 
 ### Security
 
@@ -145,6 +123,38 @@ published; its changes are part of this release.
   under Pictures: CPU, Auto (the card for 3D and large frames, where it measured quicker) or
   GPU (photos and video on the card too). Beat has "Draw on the GPU" in its Look drawer. Both use `trend-gpu`, the picture is the same either
   way, the CPU stays the default, and with no card the CPU draws.
+
+## 0.1.2 - 2026-12-13
+
+A frame can now leave the terminal: as a picture, or as text a file can hold. Everything here
+adds to 0.1.1; nothing was removed or changed in meaning.
+
+### Added
+
+- **Cells into pixels.** `trend::paint_cells` paints a frame of cells as a picture: blanks,
+  half blocks, quadrants, sextants, Braille dots, eighth blocks and shades as shapes, edge to
+  edge, with reverse, dim, underline and strikethrough honoured. Letters need a font, so they
+  are handed to a function you give; `trend_text::paint_cells` is the same call with the
+  letters drawn. `CellPaint` sets the cell size and what the terminal's default colours are.
+  A picture encoded by `HalfBlock`, `Quadrant`, `Sextant` or `Braille` and painted back at one
+  pixel a part is the same picture.
+- `trend::block_shape` and `shade_quarters`: which parts of a block character are lit. They
+  are the encoders' character tables read the other way.
+- **Cells as text.** `trend::plain_text` gives a frame as lines with no escape sequences, and
+  `trend::ansi_text` gives it with ANSI colour at the depth you name and no cursor movement:
+  every line sets its own colours and ends by restoring the terminal's, so it can be saved to
+  a file and shown with `cat`.
+- `trend::shown_cell` and `shown_cells`: a cell as a terminal of a given colour depth shows
+  it, which is the rule the presenter applies as it writes.
+- `trend::color::ansi256_rgb` and `ansi16_rgb` turn a palette number back into its colour, and
+  `trend::color::luminance` is public.
+
+### Fixed
+
+- In a browser (the `wasm32-unknown-unknown` target), `AnsiPresenter::render_at` and the
+  `Surface` methods ending in `_parallel` stopped the program: the first asked for a clock and
+  the others for threads, and a browser gives WebAssembly neither. `render_at` now reports
+  zero for its two times there, and the parallel methods do their bands one after another.
 
 ## 0.1.1 - 2026-12-12
 
