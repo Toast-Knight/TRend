@@ -55,7 +55,7 @@ beside, so there is nothing else to install.
 | Click the picture in video viewer | Pause / play |
 | Home / 0 in photo viewer | Reset framing, zoom, and pan |
 | Up / Down / Page Up / Page Down in text viewer | Scroll text |
-| P in media viewer | Pixel view on / off (opens the browser on first use) |
+| P in media viewer | Pixel view on / off, with developer options on (opens the browser on first use) |
 | Escape in viewer | Close viewer |
 | Backspace / Alt+Up | Parent directory |
 | Alt+Left / Alt+Right | Back / forward |
@@ -63,7 +63,8 @@ beside, so there is nothing else to install.
 | Ctrl+L | Edit address, Enter to navigate |
 | Ctrl+F | Search current directory |
 | Ctrl+1 / Ctrl+2 | Grid / list view |
-| Ctrl+, / toolbar gear | Open rendering settings |
+| Ctrl+, / toolbar gear | Open the settings |
+| F10 | Open the menu bar (arrows move, Enter chooses, Esc closes) |
 | Home / End | First / last item |
 | Mouse wheel | Move through items |
 | Right click an entry | Open, open in the system app, copy path, properties |
@@ -71,15 +72,20 @@ beside, so there is nothing else to install.
 
 ## Settings
 
-`Ctrl+,` or the toolbar's gear opens the settings window. Up and Down choose a row, Left, Right
-or Enter change it, and Esc closes the window. Changes apply at once and are saved.
+`Ctrl+,` or the toolbar's gear opens the settings window. Its sections are down the left;
+each setting shows all of its choices, and a click picks one. From the keyboard, Up and Down
+choose a setting, Left and Right (or Enter) change it, Tab and Page Down go to the next
+section, Page Up to the one before, and Esc closes the window. Changes apply at once and are
+saved. On a large terminal with scaled text on, the window, its words and the menu bar grow
+with the screen.
 
-| Group | What you can change |
+| Section | What you can change |
 | --- | --- |
-| Grid | Grid or list, thumbnails on or off, card size, cards per row, rows on screen |
-| Rendering | Fast, Balanced or Quality scaling; colour depth; dithering; the cell encoder (half block, quadrant, sextant, Braille or density) |
-| Output | Compact colours (fewer bytes in 256 and 16 colours) and synchronized updates (whole frames, no tearing) |
-| Interface | Theme, motion, scaled text, start music |
+| Look | Theme, motion, grid or list, scaled text |
+| Folders | Thumbnails on or off, card size, cards per row, rows on screen |
+| Pictures | The cell encoder (half block, quadrant, sextant, Braille or density) and colour depth |
+| System | Start music, developer options |
+| Developer | Only with developer options on: Fast, Balanced or Quality scaling, dithering, compact colours (fewer bytes in 256 and 16 colours) and synchronized updates (whole frames, no tearing). Developer options also turn on the pixel view. |
 
 The quality names are TRend's sampling filters: **Fast** is nearest-neighbour, **Balanced** is
 bilinear and **Quality** is area sampling.
@@ -90,13 +96,13 @@ bilinear and **Quality** is area sampling.
   play audio itself.
 - **Start music.** On start, ExploreMinal plays about twenty seconds of the first `.mod` file it
   finds in a `music` folder beside the program, then in `assets/music`. Turn it off under
-  Settings, Interface.
+  Settings, System.
 - **The logo's font** is picked at random on each start from the folders in
   `assets/fonts/logo`. Add a folder with a `.ttf` or `.otf` to join the draw, or set
   `EXPLOREMINAL_LOGO_FONT` to a font file to pin one. Help, About names the one in use.
 - **Bigger terminals show more detail.** Above 120 × 36 cells the icons, cards and labels grow
   with the window, so zooming the terminal out sharpens everything.
-- **The pixel view.** In the media viewer, `P` opens a larger, smoother copy of the picture in
+- **The pixel view** is a developer option (Settings, System). With it on, in the media viewer `P` opens a larger, smoother copy of the picture in
   your browser, rebuilt from the same pixels the terminal encode used. It follows playback,
   zoom and pan, and the terminal's output does not change.
 - **3D viewer look.** `O` shows the viewer's options: the surroundings that light the model,

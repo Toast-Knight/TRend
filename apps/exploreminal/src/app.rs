@@ -131,6 +131,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 running = false;
             }
         }
+        // The pixel view is a developer option: turned off, it stops.
+        if !state.settings.developer && ui.pixel_view_active() {
+            toggle_pixel_view(&mut ui, &mut state, &mut pixel_host);
+        }
         if let Some(archive) = state.pending_archive.take() {
             let event = archives.open(&archive);
             apply_archive_event(event, &filesystem, &mut state);
@@ -303,8 +307,9 @@ fn handle_key(
         }
         return true;
     }
-    // The menu bar takes a row from the top.
-    let layout = ExplorerLayout::calculate(viewport.width, viewport.height.saturating_sub(1));
+    // The menu bar takes rows from the top.
+    let menu = ui.menu_height(viewport.width, viewport.height);
+    let layout = ExplorerLayout::calculate(viewport.width, viewport.height.saturating_sub(menu));
     let columns = GridMetrics::for_pane(
         layout.content.width,
         layout.content.height,
@@ -486,7 +491,11 @@ fn handle_hit(
             state.choose_setting(index, choice);
             Ok(())
         }
-        Some(HitTarget::SettingsPanel) => Ok(()),
+        Some(HitTarget::SettingsPanel | HitTarget::MenuArea) => Ok(()),
+        Some(HitTarget::SettingFocus(index)) => {
+            state.select_setting(index);
+            Ok(())
+        }
         Some(HitTarget::CloseSettings) => {
             state.close_settings();
             Ok(())
@@ -622,7 +631,9 @@ fn handle_settings_key(key: Key, state: &mut ExplorerState) {
     match key {
         Key::Escape => state.close_settings(),
         Key::Up => state.select_settings_delta(-1),
-        Key::Down | Key::Tab => state.select_settings_delta(1),
+        Key::Down => state.select_settings_delta(1),
+        Key::Tab | Key::PageDown => state.select_settings_group(1),
+        Key::PageUp => state.select_settings_group(-1),
         Key::Left => state.adjust_selected_setting(-1),
         Key::Right | Key::Enter => state.adjust_selected_setting(1),
         _ => {}
@@ -675,7 +686,7 @@ fn handle_viewer_key(
         state.viewer.as_ref().map(|viewer| viewer.kind),
         Some(ViewerKind::Media)
     );
-    if media_viewer && matches!(key, Key::Character('p' | 'P')) {
+    if media_viewer && state.settings.developer && matches!(key, Key::Character('p' | 'P')) {
         toggle_pixel_view(ui, state, pixel_host);
         return;
     }

@@ -333,6 +333,8 @@ pub struct ExplorerSettings {
     pub skin: crate::skin::Skin,
     /// Music as the explorer starts.
     pub start_music: bool,
+    /// Shows the developer section of the settings, and the pixel view in the media viewer.
+    pub developer: bool,
 }
 
 impl Default for ExplorerSettings {
@@ -352,6 +354,7 @@ impl Default for ExplorerSettings {
             motion: MotionLevel::Lively,
             skin: crate::skin::Skin::Dark,
             start_music: true,
+            developer: false,
         }
     }
 }
@@ -434,6 +437,8 @@ impl ExplorerSettings {
                 }
                 ("start_music", "true") => settings.start_music = true,
                 ("start_music", "false") => settings.start_music = false,
+                ("developer", "true") => settings.developer = true,
+                ("developer", "false") => settings.developer = false,
                 ("skin", value) => {
                     if let Some(skin) = crate::skin::Skin::from_key(value) {
                         settings.skin = skin;
@@ -460,7 +465,7 @@ impl ExplorerSettings {
         fs::write(
             path,
             format!(
-                "version=1\nthumbnails={}\ncard_size={}\ncards_per_row={}\nrows_on_screen={}\nsampling={}\ncolor_fidelity={}\ndithering={}\ncell_style={}\ncompact_colors={}\nsynchronized_updates={}\nscaled_text={}\nmotion={}\nskin={}\nstart_music={}\n",
+                "version=1\nthumbnails={}\ncard_size={}\ncards_per_row={}\nrows_on_screen={}\nsampling={}\ncolor_fidelity={}\ndithering={}\ncell_style={}\ncompact_colors={}\nsynchronized_updates={}\nscaled_text={}\nmotion={}\nskin={}\nstart_music={}\ndeveloper={}\n",
                 self.thumbnails,
                 match self.card_size {
                     CardSize::Compact => "compact",
@@ -491,6 +496,7 @@ impl ExplorerSettings {
                 self.motion.key(),
                 self.skin.key(),
                 self.start_music,
+                self.developer,
             ),
         )
     }
@@ -512,7 +518,7 @@ pub fn config_directory() -> Option<PathBuf> {
         .map(|directory| directory.join("ExploreMinal-TRend"))
 }
 
-pub const SETTINGS_ROWS: usize = 15;
+pub const SETTINGS_ROWS: usize = 16;
 
 /// Settings panel row names, in row order.
 pub const SETTING_LABELS: [&str; SETTINGS_ROWS] = [
@@ -531,6 +537,7 @@ pub const SETTING_LABELS: [&str; SETTINGS_ROWS] = [
     "Motion",
     "Theme",
     "Start music",
+    "Developer options",
 ];
 
 /// One-line help for each settings row, shown for the selected row.
@@ -550,27 +557,76 @@ pub const SETTING_DESCRIPTIONS: [&str; SETTINGS_ROWS] = [
     "How menus, panels and folders arrive: still, with short fades and slides, or with a bounce.",
     "The whole look: the dark one, Windows 98 (grey bevels, navy title bars), Frutiger Aero (glossy sky blue) or TRend (black and grey with cyan and pink, after the website).",
     "Music as ExploreMinal starts: the module in its music folder, from 9 seconds, fading out from 25.",
+    "Adds the Developer section, and the pixel view: P in the media viewer opens a larger copy of the picture in your browser.",
 ];
 
-/// Settings panel sections: a title and the rows it holds.
-pub const SETTING_GROUPS: [(&str, std::ops::Range<usize>); 4] = [
-    ("Grid", 0..5),
-    ("Rendering", 5..9),
-    ("Output", 9..11),
-    ("Interface", 11..15),
+/// Settings sections: a title and the rows it holds, in the order they are shown.
+pub const SETTING_GROUPS: [(&str, &[usize]); 5] = [
+    ("Look", &[13, 12, 0, 11]),
+    ("Folders", &[1, 2, 3, 4]),
+    ("Pictures", &[8, 6]),
+    ("System", &[14, 15]),
+    ("Developer", &[5, 7, 9, 10]),
 ];
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+/// The section only shown with developer options on.
+pub const DEVELOPER_GROUP: usize = 4;
+
+/// The sections shown, as places in [`SETTING_GROUPS`].
+pub fn visible_groups(developer: bool) -> impl Iterator<Item = usize> {
+    (0..SETTING_GROUPS.len()).filter(move |&group| developer || group != DEVELOPER_GROUP)
+}
+
+/// Every row shown, section by section.
+pub fn visible_rows(developer: bool) -> Vec<usize> {
+    visible_groups(developer)
+        .flat_map(|group| SETTING_GROUPS[group].1.iter().copied())
+        .collect()
+}
+
+/// The section that holds settings row `row`.
+pub fn group_of(row: usize) -> usize {
+    SETTING_GROUPS
+        .iter()
+        .position(|(_, rows)| rows.contains(&row))
+        .unwrap_or(0)
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SettingsPanelState {
     pub selected: usize,
 }
 
+impl Default for SettingsPanelState {
+    /// The first row of the first section.
+    fn default() -> Self {
+        Self {
+            selected: SETTING_GROUPS[0].1[0],
+        }
+    }
+}
+
 impl SettingsPanelState {
-    pub fn select_delta(&mut self, delta: isize) {
-        self.selected = self
-            .selected
-            .saturating_add_signed(delta)
-            .min(SETTINGS_ROWS - 1);
+    /// Moves `delta` rows through the rows shown, stopping at the ends.
+    pub fn select_delta(&mut self, delta: isize, developer: bool) {
+        let rows = visible_rows(developer);
+        let at = rows
+            .iter()
+            .position(|&row| row == self.selected)
+            .unwrap_or(0);
+        let to = at.saturating_add_signed(delta).min(rows.len() - 1);
+        self.selected = rows[to];
+    }
+
+    /// Moves to the first row of the next (`1`) or previous (`-1`) section shown, going round.
+    pub fn select_group(&mut self, delta: isize, developer: bool) {
+        let groups: Vec<usize> = visible_groups(developer).collect();
+        let at = groups
+            .iter()
+            .position(|&group| group == group_of(self.selected))
+            .unwrap_or(0) as isize;
+        let to = (at + delta).rem_euclid(groups.len() as isize) as usize;
+        self.selected = SETTING_GROUPS[groups[to]].1[0];
     }
 }
 
@@ -619,10 +675,19 @@ mod tests {
     #[test]
     fn settings_selection_is_clamped() {
         let mut panel = SettingsPanelState::default();
-        panel.select_delta(99);
-        assert_eq!(panel.selected, SETTINGS_ROWS - 1);
-        panel.select_delta(-99);
-        assert_eq!(panel.selected, 0);
+        panel.select_delta(99, false);
+        assert_eq!(panel.selected, 15, "the last row shown, developer options");
+        panel.select_delta(99, true);
+        assert_eq!(
+            panel.selected, 10,
+            "the developer section comes last when shown"
+        );
+        panel.select_delta(-99, false);
+        assert_eq!(panel.selected, 13, "the first row, the theme");
+        panel.select_group(1, false);
+        assert_eq!(panel.selected, 1, "Folders starts with thumbnails");
+        panel.select_group(-2, false);
+        assert_eq!(panel.selected, 14, "round to System, without Developer");
     }
 
     #[test]
@@ -667,6 +732,7 @@ mod tests {
             motion: MotionLevel::Gentle,
             skin: crate::skin::Skin::Aero,
             start_music: false,
+            developer: true,
         };
         expected.save_to(&path).unwrap();
         assert_eq!(ExplorerSettings::load_from(&path).unwrap(), expected);

@@ -25,7 +25,7 @@ filesystem code never writes to the terminal.
 | `thumbcache` | The disk cache of small previews |
 | `model`, `viewer_settings`, `textures` | 3D models through `trend-3d`: thumbnails, the model viewer, its look, and texture decoding |
 | `bigtext` | Labels and headings drawn as pixels by `trend-text` when the terminal is big enough |
-| `pixel_host` | The pixel view: serves the viewer's pixels on 127.0.0.1 and rebuilds the picture in a browser |
+| `pixel_host` | The pixel view, a developer option: serves the viewer's pixels on 127.0.0.1 and rebuilds the picture in a browser |
 | `plugins`, `archives` | Model and archive formats added by plug-ins; archives opened as folders |
 | `settings` | The settings file and where the program keeps its data |
 | `startup`, `tracker` | The start music and the ProTracker player that plays it |

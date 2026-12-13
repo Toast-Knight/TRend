@@ -64,6 +64,13 @@ adds to 0.1.1; nothing was removed or changed in meaning.
 
 ### Applications
 
+- ExploreMinal's settings and menus are rebuilt. The settings window has five sections (Look,
+  Folders, Pictures, System and Developer) down its left, and each setting shows all of its
+  choices as buttons, so one click picks one. The menus are simpler (bigger or smaller cards,
+  ticks on what is on) and open from the keyboard with F10. On a large terminal with scaled
+  text on, the settings window, its words and the menu bar grow with the screen instead of
+  staying a row tall. A new setting, Developer options, keeps the technical settings and the
+  pixel view out of the way until it is turned on.
 - ExploreMinal has a fourth look, TRend, after the project's website: black, greys and white
   with cyan and pink, square boxes with their corners picked out, a halftone edge to the page
   and headings written as tags. It has icons of its own: hard-edged plates in white and grey,

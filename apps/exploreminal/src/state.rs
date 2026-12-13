@@ -263,7 +263,14 @@ impl ExplorerState {
 
     pub fn select_settings_delta(&mut self, delta: isize) {
         if let Some(panel) = self.settings_panel.as_mut() {
-            panel.select_delta(delta);
+            panel.select_delta(delta, self.settings.developer);
+        }
+    }
+
+    /// Moves to the next (`1`) or previous (`-1`) settings section.
+    pub fn select_settings_group(&mut self, delta: isize) {
+        if let Some(panel) = self.settings_panel.as_mut() {
+            panel.select_group(delta, self.settings.developer);
         }
     }
 
@@ -303,6 +310,13 @@ impl ExplorerState {
             12 => self.settings.motion = self.settings.motion.cycle(direction),
             13 => self.settings.skin = self.settings.skin.cycle(direction),
             14 => self.settings.start_music = !self.settings.start_music,
+            15 => {
+                self.settings.developer = !self.settings.developer;
+                // With the developer section put away, the selection stays on this row.
+                if let Some(panel) = self.settings_panel.as_mut() {
+                    panel.selected = 15;
+                }
+            }
             _ => {}
         }
     }
@@ -374,6 +388,7 @@ impl ExplorerState {
                 crate::skin::Skin::label,
             ),
             14 => on_off(settings.start_music),
+            15 => on_off(settings.developer),
             _ => (Vec::new(), 0),
         }
     }
@@ -582,9 +597,10 @@ mod tests {
         let root = tempdir().unwrap();
         let mut state = ExplorerState::load(&LocalFilesystem, root.path()).unwrap();
         state.open_settings();
+        state.select_setting(0);
         state.adjust_selected_setting(1);
         assert_eq!(state.view_mode, ViewMode::List);
-        state.select_settings_delta(1);
+        state.select_setting(1);
         state.adjust_selected_setting(1);
         assert!(!state.settings.thumbnails);
         state.select_setting(3);

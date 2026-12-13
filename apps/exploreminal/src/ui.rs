@@ -15,7 +15,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use trend::text::{TextBackground, TextStyle};
 use trend::{Cell, CellEncoder, CellFrame, Color, FitMode, RenderError};
 use trend_term::{Key as KitKey, MouseAction};
-use trend_ui::{Menu, Motion, Motions, Side, TextState, Theme, Ui, width_of};
+use trend_ui::{Motion, Motions, Side, TextState, Theme, Ui, width_of};
 
 use crate::bigtext::{Align, BigText};
 use crate::commands::ExplorerCommand;
@@ -28,6 +28,7 @@ use crate::media::{MediaViewer, ThumbnailManager, ViewerKind};
 use crate::model::ModelViewer;
 use crate::settings::{
     MotionLevel, SETTING_DESCRIPTIONS, SETTING_GROUPS, SETTING_LABELS, SETTINGS_ROWS, ScaledText,
+    group_of, visible_groups,
 };
 use crate::skin::{Cards, Palette, Rule, Skin, blend};
 use crate::state::{ExplorerState, ViewMode};
@@ -88,6 +89,10 @@ pub enum HitTarget {
     SettingChoice(usize, usize),
     /// The settings panel itself (clicks there do not close it).
     SettingsPanel,
+    /// A settings section or row's name: select that row, changing nothing.
+    SettingFocus(usize),
+    /// An open menu (clicks there reach nothing underneath).
+    MenuArea,
     CloseSettings,
     ViewerClose,
     ViewerPlayPause,
@@ -184,8 +189,11 @@ pub struct ExplorerUi {
     /// with its motion.
     folder: PathBuf,
     folders: u64,
-    /// The first settings line shown, when they do not all fit.
-    settings_scroll: usize,
+    /// Whether developer options are on (the pixel view is one).
+    developer: bool,
+    /// The menu that is open, and the item the keys are on.
+    menu_open: Option<usize>,
+    menu_item: usize,
     /// Whether the settings and viewer windows were open last frame.
     settings_open: bool,
     viewer_open: bool,
@@ -235,7 +243,9 @@ impl ExplorerUi {
             search: TextState::default(),
             folder: PathBuf::new(),
             folders: 0,
-            settings_scroll: 0,
+            developer: false,
+            menu_open: None,
+            menu_item: 0,
             settings_open: false,
             viewer_open: false,
             drag: None,
@@ -266,6 +276,7 @@ impl ExplorerUi {
             state.settings.cell_style,
         );
         self.icons.set_family(self.p.icons);
+        self.developer = state.settings.developer;
         // Scaled text needs the sextant glyphs, so only on Unicode terminals.
         self.big.set_mode(if self.unicode {
             state.settings.scaled_text
@@ -279,7 +290,8 @@ impl ExplorerUi {
         let area = ui.area();
         ui.fill(area, p.background);
         if area.width >= 4 && area.height >= 3 {
-            let layout = layout_under_menu(area);
+            let menu_rows = menu_rows(self.big.mode(), area.width, area.height);
+            let layout = layout_under_menu(area, menu_rows);
             if let Err(error) = self.draw_main(ui, layout, state, volumes, &mut actions) {
                 ui.text(
                     layout.content,
@@ -287,7 +299,8 @@ impl ExplorerUi {
                     TextStyle::new(p.warning),
                 );
             }
-            self.menu_bar(ui, Rect::new(0, 0, area.width, 1), state, &mut actions);
+            let bar = Rect::new(0, 0, area.width, menu_rows);
+            self.menu_bar(ui, bar, state, &mut actions);
             if state.viewer.is_some() {
                 self.viewer(ui, state, &mut actions);
             } else if self.viewer_open {
@@ -300,6 +313,8 @@ impl ExplorerUi {
                 self.settings_open = false;
             }
             self.notes(ui, state, &mut actions);
+            // An open menu is drawn last, over everything.
+            self.menu_drop(ui, bar, state, &mut actions);
         }
         // Keys nothing above used are the app's.
         while let Some(press) = ui.take_key_anywhere(|_| true) {
@@ -323,6 +338,11 @@ impl ExplorerUi {
         self.content(ui, layout, state, actions)?;
         self.status_bar(ui, layout, state, actions);
         Ok(())
+    }
+
+    /// How many rows the menu bar takes on a terminal `width` by `height` cells.
+    pub fn menu_height(&self, width: u16, height: u16) -> u16 {
+        menu_rows(self.big.mode(), width, height)
     }
 
     /// The target at a cell, as last drawn.
@@ -445,11 +465,21 @@ impl ExplorerUi {
     }
 }
 
-/// ExploreMinal's layout under the one-row menu bar.
-fn layout_under_menu(area: Rect) -> ExplorerLayout {
-    let mut layout = ExplorerLayout::calculate(area.width, area.height.saturating_sub(1));
+/// How many rows the menu bar takes: three, with large text, on a large terminal; else one.
+/// `mode` is the scaled text in use (off on terminals without Unicode).
+pub fn menu_rows(mode: ScaledText, width: u16, height: u16) -> u16 {
+    if mode != ScaledText::Off && UiScale::for_terminal(width, height).quarters() >= 6 {
+        BigText::min_rows().max(3)
+    } else {
+        1
+    }
+}
+
+/// ExploreMinal's layout under the menu bar, `rows` tall.
+fn layout_under_menu(area: Rect, rows: u16) -> ExplorerLayout {
+    let mut layout = ExplorerLayout::calculate(area.width, area.height.saturating_sub(rows));
     let down = |rect: Rect| Rect {
-        y: rect.y.saturating_add(1),
+        y: rect.y.saturating_add(rows),
         ..rect
     };
     layout.viewport = down(layout.viewport);
@@ -873,123 +903,389 @@ fn scaled_rows(big: &BigText, rows: u16) -> u16 {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The menu bar.
+// The menu bar: its titles, and the menu that drops from one. Both grow with the terminal: on a
+// large one, with scaled text on, the bar is three rows tall and its words are drawn large.
 
-const FILE_MENU: [&str; 8] = [
-    "Open                Enter",
-    "Open in system app",
-    "Copy path",
-    "Properties",
-    "-",
-    "Settings            Ctrl+,",
-    "-",
-    "Quit                Ctrl+Q",
-];
-const GO_MENU: [&str; 8] = [
-    "Back                Alt+Left",
-    "Forward             Alt+Right",
-    "Up a folder         Alt+Up",
-    "Home",
-    "-",
-    "Go to a path...     Ctrl+L",
-    "Search              Ctrl+F",
-    "Refresh             F5",
-];
-const HELP_MENU: [&str; 2] = ["Keys", "About ExploreMinal"];
+const MENU_TITLES: [&str; 4] = ["File", "View", "Go", "Help"];
+
+/// One item of a menu: its words, its shortcut, and what it does. `None` for a line between.
+struct MenuItem {
+    label: String,
+    keys: &'static str,
+    action: Option<MenuAction>,
+}
+
+#[derive(Clone, Copy)]
+enum MenuAction {
+    Command(ExplorerCommand),
+    OpenWithSystem,
+    CopyPath,
+    Properties,
+    Settings,
+    Quit,
+    Step(usize, i8),
+    Keys,
+    About,
+}
+
+impl MenuItem {
+    fn new(label: impl Into<String>, keys: &'static str, action: MenuAction) -> Self {
+        Self {
+            label: label.into(),
+            keys,
+            action: Some(action),
+        }
+    }
+
+    fn line() -> Self {
+        Self {
+            label: String::new(),
+            keys: "",
+            action: None,
+        }
+    }
+}
+
+/// The items of menu `menu`, with ticks and current values filled in.
+fn menu_items(menu: usize, state: &ExplorerState, unicode: bool) -> Vec<MenuItem> {
+    let settings = &state.settings;
+    let (tick, none) = if unicode {
+        ("✓ ", "  ")
+    } else {
+        ("* ", "  ")
+    };
+    let mark = |on: bool| if on { tick } else { none };
+    match menu {
+        0 => vec![
+            MenuItem::new(
+                "Open",
+                "Enter",
+                MenuAction::Command(ExplorerCommand::Activate),
+            ),
+            MenuItem::new("Open in system app", "", MenuAction::OpenWithSystem),
+            MenuItem::new("Copy path", "", MenuAction::CopyPath),
+            MenuItem::new("Properties", "", MenuAction::Properties),
+            MenuItem::line(),
+            MenuItem::new("Settings", "Ctrl+,", MenuAction::Settings),
+            MenuItem::line(),
+            MenuItem::new("Quit", "Ctrl+Q", MenuAction::Quit),
+        ],
+        1 => vec![
+            MenuItem::new(
+                format!("{}Grid", mark(state.view_mode == ViewMode::Grid)),
+                "Ctrl+1",
+                MenuAction::Command(ExplorerCommand::SetView(ViewMode::Grid)),
+            ),
+            MenuItem::new(
+                format!("{}List", mark(state.view_mode == ViewMode::List)),
+                "Ctrl+2",
+                MenuAction::Command(ExplorerCommand::SetView(ViewMode::List)),
+            ),
+            MenuItem::line(),
+            MenuItem::new(
+                format!("{}Thumbnails", mark(settings.thumbnails)),
+                "",
+                MenuAction::Step(1, 1),
+            ),
+            MenuItem::new(format!("{}Bigger cards", none), "", MenuAction::Step(2, 1)),
+            MenuItem::new(
+                format!("{}Smaller cards", none),
+                "",
+                MenuAction::Step(2, -1),
+            ),
+            MenuItem::line(),
+            MenuItem::new(
+                format!("{}Theme: {}", none, settings.skin.label()),
+                "",
+                MenuAction::Step(13, 1),
+            ),
+            MenuItem::new(
+                format!("{}Motion: {}", none, settings.motion.label()),
+                "",
+                MenuAction::Step(12, 1),
+            ),
+        ],
+        2 => vec![
+            MenuItem::new(
+                "Back",
+                "Alt+Left",
+                MenuAction::Command(ExplorerCommand::Back),
+            ),
+            MenuItem::new(
+                "Forward",
+                "Alt+Right",
+                MenuAction::Command(ExplorerCommand::Forward),
+            ),
+            MenuItem::new(
+                "Up a folder",
+                "Alt+Up",
+                MenuAction::Command(ExplorerCommand::Parent),
+            ),
+            MenuItem::new("Home", "", MenuAction::Command(ExplorerCommand::Home)),
+            MenuItem::line(),
+            MenuItem::new(
+                "Go to a path",
+                "Ctrl+L",
+                MenuAction::Command(ExplorerCommand::FocusAddress),
+            ),
+            MenuItem::new(
+                "Search",
+                "Ctrl+F",
+                MenuAction::Command(ExplorerCommand::FocusSearch),
+            ),
+            MenuItem::new(
+                "Refresh",
+                "F5",
+                MenuAction::Command(ExplorerCommand::Refresh),
+            ),
+        ],
+        _ => vec![
+            MenuItem::new("Keys", "", MenuAction::Keys),
+            MenuItem::new("About ExploreMinal", "", MenuAction::About),
+        ],
+    }
+}
 
 impl ExplorerUi {
+    /// Where each title of the menu bar is.
+    fn menu_titles(bar: Rect) -> Vec<Rect> {
+        let mut left = bar;
+        left.take_left(1.min(left.width));
+        MENU_TITLES
+            .iter()
+            .map(|title| {
+                let rect = left.take_left((line_width(title, bar.height) + 2).min(left.width));
+                left.take_left(1.min(left.width));
+                rect
+            })
+            .collect()
+    }
+
+    /// The bar and its titles. A click on a title opens its menu, or closes it if open; with
+    /// one open, moving over another title opens that one. F10 opens the first.
     fn menu_bar<E: CellEncoder>(
+        &mut self,
+        ui: &mut Ui<'_, E>,
+        bar: Rect,
+        _state: &ExplorerState,
+        _actions: &mut Vec<Action>,
+    ) {
+        let p = self.p;
+        ui.fill(bar, p.menu_bar);
+        if ui
+            .take_key(|press| press.key == KitKey::Function(10))
+            .is_some()
+        {
+            self.menu_open = if self.menu_open.is_some() {
+                None
+            } else {
+                Some(0)
+            };
+            self.menu_item = 0;
+        }
+        for (menu, rect) in Self::menu_titles(bar).into_iter().enumerate() {
+            if rect.is_empty() {
+                continue;
+            }
+            let open = self.menu_open == Some(menu);
+            let hovered = ui.hovered(rect);
+            if hovered && self.menu_open.is_some() && !open {
+                self.menu_open = Some(menu);
+                self.menu_item = 0;
+            }
+            if ui.clicked(rect) {
+                self.menu_open = if open { None } else { Some(menu) };
+                self.menu_item = 0;
+            }
+            let open = self.menu_open == Some(menu);
+            let (fill, text) = if open {
+                (p.selected, p.selected_text)
+            } else if hovered {
+                (p.hover, p.text)
+            } else {
+                (p.menu_bar, p.text)
+            };
+            ui.fill(rect, fill);
+            self.line(ui, rect, MENU_TITLES[menu], text, fill, Align::Center);
+            self.hit(rect, HitTarget::MenuArea);
+        }
+    }
+
+    /// The open menu, over everything else. Items are as tall as the bar; a click, or Enter,
+    /// chooses one. A click elsewhere, or Esc, closes it.
+    fn menu_drop<E: CellEncoder>(
         &mut self,
         ui: &mut Ui<'_, E>,
         bar: Rect,
         state: &ExplorerState,
         actions: &mut Vec<Action>,
     ) {
-        let p = self.p;
-        let settings = &state.settings;
-        let check = |on: bool| if on { "[x] " } else { "[ ] " };
-        let view = [
-            format!(
-                "{}Grid        Ctrl+1",
-                check(state.view_mode == ViewMode::Grid)
-            ),
-            format!(
-                "{}List        Ctrl+2",
-                check(state.view_mode == ViewMode::List)
-            ),
-            "-".to_owned(),
-            format!("{}Thumbnails", check(settings.thumbnails)),
-            format!("Card size: {}", settings.card_size.label()),
-            format!("Motion: {}", settings.motion.label()),
-            format!("Theme: {}", settings.skin.label()),
-        ];
-        let view: Vec<&str> = view.iter().map(String::as_str).collect();
-        let menus = [
-            Menu {
-                title: "File",
-                items: &FILE_MENU,
-            },
-            Menu {
-                title: "View",
-                items: &view,
-            },
-            Menu {
-                title: "Go",
-                items: &GO_MENU,
-            },
-            Menu {
-                title: "Help",
-                items: &HELP_MENU,
-            },
-        ];
-        let theme = *ui.theme();
-        let bar_theme = Theme {
-            panel: p.menu_bar,
-            ..theme
+        let Some(menu) = self.menu_open else {
+            return;
         };
-        let chosen = ui.with_theme(&bar_theme, |ui| ui.menu_bar(bar, &menus));
+        let p = self.p;
+        let area = ui.area();
+        let tall = bar.height;
+        // The large pixel font has no tick, so large menus mark with a star.
+        let items = menu_items(menu, state, self.unicode && tall == 1);
+        let labels = items
+            .iter()
+            .map(|item| line_width(&item.label, tall))
+            .max()
+            .unwrap_or(8);
+        let keys = items
+            .iter()
+            .map(|item| width_of(item.keys) as u16)
+            .max()
+            .unwrap_or(0);
+        let width = (labels + keys + 6).min(area.width);
+        let height: u16 = items
+            .iter()
+            .map(|item| if item.action.is_some() { tall } else { 1 })
+            .sum::<u16>()
+            + 2;
+        let title = Self::menu_titles(bar)[menu];
+        let x = title.x.min(area.width.saturating_sub(width));
+        let drop = Rect::new(
+            x,
+            bar.bottom(),
+            width,
+            height.min(area.height.saturating_sub(bar.bottom())),
+        );
+        let choosable: Vec<usize> = (0..items.len())
+            .filter(|&i| items[i].action.is_some())
+            .collect();
+
+        // The keys: Up and Down move, Left and Right go to the next menu, Enter chooses, Esc
+        // closes.
+        let mut chosen = None;
+        while let Some(press) = ui.take_key_anywhere(|press| {
+            matches!(
+                press.key,
+                KitKey::Up
+                    | KitKey::Down
+                    | KitKey::Left
+                    | KitKey::Right
+                    | KitKey::Enter
+                    | KitKey::Esc
+            )
+        }) {
+            let at = choosable
+                .iter()
+                .position(|&i| i == self.menu_item)
+                .unwrap_or(0);
+            match press.key {
+                KitKey::Up => self.menu_item = choosable[at.saturating_sub(1)],
+                KitKey::Down => self.menu_item = choosable[(at + 1).min(choosable.len() - 1)],
+                KitKey::Left | KitKey::Right => {
+                    let step = if press.key == KitKey::Left {
+                        MENU_TITLES.len() - 1
+                    } else {
+                        1
+                    };
+                    self.menu_open = Some((menu + step) % MENU_TITLES.len());
+                    self.menu_item = 0;
+                    return;
+                }
+                KitKey::Enter => chosen = Some(choosable[at]),
+                _ => {
+                    self.menu_open = None;
+                    return;
+                }
+            }
+        }
+
+        ui.overlay(drop, false, |ui| {
+            ui.fill(drop, p.panel);
+            let frame = ui.panel(drop, "");
+            let mut rows = frame;
+            for (index, item) in items.iter().enumerate() {
+                if rows.is_empty() {
+                    break;
+                }
+                let Some(_) = item.action else {
+                    let rule = rows.take_top(1);
+                    ink(
+                        ui,
+                        rule,
+                        &(if self.unicode { "─" } else { "-" }).repeat(usize::from(rule.width)),
+                        p.border,
+                    );
+                    continue;
+                };
+                let rect = rows.take_top(tall.min(rows.height));
+                let hovered = ui.hovered(rect);
+                if hovered {
+                    self.menu_item = index;
+                }
+                let lit = hovered || self.menu_item == index;
+                let (fill, text) = if lit {
+                    (p.selected, p.selected_text)
+                } else {
+                    (p.panel, p.text)
+                };
+                ui.fill(rect, fill);
+                let mut words = rect;
+                words.take_left(1);
+                let shortcut = words.take_right(keys + 1);
+                self.line(ui, words, &item.label, text, fill, Align::Left);
+                ui.text_aligned(
+                    shortcut.row(shortcut.height / 2),
+                    item.keys,
+                    TextStyle::new(if lit { text } else { p.muted })
+                        .with_background(TextBackground::Color(fill)),
+                    trend_ui::Align::Left,
+                );
+                if ui.clicked(rect) {
+                    chosen = Some(index);
+                }
+            }
+        });
+        self.hit(drop, HitTarget::MenuArea);
+        if let Some(index) = chosen {
+            self.menu_open = None;
+            if let Some(action) = items[index].action {
+                self.menu_action(action, state, actions);
+            }
+        } else if ui.clicked(area) && !ui.clicked(drop) && !ui.clicked(bar) {
+            self.menu_open = None;
+        }
+    }
+
+    fn menu_action(
+        &mut self,
+        action: MenuAction,
+        state: &ExplorerState,
+        actions: &mut Vec<Action>,
+    ) {
         let selected = state.selection.selected;
-        let command = |command| Action::Command(command);
-        let action = match chosen {
-            Some((0, 0)) => Some(command(ExplorerCommand::Activate)),
-            Some((0, 1)) => selected.map(Action::OpenWithSystem),
-            Some((0, 2)) => Some(Action::Copy(
+        let action = match action {
+            MenuAction::Command(command) => Some(Action::Command(command)),
+            MenuAction::OpenWithSystem => selected.map(Action::OpenWithSystem),
+            MenuAction::CopyPath => Some(Action::Copy(
                 state
                     .selected_entry()
                     .map_or(&state.current_directory, |entry| &entry.path)
                     .display()
                     .to_string(),
             )),
-            Some((0, 3)) => {
+            MenuAction::Properties => {
                 if let Some(index) = selected {
                     self.note = Some(Note::Properties(index));
                 }
                 None
             }
-            Some((0, 5)) => Some(Action::Hit(HitTarget::Settings)),
-            Some((0, 7)) => Some(command(ExplorerCommand::Quit)),
-            Some((1, 0)) => Some(command(ExplorerCommand::SetView(ViewMode::Grid))),
-            Some((1, 1)) => Some(command(ExplorerCommand::SetView(ViewMode::List))),
-            Some((1, 3)) => Some(Action::Hit(HitTarget::SettingStep(1, 1))),
-            Some((1, 4)) => Some(Action::Hit(HitTarget::SettingStep(2, 1))),
-            Some((1, 5)) => Some(Action::Hit(HitTarget::SettingStep(12, 1))),
-            Some((1, 6)) => Some(Action::Hit(HitTarget::SettingStep(13, 1))),
-            Some((2, 0)) => Some(command(ExplorerCommand::Back)),
-            Some((2, 1)) => Some(command(ExplorerCommand::Forward)),
-            Some((2, 2)) => Some(command(ExplorerCommand::Parent)),
-            Some((2, 3)) => Some(command(ExplorerCommand::Home)),
-            Some((2, 5)) => Some(command(ExplorerCommand::FocusAddress)),
-            Some((2, 6)) => Some(command(ExplorerCommand::FocusSearch)),
-            Some((2, 7)) => Some(command(ExplorerCommand::Refresh)),
-            Some((3, 0)) => {
+            MenuAction::Settings => Some(Action::Hit(HitTarget::Settings)),
+            MenuAction::Quit => Some(Action::Command(ExplorerCommand::Quit)),
+            MenuAction::Step(row, step) => Some(Action::Hit(HitTarget::SettingStep(row, step))),
+            MenuAction::Keys => {
                 self.note = Some(Note::Keys);
                 None
             }
-            Some((3, 1)) => {
+            MenuAction::About => {
                 self.note = Some(Note::About);
                 None
             }
-            _ => None,
         };
         actions.extend(action);
     }
@@ -2274,27 +2570,53 @@ impl ExplorerUi {
 // ---------------------------------------------------------------------------------------------
 // The settings window.
 
-/// One line of the settings list.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum SettingsLine {
-    Group(&'static str),
-    Row(usize),
-    Gap,
+/// How tall one line of a window is, and whether its words are drawn large: three rows of
+/// large text on a large terminal with scaled text on, else one row.
+fn line_height(big: &BigText, scale: UiScale) -> u16 {
+    if big.mode() != ScaledText::Off && scale.quarters() >= 6 {
+        BigText::min_rows().max(3)
+    } else {
+        1
+    }
 }
 
-fn settings_lines() -> Vec<SettingsLine> {
-    let mut lines = Vec::new();
-    for (group, (title, rows)) in SETTING_GROUPS.iter().enumerate() {
-        if group > 0 {
-            lines.push(SettingsLine::Gap);
-        }
-        lines.push(SettingsLine::Group(title));
-        lines.extend(rows.clone().map(SettingsLine::Row));
-    }
-    lines
+/// How many columns `text` takes as a line `height` rows tall: large text is about three
+/// columns a character at three rows.
+fn line_width(text: &str, height: u16) -> u16 {
+    let count = width_of(text) as u16;
+    if height > 1 { count * 3 + 2 } else { count }
 }
 
 impl ExplorerUi {
+    /// `text` in `rect`: large when `rect` is more than a row tall and there is room, else one
+    /// row of terminal text in its middle.
+    fn line<E: CellEncoder>(
+        &mut self,
+        ui: &mut Ui<'_, E>,
+        rect: Rect,
+        text: &str,
+        foreground: Color,
+        background: Color,
+        align: Align,
+    ) {
+        if rect.height > 1 && self.big_label(ui, rect, text, foreground, background, align) {
+            return;
+        }
+        let row = rect.row(rect.height / 2);
+        let align = match align {
+            Align::Left => trend_ui::Align::Left,
+            Align::Center => trend_ui::Align::Center,
+        };
+        ui.text_aligned(
+            row,
+            text,
+            TextStyle::new(foreground).with_background(TextBackground::Color(background)),
+            align,
+        );
+    }
+
+    /// The settings: a window most of the terminal's size, its sections down the left and the
+    /// chosen section's settings on the right, each with every one of its choices shown.
     fn settings<E: CellEncoder>(
         &mut self,
         ui: &mut Ui<'_, E>,
@@ -2303,23 +2625,26 @@ impl ExplorerUi {
     ) {
         let p = self.p;
         let area = ui.area();
+        let developer = state.settings.developer;
         let selected = state
             .settings_panel
-            .map_or(0, |panel| panel.selected)
+            .map_or(SETTING_GROUPS[0].1[0], |panel| panel.selected)
             .min(SETTINGS_ROWS - 1);
-        let lines = settings_lines();
+        let group = group_of(selected);
         let scale = UiScale::for_terminal(area.width, area.height);
-        let list_width = scale.cells(46).clamp(30, 64);
-        let details_width = scale.cells(40).clamp(28, 72);
-        let max_width = area.width.saturating_sub(4).max(10);
-        let two_columns = max_width >= list_width + details_width + 5;
-        let width = if two_columns {
-            list_width + details_width + 5
-        } else {
-            (list_width + 2).min(max_width)
-        };
-        // Lines, then the subtitle and the footer.
-        let height = (lines.len() as u16 + 6).min(area.height.saturating_sub(2).max(3));
+        let tall = line_height(&self.big, scale);
+        let width = area
+            .width
+            .saturating_sub(6)
+            .min(scale.cells(112))
+            .max(area.width.saturating_sub(2).min(36));
+        // Clear of the menu bar above and the status line below.
+        let menu = menu_rows(self.big.mode(), area.width, area.height);
+        let height = area
+            .height
+            .saturating_sub(2 * (menu + 2))
+            .min(scale.cells(34))
+            .max(area.height.saturating_sub(2).min(14));
         let fresh = !self.settings_open;
         self.settings_open = true;
         let unicode = self.unicode;
@@ -2327,120 +2652,210 @@ impl ExplorerUi {
             title_bar(ui, p, inside, "Settings");
             self.hit(inside, HitTarget::SettingsPanel);
             let mut body = inside.inset_by(1, 0);
-            if body.height >= 6 {
-                let subtitle = body.take_top(2);
-                ink(
-                    ui,
-                    subtitle.row(0),
-                    "ExploreMinal, rendered by TRend",
-                    p.muted,
-                );
-            }
-            let footer = if body.height >= 4 {
+            let footer = if body.height >= 6 {
                 body.take_bottom(1)
             } else {
                 Rect::new(body.x, body.y, 0, 0)
             };
-            let list = if two_columns {
-                body.take_left(list_width)
+            body.take_bottom(1.min(body.height.saturating_sub(4)));
+
+            // The sections, down the left; on a narrow terminal, across the top.
+            let groups: Vec<usize> = visible_groups(developer).collect();
+            let side = groups
+                .iter()
+                .map(|&g| line_width(SETTING_GROUPS[g].0, tall))
+                .max()
+                .unwrap_or(10)
+                + 4;
+            let beside = body.width >= side + 36;
+            let mut tabs = if beside {
+                body.take_left(side)
             } else {
-                body
+                body.take_top(tall)
             };
-            // The list scrolls to keep the selected row in view.
-            let rows = usize::from(list.height).max(1);
-            let at = lines
-                .iter()
-                .position(|&line| line == SettingsLine::Row(selected))
-                .unwrap_or(0);
-            if at < self.settings_scroll {
-                self.settings_scroll = at.saturating_sub(1);
-            } else if at >= self.settings_scroll + rows {
-                self.settings_scroll = at + 1 - rows;
+            if beside {
+                body.take_left(2);
+            } else {
+                body.take_top(1);
             }
-            self.settings_scroll = self.settings_scroll.min(lines.len().saturating_sub(rows));
-            let (left, right) = if unicode { ("‹", "›") } else { ("<", ">") };
-            for (offset, line) in lines
-                .iter()
-                .skip(self.settings_scroll)
-                .take(rows)
-                .enumerate()
-            {
-                let row = list.row(offset as u16);
-                match *line {
-                    SettingsLine::Gap => {}
-                    SettingsLine::Group(title) => ui.heading(row, title),
-                    SettingsLine::Row(index) => {
-                        let (choices, current) = state.setting_choices(index);
-                        let value = choices.get(current).map_or("", String::as_str);
-                        let shown = format!("{left} {value} {right}");
-                        let response =
-                            ui.option_row(row, SETTING_LABELS[index], &shown, index == selected);
-                        self.hit(row, HitTarget::Setting(index));
-                        // The arrows step back and on; the rest of the row steps on.
-                        let wide = width_of(&shown) as u16;
-                        let value_x = row.right().saturating_sub(wide + 1);
-                        let back = Rect::new(value_x, row.y, 2, 1);
-                        let on_arrow = Rect::new(value_x + wide.saturating_sub(2), row.y, 3, 1);
-                        if response.clicked {
-                            let target = if ui.clicked(back) {
-                                HitTarget::SettingStep(index, -1)
-                            } else if ui.clicked(on_arrow) {
-                                HitTarget::SettingStep(index, 1)
-                            } else {
-                                HitTarget::Setting(index)
-                            };
-                            actions.push(Action::Hit(target));
-                        }
-                    }
+            for &g in &groups {
+                let (title, rows) = SETTING_GROUPS[g];
+                let rect = if beside {
+                    let rect = tabs.take_top(tall);
+                    tabs.take_top(if tall > 1 { 1 } else { 0 });
+                    rect
+                } else {
+                    let rect = tabs.take_left((line_width(title, tall) + 4).min(tabs.width));
+                    tabs.take_left(1);
+                    rect
+                };
+                if rect.is_empty() {
+                    continue;
                 }
+                let chosen = g == group;
+                let hovered = ui.hovered(rect);
+                let (fill, text) = if chosen {
+                    (p.selected, p.selected_text)
+                } else if hovered {
+                    (p.hover, p.text)
+                } else {
+                    (p.panel, p.muted)
+                };
+                ui.fill(rect, fill);
+                let mut label = rect;
+                label.take_left(2);
+                self.line(ui, label, title, text, fill, Align::Left);
+                if ui.clicked(rect) {
+                    actions.push(Action::Hit(HitTarget::SettingFocus(rows[0])));
+                }
+                self.hit(rect, HitTarget::SettingFocus(rows[0]));
             }
-            if two_columns {
-                let rule = Rect::new(body.x, body.y, 1, body.height);
+            if beside {
+                let rule = Rect::new(body.x.saturating_sub(2), body.y, 1, body.height);
                 for row in rule.y..rule.bottom() {
                     ink(
                         ui,
-                        Rect::new(rule.x + 1, row, 1, 1),
+                        Rect::new(rule.x, row, 1, 1),
                         if unicode { "│" } else { "|" },
                         p.border,
                     );
                 }
-                let mut details = body.inset_by(3, 0);
-                ui.heading(details.take_top(1), SETTING_LABELS[selected]);
-                details.take_top(1);
-                let used = ui.paragraph(details, SETTING_DESCRIPTIONS[selected]);
-                details.take_top(used + 1);
-                let (choices, current) = state.setting_choices(selected);
-                for (choice, label) in choices.iter().enumerate() {
-                    if details.height == 0 {
+            }
+
+            // The section's settings: a name, its choices, and for the selected one what it
+            // does.
+            let (title, rows) = SETTING_GROUPS[group];
+            if !p.tags || body.height < 8 {
+                ui.heading(body.take_top(1), title);
+            } else {
+                ink(
+                    ui,
+                    body.take_top(1),
+                    &format!("[ {} ]", title.to_uppercase()),
+                    p.accent,
+                );
+            }
+            body.take_top(1);
+            // How tall each setting is: its name, its choices (wrapped to the width), and a
+            // line for what it does or a gap. When they do not all fit, the list starts late
+            // enough for the selected one to show.
+            let chip = tall;
+            let row_height = |row: usize| -> u16 {
+                let room = body.width.saturating_sub(2).max(1);
+                let (choices, _) = state.setting_choices(row);
+                let (mut lines, mut used) = (1_u16, 0_u16);
+                for name in &choices {
+                    let wide = (line_width(name, chip) + 4).min(room);
+                    if used > 0 && used + wide > room {
+                        lines += 1;
+                        used = 0;
+                    }
+                    used += wide + 1;
+                }
+                let gap = if chip > 1 { lines - 1 } else { 0 };
+                tall + lines * chip + gap + if row == selected { 3 } else { 1 }
+            };
+            let at = rows.iter().position(|&row| row == selected).unwrap_or(0);
+            let mut start = 0;
+            while start < at
+                && rows[start..=at]
+                    .iter()
+                    .map(|&row| row_height(row))
+                    .sum::<u16>()
+                    > body.height
+            {
+                start += 1;
+            }
+            for &row in &rows[start..] {
+                if body.height < 2 {
+                    break;
+                }
+                let chosen = row == selected;
+                let label = body.take_top(tall);
+                let mark = Rect::new(label.x, label.y, 1, label.height);
+                if chosen {
+                    ui.fill(mark, p.accent);
+                }
+                let mut words = label;
+                words.take_left(2);
+                self.line(
+                    ui,
+                    words,
+                    SETTING_LABELS[row],
+                    if chosen { p.text } else { p.muted },
+                    p.panel,
+                    Align::Left,
+                );
+                if ui.clicked(label) {
+                    actions.push(Action::Hit(HitTarget::SettingFocus(row)));
+                }
+                self.hit(label, HitTarget::Setting(row));
+
+                // Every choice, as a button; the current one filled. They wrap onto more
+                // lines when they do not fit on one.
+                let (choices, current) = state.setting_choices(row);
+                let mut line = body.take_top(chip.min(body.height));
+                line.take_left(2);
+                for (choice, name) in choices.iter().enumerate() {
+                    let wide = (line_width(name, chip) + 4).min(line.width.max(1));
+                    if wide > line.width && body.height > chip {
+                        body.take_top(if chip > 1 { 1 } else { 0 });
+                        line = body.take_top(chip.min(body.height));
+                        line.take_left(2);
+                    }
+                    if line.is_empty() {
                         break;
                     }
-                    let row = details.take_top(1);
-                    let mark = if choice == current {
-                        if unicode { "●" } else { "*" }
+                    let rect = line.take_left(wide.min(line.width));
+                    line.take_left(1);
+                    let on = choice == current;
+                    let hovered = ui.hovered(rect);
+                    let (fill, text) = if on {
+                        (p.accent, p.on_accent)
+                    } else if hovered {
+                        (p.hover, p.text)
                     } else {
-                        ""
+                        (p.input, p.text)
                     };
-                    if ui.option_row(row, label, mark, choice == current).clicked {
-                        actions.push(Action::Hit(HitTarget::SettingChoice(selected, choice)));
+                    ui.fill(rect, fill);
+                    self.line(ui, rect, name, text, fill, Align::Center);
+                    if ui.clicked(rect) {
+                        actions.push(Action::Hit(HitTarget::SettingChoice(row, choice)));
                     }
-                    self.hit(row, HitTarget::SettingChoice(selected, choice));
+                    self.hit(rect, HitTarget::SettingChoice(row, choice));
+                }
+                if chosen && body.height >= 3 {
+                    // What it does, on up to two lines, then a gap.
+                    let mut about = body.take_top(3.min(body.height));
+                    about.take_left(2);
+                    about.take_bottom(1);
+                    ui.paragraph(about, SETTING_DESCRIPTIONS[row]);
+                } else {
+                    body.take_top(1.min(body.height));
                 }
             }
+
             if !footer.is_empty() {
                 let arrows = if unicode {
-                    [("↑↓", "select"), ("←→", "change"), ("Esc", "close")]
+                    [
+                        ("↑↓", "setting"),
+                        ("←→", "change"),
+                        ("Tab", "section"),
+                        ("Esc", "close"),
+                    ]
                 } else {
                     [
-                        ("Up/Down", "select"),
+                        ("Up/Down", "setting"),
                         ("Left/Right", "change"),
+                        ("Tab", "section"),
                         ("Esc", "close"),
                     ]
                 };
-                if ui.key_hints(footer, &arrows) == Some(2) {
+                if ui.key_hints(footer, &arrows) == Some(3) {
                     actions.push(Action::Hit(HitTarget::CloseSettings));
                 }
                 let close = Rect::new(footer.right().saturating_sub(9), footer.y, 9, 1);
-                if footer.width > 50 && ui.button(close, "Close").clicked {
+                if footer.width > 60 && ui.button(close, "Close").clicked {
                     actions.push(Action::Hit(HitTarget::CloseSettings));
                 }
             }
@@ -2816,6 +3231,9 @@ impl ExplorerUi {
         row: Rect,
         actions: &mut Vec<Action>,
     ) -> u16 {
+        if !self.developer {
+            return row.right();
+        }
         let label = if self.media_viewer.pixel_view_active() {
             "Pixel view: on"
         } else {
@@ -3492,7 +3910,15 @@ mod tests {
         state.open_settings();
         screen.draw(&state, &[]);
         assert!(screen.text().contains("Settings"));
-        assert!(screen.text().contains("Cell encoder"));
+        assert!(screen.text().contains("Theme"));
+        assert!(
+            screen.text().contains("Pictures"),
+            "the sections are listed"
+        );
+        assert!(
+            !screen.text().contains("Developer\n"),
+            "not without developer options"
+        );
         // Under the window nothing hears the click.
         screen.click(card.x + 1, card.y + 1);
         let actions = screen.draw(&state, &[]);
@@ -3502,23 +3928,43 @@ mod tests {
                 .any(|action| matches!(action, Action::Hit(HitTarget::Entry(_)))),
             "{actions:?}"
         );
-        // Its rows answer the mouse; the arrows are the app's.
+        // A section's name shows its settings; a setting's name selects it; a choice picks
+        // it; the arrows are the app's.
+        let folders = screen.target(HitTarget::SettingFocus(1));
+        screen.click(folders.x + 1, folders.y);
+        let actions = screen.draw(&state, &[]);
+        assert!(
+            actions.contains(&Action::Hit(HitTarget::SettingFocus(1))),
+            "{actions:?}"
+        );
+        state.select_setting(2);
+        screen.draw(&state, &[]);
         let row = screen.target(HitTarget::Setting(2));
-        screen.click(row.x + 2, row.y);
+        screen.click(row.x + 3, row.y);
         screen.key(KitKey::Down);
         let actions = screen.draw(&state, &[]);
         assert!(
-            actions.contains(&Action::Hit(HitTarget::Setting(2))),
+            actions.contains(&Action::Hit(HitTarget::SettingFocus(2))),
             "{actions:?}"
         );
         assert!(actions.contains(&Action::Key(Key::Down, Modifiers::default())));
-        // A narrow terminal drops the details pane but keeps every row reachable.
-        for (width, height) in [(40, 12), (80, 24), (240, 72)] {
-            screen.resize(width, height);
-            for selected in 0..SETTINGS_ROWS {
-                state.select_setting(selected);
-                screen.draw(&state, &[]);
-                screen.target(HitTarget::Setting(selected));
+        let spacious = screen.target(HitTarget::SettingChoice(2, 2));
+        screen.click(spacious.x + 1, spacious.y);
+        let actions = screen.draw(&state, &[]);
+        assert!(
+            actions.contains(&Action::Hit(HitTarget::SettingChoice(2, 2))),
+            "{actions:?}"
+        );
+        // Every row shown can be reached at any size, the developer ones with them on.
+        for developer in [false, true] {
+            state.settings.developer = developer;
+            for (width, height) in [(40, 14), (80, 24), (240, 72)] {
+                screen.resize(width, height);
+                for selected in crate::settings::visible_rows(developer) {
+                    state.select_setting(selected);
+                    screen.draw(&state, &[]);
+                    screen.target(HitTarget::Setting(selected));
+                }
             }
         }
     }
@@ -3529,15 +3975,16 @@ mod tests {
         let mut screen = Screen::new(100, 30, true);
         screen.draw(&state, &[]);
         // "View" is the second title.
-        screen.click(7, 0);
+        screen.click(10, 0);
         screen.draw(&state, &[]);
         assert!(screen.text().contains("Thumbnails"));
+        assert!(screen.text().contains("Bigger cards"));
         let lines = screen.text();
         let row = lines
             .lines()
-            .position(|line| line.contains("List        Ctrl+2"))
+            .position(|line| line.contains("List") && line.contains("Ctrl+2"))
             .unwrap() as u16;
-        screen.click(9, row);
+        screen.click(11, row);
         let actions = screen.draw(&state, &[]);
         assert!(
             actions.contains(&Action::Command(ExplorerCommand::SetView(ViewMode::List))),
