@@ -394,6 +394,11 @@ impl GpuEncoder {
         Ok(())
     }
 
+    // The long one. Most of what follows is not encoding at all: it is the paperwork wgpu asks
+    // for before it will let the card look at a single pixel. Buffers are made (once, then kept,
+    // because making them every frame is how you lose to the CPU), filled, bound, dispatched,
+    // copied back and mapped. The lines that do the actual work are the `dispatch_workgroups`
+    // calls. Everything else is the card's front desk.
     /// Runs the encoder (after the fitting stage, with `scale`) on the card. `Ok(true)` asks for
     /// the frame to be made on the CPU instead.
     fn run(

@@ -556,6 +556,9 @@ fn trace_contour(points: &[(f32, f32, bool)], path: &mut Vec<PathOp>) {
 pub(crate) mod tests {
     use super::*;
 
+    // A font, built one big-endian byte at a time, by hand, for tests. It has three letters. It
+    // took longer than it should have. Treat it with the respect owed to anything that needed
+    // table offsets counted on fingers.
     /// A tiny hand-built TrueType font: glyph 1 is a square ('A'), glyph 2 a diamond made of
     /// off-curve points ('B'), glyph 3 a composite of glyph 1 moved right ('C'); 1000 units per em.
     pub(crate) fn tiny_font() -> Vec<u8> {

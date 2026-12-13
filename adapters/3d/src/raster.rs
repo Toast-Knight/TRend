@@ -705,6 +705,10 @@ const BAYER: [f32; 16] = [
     0.03, 0.53, 0.16, 0.66, 0.78, 0.28, 0.91, 0.41, 0.22, 0.72, 0.09, 0.59, 0.97, 0.47, 0.84, 0.34,
 ];
 
+// The heart of the software renderer, and the part that runs for every pixel, so it is long in
+// the way inner loops get long: anything that could be worked out earlier was, and what is
+// left lives here. The first pass finds the nearest surface under each pixel, the second
+// lights it. They are separate so a pixel hidden behind something is never lit for nothing.
 /// Visibility then shading for rows `first_row .. first_row + band.height()`.
 fn draw_band(
     frame: &Frame<'_>,
@@ -1033,6 +1037,9 @@ impl<'a> Shader<'a> {
         }
     }
 
+    // Lighting. All of it: base colour, metal and roughness, ambient occlusion, emission, normal
+    // maps, reflections and the rest. Each part is short; there are just a lot of parts, because
+    // real materials refuse to be one number.
     /// The lit colour of `triangle` at barycentric `weights`.
     fn shade(&self, triangle: &Prepared, weights: [f32; 3]) -> [u8; 3] {
         let corners = &triangle.corners;

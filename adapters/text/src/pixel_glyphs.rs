@@ -1,5 +1,9 @@
 // Generated from a hand-drawn 5x9 pixel font (rows 0-6 cap height, 7-8 descenders).
 // Each row is 5 bits, most significant (bit 4) on the left.
+//
+// That is 105 characters, each one drawn on a grid of 45 squares and then written down as nine
+// small numbers, with the care usually reserved for illuminated manuscripts. Reading the numbers
+// is not recommended. Writing them out in binary and squinting works.
 
 /// (character, rows), sorted by character.
 pub(crate) const GLYPHS: &[(char, [u8; 9])] = &[

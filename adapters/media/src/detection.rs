@@ -214,6 +214,7 @@ fn detect_magic(bytes: &[u8]) -> Option<MediaDetection> {
     None
 }
 
+// The same list again, as MIME types, which are file extensions wearing a suit.
 fn detect_mime(mime: &str) -> Option<MediaDetection> {
     let mime = mime.split(';').next()?.trim().to_ascii_lowercase();
     let (category, format) = match mime.as_str() {
@@ -244,6 +245,8 @@ fn detect_mime(mime: &str) -> Option<MediaDetection> {
     ))
 }
 
+// Every name a format goes by, as file extensions. Most formats have one. JPEG has
+// two, because the 1990s could not decide whether file names get three letters or four.
 fn detect_extension(path: &Path) -> Option<MediaDetection> {
     let extension = path.extension()?.to_str()?;
     let (category, format) = match extension.to_ascii_lowercase().as_str() {

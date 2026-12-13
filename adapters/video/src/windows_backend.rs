@@ -100,6 +100,10 @@ impl VideoDecoder {
         CAPABILITIES
     }
 
+    // Opening a video on Windows: make a source reader, ask it nicely for RGB32, then ask what
+    // size and stride the frames actually came out as, because the first answer is a
+    // suggestion. Every step can fail in its own special way, and every one is checked. Long,
+    // but long the way a form at the bank is long.
     /// Opens a video file. Fails if the limits are unusable, or the file is of a kind or size this decoder does not accept.
     pub fn open(path: &Path, limits: DecodeLimits) -> Result<Self, VideoError> {
         if limits.max_buffered_frames == 0 || limits.max_decoded_bytes == 0 {

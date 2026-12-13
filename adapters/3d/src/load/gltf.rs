@@ -673,6 +673,10 @@ struct Builder {
 }
 
 impl Builder {
+    // glTF is a JSON file describing where, in a separate pile of bytes, the actual data is.
+    // Every attribute goes through the same three hops (accessor, buffer view, buffer), comes
+    // in one of several number types, may be normalised, and may be missing. This follows all
+    // of those hops for one primitive and comes back with triangles, slightly out of breath.
     fn add_primitive(
         &mut self,
         document: &mut Document<'_>,

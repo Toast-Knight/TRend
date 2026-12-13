@@ -150,6 +150,9 @@ pub fn columns(character: char) -> u8 {
     if code < 0x300 || (0x2500..=0x25FF).contains(&code) || (0x1FB00..=0x1FBFF).contains(&code) {
         return 1;
     }
+    // A short, hand-picked summary of Unicode's opinion on how wide things are. The real tables
+    // run to thousands of ranges; these cover what terminals actually meet. If an emoji you love
+    // comes out the wrong width, it is on a page of the standard we did not get to.
     const ZERO: [(u32, u32); 17] = [
         (0x0300, 0x036F),   // combining diacritical marks
         (0x0483, 0x0489),   // Cyrillic combining marks

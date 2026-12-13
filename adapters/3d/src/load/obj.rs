@@ -29,6 +29,11 @@ pub fn parse_obj(
     parse_obj_with(text, mtl, |_| None, limits)
 }
 
+// OBJ is the format everyone can write and nobody wrote down properly. Indices start at 1,
+// unless they are negative, in which case they count back from the end. Faces can have any
+// number of corners, materials live in a second file that may or may not exist, and every
+// exporter has its own ideas about the rest. This function is long because it is polite to
+// all of them.
 /// Like [`parse_obj`], with `texture` loading the pictures MTL files name (`map_Kd`, `map_Ke`,
 /// `map_Bump`/`norm`, `map_Pr`, `map_Pm`, `map_d`). When a material uses a texture or other
 /// physically based property, the mesh gets [`Mesh::materials`] instead of per-triangle colours.

@@ -1,5 +1,7 @@
 use crate::cell::Color;
 
+// The sixteen colours every terminal agrees on by name and disagrees on by value. These are the
+// classic VGA-style ones, picked because somebody had to pick.
 const ANSI_16: [(u8, u8, u8); 16] = [
     (0, 0, 0),
     (128, 0, 0),

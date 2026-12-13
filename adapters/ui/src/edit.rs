@@ -460,6 +460,11 @@ impl<E: CellEncoder> Ui<'_, E> {
         response
     }
 
+    // A text editor, inside a user interface kit, inside a terminal. Every key here has an
+    // opinion about where the cursor should end up, and this function (with the key handling
+    // it shares with the text field) settles those arguments: where Up lands on a shorter
+    // line, where the view scrolls when the cursor walks off the edge, and what a paste does to
+    // whatever was selected.
     /// Many lines of text to type into, scrolling both ways. Enter starts a new line; the
     /// arrows, Home, End, Page Up and Page Down move; selecting, copying and pasting work as
     /// in [`Self::text_field`]. Lines are not wrapped: a long one scrolls sideways.

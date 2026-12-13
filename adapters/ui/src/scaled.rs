@@ -166,6 +166,10 @@ fn symbol(pixels: &mut PixelViewMut<'_>, at: Block, character: char, ink: [u8; 4
     true
 }
 
+// Large text, the expensive way: every fill and every letter of a frame is drawn as real
+// pixels, in the order the program asked for them, and only then turned back into cells. It
+// is nearly two hundred lines of carefully stacking things on top of other things, which is
+// all a user interface ever really is.
 /// Draws a frame's fills and text into the surface's pixels, in the order they were made,
 /// around and over the pictures that are already there, and encodes the whole screen.
 pub(crate) fn paint<E: CellEncoder>(

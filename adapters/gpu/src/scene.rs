@@ -284,6 +284,11 @@ impl GpuRenderer {
         self.cpu.render(mesh, camera, style, target, pixel_aspect)
     }
 
+    // Two hundred lines to draw some triangles, which is a normal number for a GPU and an alarming
+    // one for anything else. In order: make sure the mesh, textures and surroundings are on the
+    // card (only when they change), fill in this frame's camera and lights, run the passes,
+    // then copy the picture back, because a terminal cannot be handed a GPU texture no matter
+    // how politely you ask.
     fn draw(
         &mut self,
         mesh: &Mesh,
@@ -499,6 +504,11 @@ impl GpuRenderer {
         Ok(stats)
     }
 
+    // A render pipeline, filled out in full and in triplicate. wgpu wants every field of every
+    // descriptor said out loud, including the ones everybody leaves at the default, so this is
+    // mostly a form. The real decisions fit on a sticky note: the vertex layout matches
+    // `corners_of`, the depth test keeps the nearest surface, and see-through surfaces get
+    // blending switched on.
     fn build_pipelines(&self) -> Pipelines {
         let device = &self.gpu.device;
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
