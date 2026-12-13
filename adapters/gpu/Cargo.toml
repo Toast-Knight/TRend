@@ -16,5 +16,11 @@ include = ["/src/**", "/examples/**", "/README.md", "/LICENSE", "/NOTICE"]
 trend = { version = "0.1.2", path = "../.." }
 wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "vulkan", "metal", "dx12", "gles"] }
 pollster = "0.4"
+trend-3d = { version = "0.1.2", path = "../3d", optional = true }
+
+[features]
+default = []
+# GpuRenderer: trend-3d's renderer on the graphics card.
+3d = ["dep:trend-3d"]
 
 [workspace]

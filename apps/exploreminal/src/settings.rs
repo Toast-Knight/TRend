@@ -573,7 +573,7 @@ pub const SETTING_DESCRIPTIONS: [&str; SETTINGS_ROWS] = [
     "The whole look: the dark one, Windows 98 (grey bevels, navy title bars), Frutiger Aero (glossy sky blue) or TRend (black and grey with cyan and pink, after the website).",
     "Music as ExploreMinal starts: the module in its music folder, from 9 seconds, fading out from 25.",
     "Adds the Developer section, and the pixel view: P in the media viewer opens a larger copy of the picture in your browser.",
-    "What turns pictures into cells: the CPU, or the graphics card. The cells are the same; the card can be quicker on large windows. With no card, the CPU draws.",
+    "What draws pictures, video and 3D models: the CPU, or the graphics card, which can be quicker on large windows. The picture is the same either way. With no card, the CPU draws.",
 ];
 
 /// Settings sections: a title and the rows it holds, in the order they are shown.

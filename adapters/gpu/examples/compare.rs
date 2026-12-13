@@ -1,8 +1,9 @@
-//! Times each encoder on the CPU and on the graphics card at a few terminal sizes, and checks
-//! the cells match. Run it on your own machine:
+//! Times TRend's work on the CPU and on the graphics card, and checks the results match: each
+//! encoder at a few terminal sizes, a 1080p video frame fitted to the terminal, and (with the
+//! `3d` feature) a 3D model. Run it on your own machine:
 //!
 //! ```text
-//! cargo run --release --example compare
+//! cargo run --release --all-features --example compare
 //! ```
 
 use std::time::Instant;
@@ -84,4 +85,107 @@ fn main() {
             );
         }
     }
+    pictures(&gpu);
+    #[cfg(feature = "3d")]
+    models(&gpu);
+}
+
+/// A 1080p frame fitted to a large terminal, as a video player does each frame.
+fn pictures(gpu: &std::sync::Arc<Gpu>) {
+    use trend::{SamplingFilter, Surface, TerminalCapabilities, Viewport};
+    println!("\nA 1920x1080 frame fitted to 240x67 sextant cells:");
+    let (width, height) = (1920_u32, 1080_u32);
+    let mut pixels = Vec::with_capacity((width * height * 4) as usize);
+    for y in 0..height {
+        for x in 0..width {
+            pixels.extend_from_slice(&[
+                (x * 255 / width) as u8,
+                (y * 255 / height) as u8,
+                ((x ^ y) & 255) as u8,
+                255,
+            ]);
+        }
+    }
+    let layout = PixelLayout::new(width, height, PixelFormat::Rgba8, AlphaMode::Straight);
+    let view = PixelFrameView::from_layout(&pixels, layout).expect("frame");
+    for sampling in [
+        SamplingFilter::Nearest,
+        SamplingFilter::Bilinear,
+        SamplingFilter::Area,
+    ] {
+        let image = trend::ImageSource::new(view).with_sampling(sampling);
+        let viewport = Viewport {
+            width: 240,
+            height: 67,
+        };
+        let mut surface =
+            Surface::new(Sextant, viewport, TerminalCapabilities::detect()).expect("surface");
+        let encoder = GpuEncoder::new(gpu.clone(), GpuEncoding::Sextant);
+        let mut cells = CellFrame::default();
+        cells
+            .resize(viewport.width, viewport.height)
+            .expect("cells");
+        surface.encode_image(&image).expect("cpu");
+        encoder
+            .encode_image(&image, surface.spec(), cells.view_mut())
+            .expect("gpu");
+        let runs = 10;
+        let started = Instant::now();
+        for _ in 0..runs {
+            surface.encode_image(&image).expect("cpu");
+        }
+        let cpu_ms = started.elapsed().as_secs_f64() * 1000.0 / f64::from(runs);
+        let started = Instant::now();
+        for _ in 0..runs {
+            encoder
+                .encode_image(&image, surface.spec(), cells.view_mut())
+                .expect("gpu");
+        }
+        let gpu_ms = started.elapsed().as_secs_f64() * 1000.0 / f64::from(runs);
+        let same = surface.cells().cells() == cells.cells();
+        println!(
+            "  {:<9} CPU {cpu_ms:>7.2} ms   GPU {gpu_ms:>7.2} ms   same cells: {}",
+            format!("{sampling:?}"),
+            if same { "yes" } else { "NO" }
+        );
+    }
+}
+
+/// A model drawn at a large terminal's size.
+#[cfg(feature = "3d")]
+fn models(gpu: &std::sync::Arc<Gpu>) {
+    use trend::{PixelAspect, PixelBuffer};
+    use trend_3d::{OrbitCamera, RenderStyle, UpAxis};
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../apps/exploreminal/test-media/models/pbr-showcase.glb");
+    let Ok(mesh) = trend_3d::load(&path, trend_3d::ModelLimits::default()) else {
+        return;
+    };
+    println!("\nA textured model drawn at 480x268 pixels (240x67 sextant cells):");
+    let camera = OrbitCamera::framing_mesh(&mesh, UpAxis::Y).expect("camera");
+    let style = RenderStyle::default();
+    let aspect = PixelAspect {
+        width: 1,
+        height: 1,
+    };
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |count| count.get())
+        .min(8);
+    let mut cpu = trend_3d::Renderer::with_threads(threads);
+    let mut card = trend_gpu::GpuRenderer::new(gpu.clone());
+    let mut buffer = PixelBuffer::new(480, 268).expect("pixels");
+    cpu.render(&mesh, &camera, &style, buffer.view_mut(), aspect);
+    card.render(&mesh, &camera, &style, buffer.view_mut(), aspect);
+    let runs = 10;
+    let started = Instant::now();
+    for _ in 0..runs {
+        cpu.render(&mesh, &camera, &style, buffer.view_mut(), aspect);
+    }
+    let cpu_ms = started.elapsed().as_secs_f64() * 1000.0 / f64::from(runs);
+    let started = Instant::now();
+    for _ in 0..runs {
+        card.render(&mesh, &camera, &style, buffer.view_mut(), aspect);
+    }
+    let gpu_ms = started.elapsed().as_secs_f64() * 1000.0 / f64::from(runs);
+    println!("  CPU ({threads} threads) {cpu_ms:>7.2} ms   GPU {gpu_ms:>7.2} ms");
 }

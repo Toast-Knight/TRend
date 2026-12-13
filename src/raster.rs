@@ -65,6 +65,31 @@ impl<'a> ImageSource<'a> {
         self
     }
 
+    /// The picture being fitted.
+    pub const fn pixels(&self) -> PixelFrameView<'a> {
+        self.pixels
+    }
+
+    /// How the picture is fitted to the surface.
+    pub const fn fit(&self) -> FitMode {
+        self.fit
+    }
+
+    /// The filter used when the picture is resized.
+    pub const fn sampling(&self) -> SamplingFilter {
+        self.sampling
+    }
+
+    /// The zoom, pan and alignment.
+    pub const fn transform(&self) -> RenderTransform {
+        self.transform
+    }
+
+    /// The colour see-through pixels are laid over, if any.
+    pub const fn alpha_background(&self) -> Option<Color> {
+        self.alpha_background
+    }
+
     /// Resizes `target` to the spec and writes every pixel. Pixels outside the
     /// fitted image are transparent.
     pub fn render_into(
@@ -211,6 +236,13 @@ impl SourceMapping {
     /// The spec this mapping was made for.
     pub const fn spec(&self) -> &RasterSpec {
         &self.spec
+    }
+
+    /// Where the picture lands: its sampled size and its offset on the surface. Another
+    /// sampler (on a graphics card, say) reads the same source pixels from this as the built-in
+    /// filters do.
+    pub const fn geometry(&self) -> &RenderGeometry {
+        &self.geometry
     }
 
     /// The source pixel shown at surface pixel `(x, y)`, or `None` where the

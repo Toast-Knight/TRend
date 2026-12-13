@@ -222,3 +222,120 @@ fn a_switchable_encoder_gives_the_same_cells_both_ways() {
     eprintln!("drawn by {}", encoder.drawn_by());
     assert_eq!(off_cells.cells(), on_cells.cells());
 }
+
+#[test]
+fn pictures_fitted_on_the_card_give_the_surface_cells() {
+    use trend::{
+        Color, FitMode, ImageSource, RenderTransform, SamplingFilter, Surface,
+        TerminalCapabilities, Viewport,
+    };
+    let Some(gpu) = gpu() else { return };
+    let capabilities = TerminalCapabilities::detect();
+    // An opaque photo-like picture, and one with see-through parts.
+    let (width, height) = (333_u32, 187_u32);
+    let mut opaque = picture(width, height, 21);
+    for pixel in opaque.as_chunks_mut::<4>().0 {
+        pixel[3] = 255;
+    }
+    let holes = picture(width, height, 22);
+    let mut cases = 0;
+    for (cpu, encoding, name) in encoders() {
+        for (viewport, pixels, see_through) in [
+            (
+                Viewport {
+                    width: 80,
+                    height: 24,
+                },
+                &opaque,
+                false,
+            ),
+            (
+                Viewport {
+                    width: 41,
+                    height: 13,
+                },
+                &holes,
+                true,
+            ),
+            (
+                Viewport {
+                    width: 200,
+                    height: 60,
+                },
+                &opaque,
+                false,
+            ),
+        ] {
+            for sampling in [
+                SamplingFilter::Nearest,
+                SamplingFilter::Bilinear,
+                SamplingFilter::Area,
+            ] {
+                for fit in [FitMode::Contain, FitMode::Cover, FitMode::Stretch] {
+                    for background in [None, Some(Color::rgb(10, 200, 30))] {
+                        let transform = RenderTransform {
+                            zoom_percent: 140,
+                            pan_x_cells: 3,
+                            pan_y_cells: -2,
+                            ..RenderTransform::default()
+                        };
+                        for transform in [RenderTransform::default(), transform] {
+                            let layout = PixelLayout::new(
+                                width,
+                                height,
+                                PixelFormat::Rgba8,
+                                AlphaMode::Straight,
+                            );
+                            let view = PixelFrameView::from_layout(pixels, layout).unwrap();
+                            let image = ImageSource::new(view)
+                                .with_sampling(sampling)
+                                .with_fit(fit)
+                                .with_transform(transform)
+                                .with_alpha_background(background);
+                            let mut surface = Surface::new(
+                                cpu_copy(cpu.as_ref(), encoding),
+                                viewport,
+                                capabilities,
+                            )
+                            .unwrap();
+                            surface.encode_image(&image).unwrap();
+                            let encoder = GpuEncoder::new(Arc::clone(&gpu), encoding);
+                            let mut cells = CellFrame::default();
+                            cells.resize(viewport.width, viewport.height).unwrap();
+                            encoder
+                                .encode_image(&image, surface.spec(), cells.view_mut())
+                                .unwrap();
+                            assert!(!encoder.is_lost());
+                            let label = format!(
+                                "{name} {viewport:?} {sampling:?} {fit:?} {background:?} see-through {see_through}"
+                            );
+                            for (index, (want, have)) in surface
+                                .cells()
+                                .cells()
+                                .iter()
+                                .zip(cells.cells())
+                                .enumerate()
+                            {
+                                assert_eq!(want, have, "{label}: cell {index}");
+                            }
+                            cases += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    eprintln!("{cases} pictures matched");
+}
+
+/// The CPU encoder for `encoding`, owned, for a Surface.
+fn cpu_copy(_: &dyn CellEncoder, encoding: GpuEncoding) -> Box<dyn CellEncoder> {
+    match encoding {
+        GpuEncoding::HalfBlock => Box::new(HalfBlock),
+        GpuEncoding::Quadrant => Box::new(Quadrant),
+        GpuEncoding::Sextant => Box::new(Sextant),
+        GpuEncoding::Braille => Box::new(Braille),
+        GpuEncoding::Density(density) => Box::new(density),
+        _ => unreachable!(),
+    }
+}

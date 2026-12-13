@@ -33,3 +33,19 @@ pub fn status() -> Option<String> {
         None => "no graphics card answered, so the CPU draws".to_string(),
     })
 }
+
+/// Whether the pixel view is open. It shows the CPU's copy of the picture, so pictures are
+/// fitted on the CPU while it is.
+pub fn set_pixel_view(open: bool) {
+    pixel_view_flag().store(open, Ordering::Relaxed);
+}
+
+fn pixel_view_flag() -> &'static AtomicBool {
+    static OPEN: AtomicBool = AtomicBool::new(false);
+    &OPEN
+}
+
+/// Whether pictures (photos, video frames) are fitted and encoded on the graphics card.
+pub fn fits_pictures() -> bool {
+    enabled() && !pixel_view_flag().load(Ordering::Relaxed)
+}

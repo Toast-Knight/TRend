@@ -6,11 +6,20 @@ All notable changes to TRend are documented here.
 
 ### Added
 
-- **`trend-gpu`**, a new optional crate: TRend's cell encoders (half block, quadrant, sextant,
-  Braille and density) on the graphics card, through `wgpu`. It gives exactly the cells the CPU
-  encoders give, for every pixel layout, and falls back to the CPU by itself if the card stops
-  answering. `Switchable` moves a program between the CPU and the card while it runs. It sits
-  outside the main workspace, so nothing else needs `wgpu`.
+- **`trend-gpu`**, a new optional crate that does TRend's work on the graphics card, through
+  `wgpu`. Nothing else needs it, and the CPU stays the default.
+  - The cell encoders (half block, quadrant, sextant, Braille and density) give exactly the
+    cells the CPU encoders give, for every pixel layout.
+  - `GpuEncoder::encode_image` fits a picture or video frame to the terminal on the card as well,
+    so only the cells come back. Its cells are exactly those of `Surface::encode_image`.
+  - `GpuRenderer` (the `3d` feature) is trend-3d's renderer on the card: the same call, lighting,
+    materials, textures, surroundings, fog, edges and wireframe, matching trend-3d's pictures to
+    within a step of rounding.
+  - Everything falls back to the CPU by itself if the card reports an error, and `Switchable`
+    moves a program between the CPU and the card while it runs.
+- `ImageSource` can be asked for its pixels, fit, sampling, transform and matte, and
+  `SourceMapping` for its geometry, so another sampler can read the same source pixels.
+- trend-3d: `Texture::level` hands out a texture's smaller copies.
 
 ### Website
 
@@ -63,8 +72,9 @@ All notable changes to TRend are documented here.
   and headings written as tags. It has icons of its own: hard-edged plates in white and grey,
   each with one bright mark, and chevrons, a square loop and sliders in the toolbar.
 - ExploreMinal and TRend Beat can draw on the graphics card. ExploreMinal has a Drawing setting
-  (CPU or GPU) under Pictures; Beat has "Draw on the GPU" in its Look drawer. Both use
-  `trend-gpu`, so the pictures are the same either way, and with no card the CPU draws.
+  (CPU or GPU) under Pictures, which covers photos, video and the 3D model viewer; Beat has
+  "Draw on the GPU" in its Look drawer. Both use `trend-gpu`, the picture is the same either
+  way, the CPU stays the default, and with no card the CPU draws.
 
 ## 0.1.2 - 2026-12-12
 

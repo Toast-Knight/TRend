@@ -66,6 +66,8 @@ impl<'a> ImageJob<'a> {
 /// Encodes images into cells, keeping one TRend surface alive between calls.
 pub struct CellImager {
     surface: Option<(CellStyle, Surface<DynEncoder>)>,
+    /// The same encoder again, for pictures fitted on the graphics card (see [`crate::gpu`]).
+    card: Option<(CellStyle, trend_gpu::Switchable)>,
     threads: usize,
 }
 
@@ -90,6 +92,7 @@ impl CellImager {
     pub const fn new() -> Self {
         Self {
             surface: None,
+            card: None,
             threads: 1,
         }
     }
@@ -101,6 +104,7 @@ impl CellImager {
             .min(8);
         Self {
             surface: None,
+            card: None,
             threads,
         }
     }
@@ -146,6 +150,25 @@ impl CellImager {
         let parallel = threads > 1
             && !crate::gpu::enabled()
             && usize::from(job.viewport.width) * usize::from(job.viewport.height) >= 2_000;
+        if job.dither_strength == 0 && crate::gpu::fits_pictures() {
+            // The picture goes to the card at its own size and only the cells come back.
+            let spec = *self.surface_for(job.style, job.viewport)?.spec();
+            if self
+                .card
+                .as_ref()
+                .is_none_or(|(style, _)| *style != job.style)
+            {
+                let encoder =
+                    trend_gpu::Switchable::new(job.style.gpu_encoding(), crate::gpu::switch());
+                self.card = Some((job.style, encoder));
+            }
+            let (_, encoder) = self.card.as_ref().expect("card encoder exists");
+            out.resize(job.viewport.width, job.viewport.height)
+                .map_err(RenderError::CellBuffer)?;
+            encoder.encode_image(&image, &spec, out.view_mut())?;
+            out.set_generation(generation);
+            return Ok(());
+        }
         let surface = self.surface_for(job.style, job.viewport)?;
         if job.dither_strength == 0 {
             if parallel {

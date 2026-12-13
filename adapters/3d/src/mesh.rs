@@ -339,6 +339,19 @@ impl Texture {
         })
     }
 
+    /// One copy of the texture: 0 is the texture itself, 1 to [`Texture::levels`] the smaller
+    /// copies, each half the size of the one before. Width, height and RGBA pixels; `None` past
+    /// the last. A renderer that keeps its own copies (on a graphics card, say) reads them here.
+    pub fn level(&self, index: u32) -> Option<(u32, u32, &[u8])> {
+        match index.checked_sub(1) {
+            None => Some((self.width, self.height, &self.pixels)),
+            Some(smaller) => self
+                .smaller()
+                .get(smaller as usize)
+                .map(|level| (level.width, level.height, level.pixels.as_slice())),
+        }
+    }
+
     /// How many times the texture can be halved: the highest level [`Self::sample_level`] has.
     pub fn levels(&self) -> u32 {
         self.smaller().len() as u32

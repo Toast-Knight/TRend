@@ -287,6 +287,8 @@ pub struct ModelViewer {
     auto_rotate: bool,
     last_tick: Option<Instant>,
     renderer: Renderer,
+    /// The same renderer on the graphics card, made when the Drawing setting first asks for it.
+    card: Option<trend_gpu::GpuRenderer>,
     imager: CellImager,
     frame: CellFrame,
     rendered_for: Option<RenderedFor>,
@@ -332,6 +334,7 @@ impl Default for ModelViewer {
             auto_rotate: true,
             last_tick: None,
             renderer: Renderer::with_threads(threads),
+            card: None,
             imager: CellImager::new(),
             frame: CellFrame::default(),
             rendered_for: None,
@@ -447,6 +450,10 @@ impl ModelViewer {
         };
         if self.dirty || self.rendered_for != Some(wanted) {
             let started = Instant::now();
+            if crate::gpu::enabled() && self.card.is_none() {
+                self.card = trend_gpu::shared().map(trend_gpu::GpuRenderer::new);
+            }
+            let card = self.card.as_mut().filter(|_| crate::gpu::enabled());
             let (renderer, camera, style) = (&mut self.renderer, &self.camera, &self.style);
             let mesh = model.document.mesh();
             self.generation = self.generation.wrapping_add(1);
@@ -456,8 +463,13 @@ impl ModelViewer {
                 dithering.strength(),
                 self.generation,
                 &mut self.frame,
-                |pixels, spec| {
-                    renderer.render(mesh, camera, style, pixels, spec.pixel_aspect());
+                |pixels, spec| match card {
+                    Some(card) => {
+                        card.render(mesh, camera, style, pixels, spec.pixel_aspect());
+                    }
+                    None => {
+                        renderer.render(mesh, camera, style, pixels, spec.pixel_aspect());
+                    }
                 },
             )?;
             self.render_time = started.elapsed();
