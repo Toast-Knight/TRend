@@ -11,8 +11,8 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 
 use trend::{
-    CellAspect, CellFrame, CellFrameCache, Color, FitMode, PixelFormat, PixelFrameView, RasterSpec,
-    RenderError, RenderGeometry, RenderTransform, Viewport,
+    CacheInsert, CellAspect, CellFrame, CellFrameCache, Color, FitMode, PixelFormat,
+    PixelFrameView, RasterSpec, RenderError, RenderGeometry, RenderTransform, Viewport,
 };
 use trend_media::{
     AdapterCapabilities, MediaInfo, MediaKind, MediaLimits, MediaSource, PreviewRange,
@@ -247,6 +247,9 @@ pub struct ThumbnailManager {
     capable: HashMap<ThumbnailKey, bool>,
     imager: CellImager,
     rendered: CellFrameCache<RenderKey>,
+    /// The last thumbnail too large for the cache (a card filling a large terminal), kept
+    /// here so it can still be drawn.
+    oversized: Option<(RenderKey, CellFrame)>,
     generation: u64,
     context: Option<PathBuf>,
     epoch: u64,
@@ -922,6 +925,7 @@ impl ThumbnailManager {
             capable: HashMap::new(),
             imager: CellImager::new(),
             rendered: CellFrameCache::new(1024, max_rendered_bytes),
+            oversized: None,
             generation: 0,
             context: None,
             epoch: 0,
@@ -976,6 +980,14 @@ impl ThumbnailManager {
             dithering,
             style,
         };
+        if self
+            .oversized
+            .as_ref()
+            .is_some_and(|(held, _)| *held == render_key)
+        {
+            self.touch(&source_key);
+            return Ok(self.oversized.as_ref().map(|(_, frame)| frame));
+        }
         if self.rendered.get(&render_key).is_some() {
             self.touch(&source_key);
             return Ok(self.rendered.get(&render_key));
@@ -1010,7 +1022,12 @@ impl ThumbnailManager {
             style,
         );
         self.imager.render(&job, self.generation, &mut frame)?;
-        self.rendered.insert(render_key.clone(), frame);
+        // The cache refuses a frame larger than its whole budget; that one is kept aside.
+        if self.rendered.insert(render_key.clone(), frame.clone()) == CacheInsert::RejectedTooLarge
+        {
+            self.oversized = Some((render_key, frame));
+            return Ok(self.oversized.as_ref().map(|(_, frame)| frame));
+        }
         Ok(self.rendered.get(&render_key))
     }
 
@@ -1021,6 +1038,7 @@ impl ThumbnailManager {
         self.decoded_bytes = 0;
         self.capable.clear();
         self.rendered.clear();
+        self.oversized = None;
     }
 
     /// Whether `entry` can have a preview. Answered once per file version: the check reads the

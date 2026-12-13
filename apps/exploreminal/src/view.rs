@@ -116,8 +116,11 @@ impl GridMetrics {
         let (card_width, card_height) = match (cards_per_row, rows_on_screen) {
             (columns, 0) => {
                 let card_width = width / u16::from(columns).min(max_columns);
-                let card_height =
-                    proportional(card_width, base_height, base_width).max(Self::MIN_CARD.1);
+                // Never taller than the pane: one or two cards to a row on a wide pane would
+                // otherwise be cut off at its bottom.
+                let card_height = proportional(card_width, base_height, base_width)
+                    .min(height)
+                    .max(Self::MIN_CARD.1);
                 (card_width, card_height)
             }
             (0, rows) => {

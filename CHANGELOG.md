@@ -64,6 +64,10 @@ adds to 0.1.1; nothing was removed or changed in meaning.
 
 ### Applications
 
+- ExploreMinal no longer stops with an error when a card is larger than its picture caches
+  can hold, as with one card per row on a large terminal; such a picture is kept aside and
+  drawn. A card with a fixed number per row is also never taller than the pane, so one card
+  to a row shows its whole picture.
 - ExploreMinal's settings and menus are rebuilt. The settings window has five sections (Look,
   Folders, Pictures, System and Developer) down its left, and each setting shows all of its
   choices as buttons, so one click picks one. The menus are simpler (bigger or smaller cards,

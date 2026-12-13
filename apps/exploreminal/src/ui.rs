@@ -4234,4 +4234,27 @@ mod tests {
         assert_eq!(names, ["/", "home", "someone", "pictures"]);
         assert_eq!(parts[1].1, PathBuf::from("/home"));
     }
+
+    #[test]
+    fn one_card_per_row_draws_at_any_size() {
+        for columns in 1..=3_u8 {
+            let mut state = state_with((0..12).map(text_entry).collect());
+            state.settings.cards_per_row = columns;
+            for (width, height) in [
+                (120, 34),
+                (80, 24),
+                (240, 72),
+                (40, 12),
+                (320, 90),
+                (400, 120),
+            ] {
+                let mut screen = Screen::new(width, height, true);
+                screen.draw(&state, &[]);
+                for selected in [0, 5, 11] {
+                    state.selection.selected = Some(selected);
+                    screen.draw(&state, &[]);
+                }
+            }
+        }
+    }
 }

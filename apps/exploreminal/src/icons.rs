@@ -1,7 +1,9 @@
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use trend::{CellFrame, CellFrameCache, PixelFormat, PixelFrameView, RenderError, Viewport};
+use trend::{
+    CacheInsert, CellFrame, CellFrameCache, PixelFormat, PixelFrameView, RenderError, Viewport,
+};
 
 use crate::filesystem::IconKind;
 use crate::imaging::{CellImager, ImageJob};
@@ -126,6 +128,11 @@ pub struct IconRenderer {
     registry: IconRegistry,
     imager: CellImager,
     cache: CellFrameCache<IconCacheKey>,
+    /// The last icon too large for the cache (a card filling a large terminal), kept here so
+    /// it can still be drawn.
+    oversized: Option<(IconCacheKey, CellFrame)>,
+    /// Drawn when the cache is turned off (a budget of zero) and so keeps nothing.
+    empty: CellFrame,
     generation: u64,
     sampling: RenderSampling,
     dithering: DitherLevel,
@@ -145,6 +152,8 @@ impl IconRenderer {
             registry: IconRegistry,
             imager: CellImager::new(),
             cache: CellFrameCache::new(max_cached_icons, max_cache_bytes),
+            oversized: None,
+            empty: CellFrame::default(),
             generation: 0,
             sampling: RenderSampling::Quality,
             dithering: DitherLevel::Off,
@@ -206,7 +215,11 @@ impl IconRenderer {
             dithering: self.dithering,
             style: self.style,
         };
-        if self.cache.get(&key).is_none() {
+        let kept = self
+            .oversized
+            .as_ref()
+            .is_some_and(|(held, _)| *held == key);
+        if !kept && self.cache.get(&key).is_none() {
             let asset = match source_kind {
                 IconSource::File(kind) => self.registry.asset(kind, self.family),
                 IconSource::Ui(icon) => self.registry.ui_asset(icon, self.family),
@@ -230,13 +243,20 @@ impl IconRenderer {
                 self.style,
             );
             self.imager.render(&job, self.generation, &mut frame)?;
-            self.cache.insert(key, frame);
+            // The cache refuses a frame larger than its whole budget; that one is kept aside.
+            if self.cache.insert(key, frame.clone()) == CacheInsert::RejectedTooLarge {
+                self.oversized = Some((key, frame));
+            }
         }
-        Ok(self.cache.get(&key).expect("rendered icon is cacheable"))
+        match &self.oversized {
+            Some((held, frame)) if *held == key => Ok(frame),
+            _ => Ok(self.cache.get(&key).unwrap_or(&self.empty)),
+        }
     }
 
     pub fn clear(&mut self) {
         self.cache.clear();
+        self.oversized = None;
     }
 
     pub fn cached_icons(&self) -> usize {
