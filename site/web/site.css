@@ -530,9 +530,9 @@ main > section { position: relative; }
   /* Hidden by transparency, not clipping, so the page can still tell when it is in view. */
   opacity: 0;
 }
-.critter.left { right: calc(100% + 1.6rem); }
-.critter.right { left: calc(100% + 1.6rem); }
-@media (min-width: 1360px) { .critter { display: block; } }
+@media (min-width: 1100px) { .critter { display: block; } }
+/* Placed by the page only where it covers nothing; with nowhere free, it stays away. */
+.critter:not(.placed) { visibility: hidden; pointer-events: none; }
 .critter.awake { opacity: 1; animation: pixel-in 0.6s steps(6, end) both, bob 1.6s steps(2) 0.6s infinite; }
 .critter.awake:hover { animation: wiggle 0.36s steps(3) infinite; filter: brightness(1.3) drop-shadow(0 0 6px rgba(255, 255, 255, 0.35)); }
 .critter.gone { visibility: hidden; }

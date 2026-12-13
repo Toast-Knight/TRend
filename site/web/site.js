@@ -1163,7 +1163,10 @@ let handed = 0;
     canvas.style.height = `${height * PIXEL}px`;
     canvas.className = `critter ${(index + k) % 2 ? 'right' : 'left'}`;
     canvas.setAttribute('aria-hidden', 'true');
-    canvas.style.top = `${12 + ((index * 37 + k * 41) % 70)}%`;
+    // Where it would like to be, as a share of its section's height; placeCritters() finds
+    // the nearest spot to that which covers nothing.
+    canvas.dataset.side = (index + k) % 2 ? 'right' : 'left';
+    canvas.dataset.wish = String((12 + ((index * 37 + k * 41) % 70)) / 100);
     canvas.style.animationDelay = `${((index + k) % 5) * -0.4}s`;
     const sprite = {
       kind, inks, canvas, pixels: new Pixels(width, height), seen: false, seed: handed * 7,
@@ -1177,6 +1180,66 @@ let handed = 0;
     waking.observe(canvas);
   }
 });
+// The sprites live in the margins, and never cover a console, words, code or a picture. Each
+// takes the free spot in the margin nearest to where it would like to be, on its own side
+// first, then the other; with no free spot, it stays away.
+const KEEP_CLEAR = [
+  '.live', 'main section .copy > *', '.code', '.hero-text > *', '.features article', '.cards article',
+  '.apps > :not(.cards):not(.critter)', '.start > :not(.critter)', '.door-picture', '.door .copy > *',
+  '.top', '.rail',
+].join(', ');
+function placeCritters() {
+  const wide = window.innerWidth;
+  const page = (box) => ({ left: box.left, right: box.right, top: box.top + scrollY, bottom: box.bottom + scrollY });
+  const pad = 14;
+  const blocked = [...document.querySelectorAll(KEEP_CLEAR)]
+    .map((element) => element.getBoundingClientRect())
+    .filter((box) => box.width && box.height)
+    .map(page);
+  const taken = [];
+  const free = (box) => box.left >= 8 && box.right <= wide - 8
+    && ![...blocked, ...taken].some((other) => box.left < other.right + pad && box.right > other.left - pad
+      && box.top < other.bottom + pad && box.bottom > other.top - pad);
+  for (const { canvas } of sprites) {
+    const section = canvas.parentElement;
+    if (getComputedStyle(canvas).display === 'none' || !section) continue;
+    const home = page(section.getBoundingClientRect());
+    const [width, height] = [canvas.offsetWidth, canvas.offsetHeight];
+    const wish = home.top + Number(canvas.dataset.wish) * (home.bottom - home.top);
+    const sides = canvas.dataset.side === 'right' ? ['right', 'left'] : ['left', 'right'];
+    let spot = null;
+    // Nearest first: a step at a time above and below where it would like to be.
+    search: for (let step = 0; step * 24 <= home.bottom - home.top; step += 1) {
+      for (const top of step ? [wish + step * 24, wish - step * 24] : [wish]) {
+        if (top < home.top || top + height > home.bottom) continue;
+        for (const side of sides) {
+          // Just outside the page's column, then further out, toward the edge of the window.
+          for (const out of [1.6, 4, 7]) {
+            const left = side === 'left' ? home.left - out * 16 - width : home.right + out * 16;
+            const box = { left, right: left + width, top, bottom: top + height };
+            if (free(box)) { spot = box; break search; }
+          }
+        }
+      }
+    }
+    canvas.classList.toggle('placed', Boolean(spot));
+    if (!spot) continue;
+    taken.push(spot);
+    canvas.style.left = `${spot.left - home.left}px`;
+    canvas.style.top = `${spot.top - home.top}px`;
+  }
+}
+let placing = null;
+const replace = () => {
+  clearTimeout(placing);
+  placing = setTimeout(placeCritters, 150);
+};
+addEventListener('resize', replace);
+document.fonts?.ready?.then(replace);
+// Consoles measure themselves after the module loads, and sections grow as things come in.
+if (window.ResizeObserver) new ResizeObserver(replace).observe(document.querySelector('main') || document.body);
+replace();
+
 // Redrawn about twelve times a second, which keeps the pixel-art feel and costs next to nothing.
 let lastSprites = 0;
 function animateSprites(now) {
