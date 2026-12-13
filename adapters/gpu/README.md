@@ -42,11 +42,17 @@ on.store(true, Ordering::Relaxed);
 
 ## Is it faster?
 
-It depends on the card and on the frame. Each frame is a round trip: the pixels go to the card
-and the cells come back, which costs a fraction of a millisecond on a real GPU. Choosing
-characters for a few thousand cells takes about that long on the CPU too, so small frames gain
-nothing and `Switchable` keeps frames under 2,000 cells on the CPU. The bigger the frame, the more
-the card helps. To see the numbers on your own machine:
+On an RTX 3080 against an 8-core Core i7 (all of it in [CPU and GPU](../../docs/gpu.md#measured)):
+
+- **3D:** 5.2 to 7.5 times faster than trend-3d on eight threads.
+- **Encoding:** about 0.7 ms a frame, whatever the size, so the card wins once a frame has
+  enough cells: sextants at 400 × 120 are 2.7 times faster than one CPU thread, Braille 3.6
+  times. Half blocks never gain, and `Switchable` keeps small frames on the CPU by itself (see
+  `GpuEncoding::worth_the_card_from`).
+- **Fitting full-size video:** slower than the CPU's threads (3.3 to 3.8 ms against 1.1 to
+  1.9 ms for a 1080p frame), because the whole frame has to go to the card.
+
+To see the numbers on your own machine:
 
 ```text
 cargo run --release --all-features --example compare

@@ -219,6 +219,19 @@ impl GpuEncoding {
         }
     }
 
+    /// About how many cells a frame needs before the card beats one CPU thread at this
+    /// encoder: a round trip to the card costs most of a millisecond, whatever the frame. Half
+    /// blocks and density are so quick on the CPU that the card never catches up. Measured on
+    /// an RTX 3080 against an 11th-generation Core i7; other machines will differ a little.
+    pub const fn worth_the_card_from(self) -> usize {
+        match self {
+            Self::HalfBlock | Self::Density(_) => usize::MAX,
+            Self::Quadrant => 20_000,
+            Self::Sextant => 10_000,
+            Self::Braille => 9_000,
+        }
+    }
+
     fn kind(self) -> u32 {
         match self {
             Self::HalfBlock => 0,
@@ -396,15 +409,24 @@ impl GpuEncoder {
         let mut buffers = self.buffers.lock().map_err(|_| "poisoned".to_string())?;
         let buffers = &mut *buffers;
 
-        // The pixels, top row first and packed, as the shaders read them.
-        buffers.pixels.clear();
-        for y in 0..pixels.height() {
-            buffers
-                .pixels
-                .extend_from_slice(pixels.row(y).ok_or("short frame")?);
-        }
-        if buffers.pixels.is_empty() || count == 0 {
+        // The shaders read the pixels top row first and packed. A frame already laid out that
+        // way (most decoded pictures and video frames) goes up as it is; any other is copied
+        // into that shape first.
+        let row_bytes = pixels.width() as usize * 4;
+        let input_bytes = row_bytes * pixels.height() as usize;
+        if input_bytes == 0 || count == 0 {
             return Ok(false);
+        }
+        let packed = pixels.row_order() == trend::RowOrder::TopDown
+            && pixels.stride() == row_bytes
+            && pixels.pixels().len() >= input_bytes;
+        if !packed {
+            buffers.pixels.clear();
+            for y in 0..pixels.height() {
+                buffers
+                    .pixels
+                    .extend_from_slice(pixels.row(y).ok_or("short frame")?);
+            }
         }
         let grow =
             |slot: &mut Option<wgpu::Buffer>, size: u64, usage: wgpu::BufferUsages, label: &str| {
@@ -418,7 +440,7 @@ impl GpuEncoder {
                 }
             };
         let storage_in = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST;
-        let input_size = buffers.pixels.len() as u64;
+        let input_size = input_bytes as u64;
         let output_size = (count * 16) as u64;
         grow(
             &mut buffers.input,
@@ -460,11 +482,12 @@ impl GpuEncoder {
                 .collect()
         };
         // Storage writes must be a multiple of four bytes, which whole pixels always are.
-        queue.write_buffer(
-            buffers.input.as_ref().ok_or("no input")?,
-            0,
-            &buffers.pixels,
-        );
+        let source: &[u8] = if packed {
+            &pixels.pixels()[..input_bytes]
+        } else {
+            &buffers.pixels
+        };
+        queue.write_buffer(buffers.input.as_ref().ok_or("no input")?, 0, source);
 
         let mut commands = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("trend-gpu"),
@@ -835,15 +858,16 @@ impl fmt::Debug for Switchable {
 }
 
 impl Switchable {
-    /// `encoding`, on the card while `on` is set. Frames under 2,000 cells stay on the CPU
-    /// (see [`Switchable::with_cpu_below`]).
+    /// `encoding`, on the card while `on` is set, for frames big enough that the card is the
+    /// quicker (see [`GpuEncoding::worth_the_card_from`]; [`Switchable::with_cpu_below`] sets
+    /// another size).
     pub fn new(encoding: GpuEncoding, on: Arc<std::sync::atomic::AtomicBool>) -> Self {
         Self {
             encoding,
             cpu: encoding.cpu(),
             gpu: std::sync::OnceLock::new(),
             on,
-            cpu_below: 2_000,
+            cpu_below: encoding.worth_the_card_from(),
         }
     }
 

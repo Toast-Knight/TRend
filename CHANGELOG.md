@@ -16,9 +16,12 @@ All notable changes to TRend are documented here.
     materials, textures, surroundings, fog, edges and wireframe, matching trend-3d's pictures to
     within a step of rounding.
   - Everything falls back to the CPU by itself if the card reports an error, and `Switchable`
-    moves a program between the CPU and the card while it runs.
+    moves a program between the CPU and the card while it runs. It sends a frame to the card
+    only when the frame is large enough to gain, by measured crossovers
+    (`GpuEncoding::worth_the_card_from`).
+  - Frames already packed top row first go to the card without an extra copy.
 - **CPU and GPU** ([docs/gpu.md](docs/gpu.md)): what runs where, how to turn the graphics card
-  on, and how to measure it. `scripts\gpu-compare.bat` times the CPU against the card on
+  on, how to measure it, and timings from an RTX 3080. `scripts\gpu-compare.bat` times the CPU against the card on
   Windows and saves a report with the machine's details.
 - `ImageSource` can be asked for its pixels, fit, sampling, transform and matte, and
   `SourceMapping` for its geometry, so another sampler can read the same source pixels.
@@ -75,8 +78,8 @@ All notable changes to TRend are documented here.
   and headings written as tags. It has icons of its own: hard-edged plates in white and grey,
   each with one bright mark, and chevrons, a square loop and sliders in the toolbar.
 - ExploreMinal and TRend Beat can draw on the graphics card. ExploreMinal has a Drawing setting
-  (CPU or GPU) under Pictures, which covers photos, video and the 3D model viewer; Beat has
-  "Draw on the GPU" in its Look drawer. Both use `trend-gpu`, the picture is the same either
+  under Pictures: CPU, Auto (the card for 3D and large frames, where it measured quicker) or
+  GPU (photos and video on the card too). Beat has "Draw on the GPU" in its Look drawer. Both use `trend-gpu`, the picture is the same either
   way, the CPU stays the default, and with no card the CPU draws.
 
 ## 0.1.2 - 2026-12-12

@@ -28,8 +28,7 @@ ending in `_parallel`, and `trend_3d::Renderer::with_threads`.
   come back, which costs a fraction of a millisecond whatever the frame. For small frames that
   toll is most of the work.
 
-The card helps most with large frames: a big or zoomed-out terminal, video at a high resolution,
-and 3D models with many triangles.
+The card helps most with 3D, and with encoding large frames. Measured numbers are below.
 
 ## Turning the card on
 
@@ -114,11 +113,54 @@ With no card at all, `Gpu::new()` returns an error and `Switchable` simply stays
 
 ## In the apps and on the website
 
-- **ExploreMinal:** Settings, Pictures, Drawing: CPU or GPU. It covers photos, video and the 3D
-  model viewer; folder thumbnails stay on the CPU.
-- **TRend Beat:** "Draw on the GPU" in the look drawer.
+- **ExploreMinal:** Settings, Pictures, Drawing. **CPU** draws everything on the CPU. **Auto**
+  puts the 3D model viewer and large frames on the card, where it measured quicker, and keeps
+  photos and video on the CPU's threads. **GPU** puts photos and video on the card too. Folder
+  thumbnails stay on the CPU.
+- **TRend Beat:** "Draw on the GPU" in the look drawer, for windows of about 10,000 cells and
+  more.
 - **The website:** every console's bar, and the ASCII Studio, have a CPU / GPU choice. There
   TRend still picks every character on the CPU, in WebAssembly, and WebGL 2 paints them.
+
+## Measured
+
+On Windows 11 with an 11th-generation Core i7 (8 cores, 16 threads) and an NVIDIA GeForce RTX
+3080, through Vulkan. Each time is the median of several runs; every result matched the CPU's.
+
+**3D models.** A textured model with reflections, 45,120 triangles, against trend-3d on 8 threads:
+
+| Pixels | CPU, 8 threads | GPU | |
+| --- | --- | --- | --- |
+| 480 × 268 | 4.98 ms | 0.96 ms | GPU 5.2× faster |
+| 960 × 540 | 10.36 ms | 1.38 ms | GPU 7.5× faster |
+
+**Pixels into cells.** Against one CPU thread. A trip to the card costs about 0.7 ms whatever the
+frame, so the card wins once a frame has enough cells:
+
+| Encoder | 120 × 34 (4,080 cells) | 240 × 67 (16,080) | 400 × 120 (48,000) |
+| --- | --- | --- | --- |
+| Half block | CPU 0.01 ms, GPU 0.86 ms | CPU 0.02, GPU 0.74 | CPU 0.06, GPU 0.94 |
+| Quadrant | CPU 0.18, GPU 0.72 | CPU 0.77, GPU 0.92 | CPU 1.98, GPU 1.07 |
+| Sextant | CPU 0.28, GPU 0.66 | CPU 1.11, GPU 0.79 | CPU 3.22, GPU 1.21 |
+| Braille | CPU 0.38, GPU 0.73 | CPU 1.43, GPU 0.87 | CPU 4.41, GPU 1.24 |
+
+Half blocks are so quick on the CPU that the card never catches up. `Switchable` uses these
+crossovers: it sends a frame to the card only from about 20,000 cells for quadrants, 10,000 for
+sextants and 9,000 for Braille, and never for half blocks or density.
+`GpuEncoding::worth_the_card_from` gives the numbers, and `with_cpu_below` sets your own.
+
+**Video.** A 1920 × 1080 frame fitted to 240 × 67 sextant cells:
+
+| Filter | CPU, 1 thread | CPU, 8 threads | GPU |
+| --- | --- | --- | --- |
+| Nearest | 1.68 ms | 1.12 ms | 3.56 ms |
+| Bilinear | 1.94 ms | 1.14 ms | 3.77 ms |
+| Area | 6.05 ms | 1.91 ms | 3.32 ms |
+
+Sending a full-size frame to the card costs more than the CPU's threads take to fit it, so for
+video the threaded CPU path is the quicker one on this machine. That is why ExploreMinal's
+**Auto** keeps photos and video on the CPU. These numbers were taken before packed frames went
+up without an extra copy, so the GPU column should now be somewhat lower.
 
 ## Is it faster on your machine?
 

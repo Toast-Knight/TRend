@@ -22,7 +22,7 @@ The core and the nine optional crates are on [crates.io](https://crates.io/crate
 | Python bridge and positioned rendering | Tested |
 | Android: images, animation and terminal output | Checked on a device |
 | Android video | Not implemented |
-| GPU path (`trend-gpu`): encoders, picture fitting, 3D | Tested against the CPU on a software Vulkan driver; not yet timed on a real graphics card |
+| GPU path (`trend-gpu`): encoders, picture fitting, 3D | Tested against the CPU on a software Vulkan driver, and timed on Windows with an RTX 3080 (see [CPU and GPU](gpu.md#measured)) |
 
 ## Where it has been tested
 
@@ -45,9 +45,10 @@ by crate, and the platform pages ([Windows](platforms/windows.md), [Linux](platf
   Capabilities come from environment variables or from your program.
 - **Real-terminal throughput is not measured.** The [benchmarks](benchmarks.md) time TRend's own
   work. How many bytes a second a given terminal can take is still an open question.
-- **The GPU path has not been timed on real hardware.** Its results are checked against the
-  CPU's on a software driver, which is always slower than the CPU. Whether it is faster on a
-  given card is for [`scripts/gpu-compare.bat`](gpu.md#is-it-faster-on-your-machine) to say.
+- **The GPU path has been timed on one machine.** An RTX 3080 on Windows: well ahead for 3D and
+  large terminals, behind the CPU's threads for fitting full-size video. Other cards, drivers,
+  Linux and macOS are untested; [`scripts/gpu-compare.bat`](gpu.md#is-it-faster-on-your-machine)
+  measures a machine.
 - **Video is silent**, and which containers play depends on the platform and the features you
   build with.
 - **The C ABI covers the original half-block renderer only.** A wider C surface is

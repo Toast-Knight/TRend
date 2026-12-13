@@ -95,8 +95,9 @@ slider or a list has the keyboard the arrows belong to it; Esc gives them back.
 - **Zoom the terminal out** for a finer picture (Ctrl and minus in most terminals), then turn
   on *Large interface* in the look drawer so the text stays readable.
 - **Draw on the GPU**, at the bottom of the look drawer, turns the picture into cells on the
-  graphics card (through `trend-gpu`) instead of the CPU. The picture is the same; with no card,
-  the CPU carries on.
+  graphics card (through `trend-gpu`) once the window is large enough for the card to be the
+  quicker, about 10,000 cells; smaller windows stay on the CPU. The picture is the same either
+  way, and with no card the CPU carries on.
 - `cargo build --release --no-default-features` builds it without the sound library.
 
 ## How it is built

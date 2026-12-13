@@ -310,7 +310,7 @@ impl ExplorerState {
             12 => self.settings.motion = self.settings.motion.cycle(direction),
             13 => self.settings.skin = self.settings.skin.cycle(direction),
             14 => self.settings.start_music = !self.settings.start_music,
-            16 => self.settings.gpu = !self.settings.gpu,
+            16 => self.settings.drawing = self.settings.drawing.cycle(direction),
             15 => {
                 self.settings.developer = !self.settings.developer;
                 // With the developer section put away, the selection stays on this row.
@@ -391,16 +391,19 @@ impl ExplorerState {
             14 => on_off(settings.start_music),
             15 => on_off(settings.developer),
             16 => {
-                let card = if settings.gpu && crate::gpu::enabled() && trend_gpu::shared().is_none()
-                {
-                    "GPU (none found)"
-                } else {
-                    "GPU"
-                };
-                (
-                    vec!["CPU".to_string(), card.to_string()],
-                    usize::from(settings.gpu),
-                )
+                let missing = settings.drawing != crate::settings::Drawing::Cpu
+                    && crate::gpu::enabled()
+                    && trend_gpu::shared().is_none();
+                let mut choices = labels(
+                    &crate::settings::Drawing::ALL,
+                    settings.drawing,
+                    crate::settings::Drawing::label,
+                );
+                if missing {
+                    // No card answered: say so on the choice that asked for one.
+                    choices.0[choices.1].push_str(" (no card)");
+                }
+                (choices.0, choices.1)
             }
             _ => (Vec::new(), 0),
         }

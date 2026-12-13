@@ -1,6 +1,7 @@
-//! The Drawing setting: whether pictures are turned into cells on the CPU or on the graphics
-//! card. One switch for the whole program; every encoder made by [`CellStyle::encoder`]
-//! follows it, and the cells are the same either way.
+//! The Drawing setting: what draws on the CPU and what on the graphics card. One switch for
+//! the whole program; every encoder made by [`CellStyle::encoder`] follows it (taking the card
+//! only for frames big enough to gain), the model viewer draws on the card, and with GPU chosen
+//! photos and video are fitted there too. The picture is the same either way.
 //!
 //! [`CellStyle::encoder`]: crate::settings::CellStyle::encoder
 
@@ -13,9 +14,16 @@ pub fn switch() -> Arc<AtomicBool> {
     Arc::clone(SWITCH.get_or_init(|| Arc::new(AtomicBool::new(false))))
 }
 
-/// Turns drawing on the graphics card on or off.
-pub fn set_enabled(on: bool) {
-    switch().store(on, Ordering::Relaxed);
+/// Follows the Drawing setting.
+pub fn set_drawing(drawing: crate::settings::Drawing) {
+    use crate::settings::Drawing;
+    switch().store(drawing != Drawing::Cpu, Ordering::Relaxed);
+    pictures_flag().store(drawing == Drawing::Gpu, Ordering::Relaxed);
+}
+
+fn pictures_flag() -> &'static AtomicBool {
+    static PICTURES: AtomicBool = AtomicBool::new(false);
+    &PICTURES
 }
 
 /// Whether drawing on the graphics card is asked for.
@@ -45,7 +53,10 @@ fn pixel_view_flag() -> &'static AtomicBool {
     &OPEN
 }
 
-/// Whether pictures (photos, video frames) are fitted and encoded on the graphics card.
+/// Whether pictures (photos, video frames) are fitted and encoded on the graphics card: only
+/// with GPU chosen, since the CPU's threads fit them faster than a trip to the card.
 pub fn fits_pictures() -> bool {
-    enabled() && !pixel_view_flag().load(Ordering::Relaxed)
+    enabled()
+        && pictures_flag().load(Ordering::Relaxed)
+        && !pixel_view_flag().load(Ordering::Relaxed)
 }

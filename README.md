@@ -262,10 +262,13 @@ The graphics card is an option, for the same work and the same pictures:
 | Pictures and video frames fitted to the terminal | `Surface::encode_image` | `trend-gpu`: exactly the same cells |
 | 3D models | `trend-3d` | `trend-gpu` with `3d`: the same picture, within a step of rounding |
 
-Each frame on the card is a round trip, so the card pays off on large frames: big terminals,
-high-resolution video and heavy 3D. A program can switch between the two while it runs, and
-falls back to the CPU by itself if the card reports an error. ExploreMinal (Settings, Pictures,
-Drawing) and TRend Beat (the look drawer) have the switch, and so does every console on the
+On an RTX 3080 against an 8-core Core i7, the card draws 3D models 5 to 7.5 times faster than
+trend-3d on all eight cores, and encodes large terminals (sextants at 400 × 120) up to 3.6 times
+faster than one CPU thread. Each frame is a round trip of about 0.7 ms, though, so small
+terminals and half blocks stay quicker on the CPU, and so does fitting full-size video, where
+the CPU's threads win. A program can switch between the two while it runs, and falls back to
+the CPU by itself if the card reports an error. ExploreMinal (Settings, Pictures, Drawing: CPU,
+Auto or GPU) and TRend Beat (the look drawer) have the switch, and so does every console on the
 website.
 
 [CPU and GPU](docs/gpu.md) shows how to turn the card on in your own program, and how to measure

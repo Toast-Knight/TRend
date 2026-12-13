@@ -1043,7 +1043,7 @@ impl Beat {
                     self.gpu.store(gpu, std::sync::atomic::Ordering::Relaxed);
                     ui.toast(if gpu {
                         match trend_gpu::shared() {
-                            Some(card) => format!("Drawing on {}", card.name()),
+                            Some(card) => format!("{} draws large windows", card.name()),
                             None => "No graphics card answered: the CPU draws".to_string(),
                         }
                     } else {

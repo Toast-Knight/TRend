@@ -148,7 +148,7 @@ impl CellImager {
         let threads = self.threads;
         // On the graphics card a frame is one trip, not one per band of rows.
         let parallel = threads > 1
-            && !crate::gpu::enabled()
+            && !crate::gpu::fits_pictures()
             && usize::from(job.viewport.width) * usize::from(job.viewport.height) >= 2_000;
         if job.dither_strength == 0 && crate::gpu::fits_pictures() {
             // The picture goes to the card at its own size and only the cells come back.
@@ -159,7 +159,9 @@ impl CellImager {
                 .is_none_or(|(style, _)| *style != job.style)
             {
                 let encoder =
-                    trend_gpu::Switchable::new(job.style.gpu_encoding(), crate::gpu::switch());
+                    trend_gpu::Switchable::new(job.style.gpu_encoding(), crate::gpu::switch())
+                        // GPU was chosen for pictures: every frame goes, whatever its size.
+                        .with_cpu_below(0);
                 self.card = Some((job.style, encoder));
             }
             let (_, encoder) = self.card.as_ref().expect("card encoder exists");

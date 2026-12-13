@@ -343,8 +343,49 @@ pub struct ExplorerSettings {
     pub start_music: bool,
     /// Shows the developer section of the settings, and the pixel view in the media viewer.
     pub developer: bool,
-    /// Turns pictures into cells on the graphics card rather than the CPU.
-    pub gpu: bool,
+    /// What draws: the CPU, the graphics card where it is quicker, or the card for everything.
+    pub drawing: Drawing,
+}
+
+/// The Drawing setting (see [`crate::gpu`]).
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub enum Drawing {
+    /// Everything on the CPU, as without a graphics card.
+    #[default]
+    Cpu,
+    /// The card for 3D models and large frames, where it is the quicker; photos and video stay
+    /// with the CPU's threads, which fit them faster.
+    Auto,
+    /// The card for everything it can do, photos and video included.
+    Gpu,
+}
+
+impl Drawing {
+    pub const ALL: [Self; 3] = [Self::Cpu, Self::Auto, Self::Gpu];
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Cpu => "CPU",
+            Self::Auto => "Auto",
+            Self::Gpu => "GPU",
+        }
+    }
+
+    const fn key(self) -> &'static str {
+        match self {
+            Self::Cpu => "cpu",
+            Self::Auto => "auto",
+            Self::Gpu => "gpu",
+        }
+    }
+
+    pub fn cycle(self, direction: isize) -> Self {
+        let index = Self::ALL
+            .iter()
+            .position(|&drawing| drawing == self)
+            .unwrap_or(0) as isize;
+        Self::ALL[(index + direction.signum()).rem_euclid(Self::ALL.len() as isize) as usize]
+    }
 }
 
 impl Default for ExplorerSettings {
@@ -365,7 +406,7 @@ impl Default for ExplorerSettings {
             skin: crate::skin::Skin::Dark,
             start_music: true,
             developer: false,
-            gpu: false,
+            drawing: Drawing::Cpu,
         }
     }
 }
@@ -450,8 +491,17 @@ impl ExplorerSettings {
                 ("start_music", "false") => settings.start_music = false,
                 ("developer", "true") => settings.developer = true,
                 ("developer", "false") => settings.developer = false,
-                ("gpu", "true") => settings.gpu = true,
-                ("gpu", "false") => settings.gpu = false,
+                ("drawing", value) => {
+                    if let Some(drawing) = Drawing::ALL
+                        .into_iter()
+                        .find(|drawing| drawing.key() == value)
+                    {
+                        settings.drawing = drawing;
+                    }
+                }
+                // Settings saved before Drawing had an Auto choice.
+                ("gpu", "true") => settings.drawing = Drawing::Gpu,
+                ("gpu", "false") => settings.drawing = Drawing::Cpu,
                 ("skin", value) => {
                     if let Some(skin) = crate::skin::Skin::from_key(value) {
                         settings.skin = skin;
@@ -478,7 +528,7 @@ impl ExplorerSettings {
         fs::write(
             path,
             format!(
-                "version=1\nthumbnails={}\ncard_size={}\ncards_per_row={}\nrows_on_screen={}\nsampling={}\ncolor_fidelity={}\ndithering={}\ncell_style={}\ncompact_colors={}\nsynchronized_updates={}\nscaled_text={}\nmotion={}\nskin={}\nstart_music={}\ndeveloper={}\ngpu={}\n",
+                "version=1\nthumbnails={}\ncard_size={}\ncards_per_row={}\nrows_on_screen={}\nsampling={}\ncolor_fidelity={}\ndithering={}\ncell_style={}\ncompact_colors={}\nsynchronized_updates={}\nscaled_text={}\nmotion={}\nskin={}\nstart_music={}\ndeveloper={}\ndrawing={}\n",
                 self.thumbnails,
                 match self.card_size {
                     CardSize::Compact => "compact",
@@ -510,7 +560,7 @@ impl ExplorerSettings {
                 self.skin.key(),
                 self.start_music,
                 self.developer,
-                self.gpu,
+                self.drawing.key(),
             ),
         )
     }
@@ -573,7 +623,7 @@ pub const SETTING_DESCRIPTIONS: [&str; SETTINGS_ROWS] = [
     "The whole look: the dark one, Windows 98 (grey bevels, navy title bars), Frutiger Aero (glossy sky blue) or TRend (black and grey with cyan and pink, after the website).",
     "Music as ExploreMinal starts: the module in its music folder, from 9 seconds, fading out from 25.",
     "Adds the Developer section, and the pixel view: P in the media viewer opens a larger copy of the picture in your browser.",
-    "What draws pictures, video and 3D models: the CPU, or the graphics card, which can be quicker on large windows. The picture is the same either way. With no card, the CPU draws.",
+    "What draws: the CPU; Auto, the graphics card for 3D models and large frames, where it is quicker; or GPU, the card for photos and video too. The picture is the same either way, and with no card the CPU draws.",
 ];
 
 /// Settings sections: a title and the rows it holds, in the order they are shown.
@@ -749,7 +799,7 @@ mod tests {
             skin: crate::skin::Skin::Aero,
             start_music: false,
             developer: true,
-            gpu: true,
+            drawing: Drawing::Auto,
         };
         expected.save_to(&path).unwrap();
         assert_eq!(ExplorerSettings::load_from(&path).unwrap(), expected);

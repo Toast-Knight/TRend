@@ -131,7 +131,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 running = false;
             }
         }
-        crate::gpu::set_enabled(state.settings.gpu);
+        crate::gpu::set_drawing(state.settings.drawing);
         crate::gpu::set_pixel_view(ui.pixel_view_active());
         // The pixel view is a developer option: turned off, it stops.
         if !state.settings.developer && ui.pixel_view_active() {
