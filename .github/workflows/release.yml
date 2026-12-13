@@ -75,6 +75,15 @@ jobs:
         with:
           ref: refs/tags/${{ env.RELEASE_TAG }}
 
+      # A hand-run build packages an older tag with this commit's packaging scripts, so fixes to
+      # them apply without moving the tag. The library source still comes from the tag.
+      - name: Use this commit's packaging scripts
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout FETCH_HEAD -- scripts
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
@@ -111,6 +120,15 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: refs/tags/${{ env.RELEASE_TAG }}
+
+      # A hand-run build packages an older tag with this commit's packaging scripts, so fixes to
+      # them apply without moving the tag. The library source still comes from the tag.
+      - name: Use this commit's packaging scripts
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout FETCH_HEAD -- scripts
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
@@ -150,6 +168,15 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: refs/tags/${{ env.RELEASE_TAG }}
+
+      # A hand-run build packages an older tag with this commit's packaging scripts, so fixes to
+      # them apply without moving the tag. The library source still comes from the tag.
+      - name: Use this commit's packaging scripts
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout FETCH_HEAD -- scripts
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable

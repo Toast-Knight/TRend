@@ -44,15 +44,23 @@ if ($actual | Where-Object Extension -In '.pdb', '.exp') {
 }
 
 $manifestPath = Join-Path $package 'manifest.sha256'
-$manifestEntries = Get-Content -LiteralPath $manifestPath
-$manifestFiles = @($expected | Where-Object { $_ -ne 'manifest.sha256' } | Sort-Object)
+$manifestEntries = @(Get-Content -LiteralPath $manifestPath)
+$manifestFiles = @($expected | Where-Object { $_ -ne 'manifest.sha256' })
 if ($manifestEntries.Count -ne $manifestFiles.Count) {
     throw 'Package manifest entry count does not match the package layout.'
 }
-for ($index = 0; $index -lt $manifestFiles.Count; $index++) {
-    $relativePath = $manifestFiles[$index]
+# Match entries by path, not by position: the Linux manifest is sorted by the shell's byte order
+# and the others by PowerShell's, and both are valid.
+$manifestHashes = @{}
+foreach ($entry in $manifestEntries) {
+    if ($entry -notmatch '^(?<hash>[0-9a-f]{64})  (?<path>.+)$') {
+        throw "Package manifest entry is malformed: $entry"
+    }
+    $manifestHashes[$Matches.path] = $Matches.hash
+}
+foreach ($relativePath in $manifestFiles) {
     $hash = (Get-FileHash -LiteralPath (Join-Path $package $relativePath) -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($manifestEntries[$index] -ne "$hash  $relativePath") {
+    if ($manifestHashes[$relativePath] -cne $hash) {
         throw "Package manifest mismatch: $relativePath"
     }
 }
