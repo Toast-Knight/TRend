@@ -3,7 +3,7 @@
 
 use std::f32::consts::{PI, TAU};
 
-use trend::{Braille, CellEncoder, Density, DensityRamp, HalfBlock, Quadrant, Sextant};
+use trend::{Braille, CellEncoder, CellFrame, Density, DensityRamp, HalfBlock, Quadrant, Sextant};
 use trend_3d::{Material, Mesh};
 use trend_ui::Ui;
 
@@ -110,19 +110,28 @@ pub enum Style {
     Braille,
     /// ` ░▒▓█`: one shade a cell.
     Density,
+    /// ` .:-=+*#%@`: one character a cell, from plain ASCII.
+    Ascii,
 }
 
 impl Style {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::HalfBlock,
         Self::Quadrant,
         Self::Sextant,
         Self::Braille,
         Self::Density,
+        Self::Ascii,
     ];
 
-    pub const LABELS: [&'static str; 5] =
-        ["Half block", "Quadrant", "Sextant", "Braille", "Density"];
+    pub const LABELS: [&'static str; 6] = [
+        "Half block",
+        "Quadrant",
+        "Sextant",
+        "Braille",
+        "Density",
+        "ASCII",
+    ];
 
     pub fn encoder(self) -> Dyn {
         let encoder: Box<dyn CellEncoder> = match self {
@@ -131,6 +140,7 @@ impl Style {
             Self::Sextant => Box::new(Sextant),
             Self::Braille => Box::new(Braille),
             Self::Density => Box::new(Density::new(DensityRamp::Shades, true)),
+            Self::Ascii => Box::new(Density::new(DensityRamp::Ascii, true)),
         };
         encoder
     }
@@ -260,4 +270,34 @@ pub(crate) fn mix(a: [u8; 3], b: [u8; 3], t: f32) -> [u8; 3] {
     std::array::from_fn(|index| {
         (f32::from(a[index]) + (f32::from(b[index]) - f32::from(a[index])) * t) as u8
     })
+}
+
+/// A number from 0 to 1 that depends only on what goes in: the same every time.
+pub(crate) fn chance(a: u32, b: u32) -> f32 {
+    let mut value = a.wrapping_mul(0x9E37_79B1) ^ b.wrapping_mul(0x85EB_CA6B);
+    value ^= value >> 15;
+    value = value.wrapping_mul(0x2C1B_3C6D);
+    value ^= value >> 12;
+    (value & 0xFFFF) as f32 / 65535.0
+}
+
+/// A few rows slide sideways, differently eight times a second: a bad signal.
+pub(crate) fn tear(cells: &mut CellFrame, seconds: f32) {
+    let (width, height) = (usize::from(cells.width()), cells.height());
+    if width < 4 {
+        return;
+    }
+    let moment = (seconds * 8.0) as u32;
+    for row in 0..height {
+        if chance(moment, u32::from(row)) > 0.12 {
+            continue;
+        }
+        let by = 1 + (chance(moment + 7, u32::from(row)) * 6.0) as usize;
+        let line = &mut cells.cells_mut()[usize::from(row) * width..][..width];
+        if chance(moment + 3, u32::from(row)) > 0.5 {
+            line.rotate_left(by.min(width - 1));
+        } else {
+            line.rotate_right(by.min(width - 1));
+        }
+    }
 }

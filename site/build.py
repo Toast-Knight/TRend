@@ -2,11 +2,10 @@
 
     python3 site/build.py --wasm target/wasm32-unknown-unknown/release/trend_site.wasm --out site/dist
 
-The pages' code blocks are real code: a `<!-- snippet:NAME PATH -->` comment in a page
-(`web/index.html`, `web/studio.html`) becomes the lines of PATH between `// [snippet:NAME]`
-and `// [/snippet]`, and `<!-- file:PATH -->` becomes the whole file, both with a link to them
-on GitHub. A missing file or snippet stops the build, so a page cannot show code that is no
-longer there.
+The page's code blocks are real code: a `<!-- snippet:NAME PATH -->` comment in
+`web/index.html` becomes the lines of PATH between `// [snippet:NAME]` and `// [/snippet]`, and
+`<!-- file:PATH -->` becomes the whole file, both with a link to them on GitHub. A missing
+file or snippet stops the build, so the page cannot show code that is no longer there.
 Standard library only.
 """
 
@@ -108,7 +107,8 @@ def whole_file(path: str) -> str:
     return code_block(code, path, 1, count, "A whole program")
 
 
-# The pages, and the files they load that are named with a tag of their contents.
+# The pages (studio.html only sends old links on to the studio inside index.html), and the
+# files they load that are named with a tag of their contents.
 PAGES = ("index.html", "studio.html")
 STYLES = ("site.css", "studio.css")
 SCRIPTS = ("site.js", "studio.js")
@@ -154,11 +154,10 @@ def main() -> None:
     # Each file a page loads is named with a tag of its contents (`site.css?v=1a2b3c4d`), so a
     # browser holding an older copy fetches the new one rather than mixing old and new.
     wasm = f"'trend_site.wasm?v={tag(out / 'trend_site.wasm')}'"
-    for name in SCRIPTS:
-        script = (out / name).read_text(encoding="utf-8")
-        if "'trend_site.wasm'" not in script:
-            sys.exit(f"{name} does not load 'trend_site.wasm'")
-        (out / name).write_text(script.replace("'trend_site.wasm'", wasm), encoding="utf-8")
+    script = (out / "site.js").read_text(encoding="utf-8")
+    if "'trend_site.wasm'" not in script:
+        sys.exit("site.js does not load 'trend_site.wasm'")
+    (out / "site.js").write_text(script.replace("'trend_site.wasm'", wasm), encoding="utf-8")
     for name, page in pages.items():
         for linked in STYLES + SCRIPTS:
             page = page.replace(f'"{linked}"', f'"{linked}?v={tag(out / linked)}"')

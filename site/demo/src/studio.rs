@@ -1,4 +1,4 @@
-//! The ASCII studio: a picture, or a moving effect, turned into characters and painted back as
+//! The ASCII studio: a picture turned into characters and painted back as
 //! a picture the page can show and save.
 //!
 //! It is the library used end to end, outside a terminal. A picture is scaled into the raster
@@ -11,16 +11,15 @@
 //! one buffer the page asks for with [`studio_input`] and writes into.
 
 use std::cell::RefCell;
-use std::f32::consts::TAU;
 
 use trend::color::luminance;
 use trend::{
-    Braille, Cell, CellEncoder, CellFrame, CellPaint, Color, HalfBlock, PixelBuffer, PixelViewMut,
-    Quadrant, Sextant, TerminalCapabilities, TerminalColorMode, ansi_text, plain_text, shown_cells,
+    Braille, Cell, CellEncoder, CellFrame, CellPaint, Color, HalfBlock, PixelBuffer, Quadrant,
+    Sextant, TerminalCapabilities, TerminalColorMode, ansi_text, plain_text, shown_cells,
 };
 use trend_text::Font;
 
-use crate::scenes::{mix, palette};
+use crate::scenes::tear;
 
 /// The most columns of characters a picture is made into.
 pub const MAX_COLUMNS: u16 = 240;
@@ -116,8 +115,6 @@ pub struct Settings {
     pub scanlines: bool,
     pub tear: bool,
     pub split: bool,
-    /// 0 for the picture; otherwise a moving effect.
-    pub effect: u32,
 }
 
 impl Default for Settings {
@@ -138,7 +135,6 @@ impl Default for Settings {
             scanlines: false,
             tear: false,
             split: false,
-            effect: 1,
         }
     }
 }
@@ -164,7 +160,6 @@ impl Settings {
             12 => self.scanlines = whole != 0,
             13 => self.tear = whole != 0,
             14 => self.split = whole != 0,
-            15 => self.effect = whole.min(EFFECTS),
             _ => {}
         }
     }
@@ -181,9 +176,6 @@ impl Settings {
         }
     }
 }
-
-/// How many moving effects there are, numbered from 1.
-pub const EFFECTS: u32 = 6;
 
 /// The studio: what it was given, and what it last made.
 pub struct Studio {
@@ -244,7 +236,6 @@ impl Studio {
         };
         buffer.pixels_mut().copy_from_slice(&self.input);
         self.source = Some(buffer);
-        self.settings.effect = 0;
         self.input = Vec::new();
         true
     }
@@ -285,10 +276,10 @@ impl Studio {
     /// keep the picture's shape in cells twice as tall as wide.
     pub fn size(&self) -> (u16, u16) {
         let columns = self.settings.columns.clamp(16, MAX_COLUMNS);
-        let (width, height) = match (&self.source, self.settings.effect) {
-            (Some(source), 0) => (source.width() as f32, source.height() as f32),
-            _ => (16.0, 9.0),
-        };
+        // Before a picture is handed in there is only a black screen, sixteen by nine.
+        let (width, height) = self.source.as_ref().map_or((16.0, 9.0), |source| {
+            (source.width() as f32, source.height() as f32)
+        });
         let rows = f32::from(columns) * height / width / 2.0;
         if rows <= f32::from(MAX_ROWS) {
             return (columns, (rows.round() as u16).max(1));
@@ -315,10 +306,10 @@ impl Studio {
         let (across, down) = settings.style.grid();
         let (width, height) = (u32::from(columns) * across, u32::from(rows) * down);
         self.raster.resize(width, height).ok()?;
-        self.fill_raster(&settings, seconds);
+        self.fill_raster(&settings);
 
         // A character and two colours for every cell.
-        self.encode(&settings, seconds);
+        self.encode(&settings);
 
         // The cells as a terminal with this many colours would show them.
         self.shown = shown_cells(self.cells.view(), settings.capabilities());
@@ -349,19 +340,15 @@ impl Studio {
         Some(())
     }
 
-    /// The picture or the moving effect, at the raster's size, with its tones adjusted.
-    fn fill_raster(&mut self, settings: &Settings, seconds: f32) {
-        if settings.effect == RAIN {
-            return;
-        }
+    /// The picture at the raster's size, with its tones adjusted.
+    fn fill_raster(&mut self, settings: &Settings) {
         let (width, height) = (self.raster.width(), self.raster.height());
-        match (&self.source, settings.effect) {
-            (Some(source), 0) => {
-                let mut raster = self.raster.view_mut();
-                raster.clear([0, 0, 0, 255]);
+        {
+            let mut raster = self.raster.view_mut();
+            raster.clear([0, 0, 0, 255]);
+            if let Some(source) = &self.source {
                 raster.draw_image_smooth(source.view(), 0, 0, width, height);
             }
-            (_, effect) => draw_effect(effect.max(1), self.raster.view_mut(), seconds),
         }
         tone(&mut self.raster, settings);
         if settings.dither > 0 {
@@ -371,10 +358,7 @@ impl Studio {
 
     /// The raster into cells: TRend's encoders for blocks and Braille, the two here for a set
     /// of characters and for dots in one colour.
-    fn encode(&mut self, settings: &Settings, seconds: f32) {
-        if settings.effect == RAIN {
-            return rain(&mut self.cells, seconds);
-        }
+    fn encode(&mut self, settings: &Settings) {
         let ramp = self.ramp();
         let (pixels, cells) = (&self.raster, &mut self.cells);
         // The raster is exactly the size each encoder asks for, so none of these can fail.
@@ -401,8 +385,7 @@ impl Studio {
         if let Some(ink) = ink {
             // A character or a dot already says how bright its pixel was, so it takes the ink
             // at full strength. Blocks carry brightness in their colours and keep it.
-            let flat =
-                matches!(settings.style, Style::Text | Style::Dots) && settings.effect != RAIN;
+            let flat = matches!(settings.style, Style::Text | Style::Dots);
             for cell in self.shown.cells_mut() {
                 cell.foreground = if flat && cell.foreground.kind != 0 {
                     Color::rgb(ink[0], ink[1], ink[2])
@@ -552,36 +535,6 @@ fn dot_cells(raster: &PixelBuffer, cells: &mut CellFrame, threshold: u8) {
     }
 }
 
-/// A number from 0 to 1 that depends only on what goes in: the same every time.
-fn chance(a: u32, b: u32) -> f32 {
-    let mut value = a.wrapping_mul(0x9E37_79B1) ^ b.wrapping_mul(0x85EB_CA6B);
-    value ^= value >> 15;
-    value = value.wrapping_mul(0x2C1B_3C6D);
-    value ^= value >> 12;
-    (value & 0xFFFF) as f32 / 65535.0
-}
-
-/// A few rows slide sideways, differently eight times a second: a bad signal.
-fn tear(cells: &mut CellFrame, seconds: f32) {
-    let (width, height) = (usize::from(cells.width()), cells.height());
-    if width < 4 {
-        return;
-    }
-    let moment = (seconds * 8.0) as u32;
-    for row in 0..height {
-        if chance(moment, u32::from(row)) > 0.12 {
-            continue;
-        }
-        let by = 1 + (chance(moment + 7, u32::from(row)) * 6.0) as usize;
-        let line = &mut cells.cells_mut()[usize::from(row) * width..][..width];
-        if chance(moment + 3, u32::from(row)) > 0.5 {
-            line.rotate_left(by.min(width - 1));
-        } else {
-            line.rotate_right(by.min(width - 1));
-        }
-    }
-}
-
 /// Red pulled one way and blue the other by `shift` pixels: a cheap lens, or a tired tube.
 fn split(picture: &mut PixelBuffer, shift: usize) {
     let width = picture.width() as usize;
@@ -609,124 +562,6 @@ fn scanlines(picture: &mut PixelBuffer) {
             for channel in &mut pixel[..3] {
                 *channel = (u16::from(*channel) * 150 / 255) as u8;
             }
-        }
-    }
-}
-
-const RAIN: u32 = 6;
-
-/// The moving effects that are pictures first: 1 plasma, 2 rings, 3 a tunnel, 4 blobs,
-/// 5 stars. (6 is rain, which is made of characters from the start.)
-fn draw_effect(effect: u32, mut pixels: PixelViewMut<'_>, seconds: f32) {
-    let (width, height) = (pixels.width() as f32, pixels.height() as f32);
-    let colour = |pixels: &mut PixelViewMut<'_>, x: u32, y: u32, rgb: [u8; 3]| {
-        pixels.set(x as i32, y as i32, [rgb[0], rgb[1], rgb[2], 255]);
-    };
-    for y in 0..pixels.height() {
-        for x in 0..pixels.width() {
-            // -1 to 1 down the picture, and as far across as its shape goes.
-            let v = (y as f32 + 0.5) / height * 2.0 - 1.0;
-            let u = ((x as f32 + 0.5) / width * 2.0 - 1.0) * (16.0 / 9.0);
-            let (distance, angle) = ((u * u + v * v).sqrt(), v.atan2(u));
-            let rgb = match effect {
-                2 => {
-                    // Rings opening from the middle, with a sweep going round them.
-                    let ring = (distance * 9.0 - seconds * 2.2).sin();
-                    let sweep = 0.5 + 0.5 * (angle * 3.0 + seconds * 0.9).sin();
-                    let light = ring.max(0.0) * (0.3 + 0.7 * sweep) * (1.2 - distance * 0.5);
-                    mix([0, 0, 0], [255, 255, 255], light)
-                }
-                3 => {
-                    // A tunnel of checkered walls, darker the further down it you look.
-                    let depth = 0.5 / distance.max(0.02) + seconds * 1.1;
-                    let turn = angle / std::f32::consts::PI + seconds * 0.08;
-                    let checker = ((depth * 3.0).floor() as i32 + (turn * 6.0).floor() as i32) & 1;
-                    let fog = (distance * 1.5).min(1.0);
-                    let shade = fog * if checker == 0 { 1.0 } else { 0.22 };
-                    mix([0, 0, 0], palette(depth * 0.07 + turn * 0.5), shade)
-                }
-                4 => {
-                    let mut field = 0.0;
-                    for ball in 0..5 {
-                        let phase = ball as f32 * 1.7;
-                        let (bx, by) = (
-                            1.1 * (seconds * 0.6 + phase).sin(),
-                            0.7 * (seconds * 0.8 + phase * 1.3).cos(),
-                        );
-                        field += 0.11 / ((u - bx).powi(2) + (v - by).powi(2)).max(0.0005);
-                    }
-                    // A soft glow round each blob, and a bright body where they run together.
-                    let glow = (field * 0.28).min(0.35);
-                    let body = ((field - 1.0) * 1.6).clamp(0.0, 0.65);
-                    mix(
-                        [0, 0, 0],
-                        palette(field * 0.07 + seconds * 0.05),
-                        glow + body,
-                    )
-                }
-                5 => {
-                    // Stars drifting out from the middle, a few to a cell of a turning grid.
-                    let mut light = 0.0_f32;
-                    for layer in 0..3_u32 {
-                        let speed = 0.25 + layer as f32 * 0.22;
-                        let reach = (distance * (1.0 + layer as f32 * 0.6) - seconds * speed)
-                            .rem_euclid(1.0);
-                        let slot = ((angle + TAU) * 28.0) as u32 + layer * 97;
-                        let at = chance(slot, layer + 11);
-                        let near = 1.0 - ((reach - at).abs() * 40.0).min(1.0);
-                        light = light.max(near * (0.4 + distance.min(1.0) * 0.6));
-                    }
-                    mix([0, 0, 8], [255, 255, 255], light)
-                }
-                _ => {
-                    // Plasma: four waves added up and run through the palette.
-                    let wave = (u * 3.1 + seconds).sin()
-                        + (v * 4.3 - seconds * 1.3).sin()
-                        + ((u + v) * 2.7 + seconds * 0.7).sin()
-                        + (distance * 6.0 - seconds * 1.9).sin();
-                    let light = 0.55 + 0.45 * (wave * 1.3).sin();
-                    mix([0, 0, 0], palette(wave * 0.12 + seconds * 0.04), light)
-                }
-            };
-            colour(&mut pixels, x, y, rgb);
-        }
-    }
-}
-
-/// Rain made of characters: each column has drops falling at its own pace, bright at the head
-/// and fading behind it. The characters change as they fall.
-fn rain(cells: &mut CellFrame, seconds: f32) {
-    const GLYPHS: &[u8] = b"01<>[]{}/\\|=+-*#%&$@TREND";
-    let (width, height) = (cells.width(), cells.height());
-    let tall = f32::from(height);
-    let tick = (seconds * 10.0) as u32;
-    for row in 0..height {
-        for column in 0..width {
-            let lane = u32::from(column);
-            let speed = 6.0 + chance(lane, 1) * 14.0;
-            let length = 5.0 + chance(lane, 2) * (tall * 0.6);
-            let gap = tall + length + chance(lane, 3) * tall;
-            let head = (seconds * speed + chance(lane, 4) * gap).rem_euclid(gap) - length * 0.3;
-            let behind = head - f32::from(row);
-            let cell =
-                &mut cells.cells_mut()[usize::from(row) * usize::from(width) + usize::from(column)];
-            if !(0.0..length).contains(&behind) {
-                *cell = Cell::default();
-                continue;
-            }
-            let pick = chance(lane * 131 + u32::from(row), tick / 2 + lane) * GLYPHS.len() as f32;
-            let glyph = char::from(GLYPHS[(pick as usize).min(GLYPHS.len() - 1)]);
-            let fade = 1.0 - behind / length;
-            let colour = if behind < 1.0 {
-                [220, 255, 230]
-            } else {
-                mix([0, 40, 10], [40, 255, 110], fade)
-            };
-            *cell = Cell::with_glyph(
-                glyph,
-                Color::rgb(colour[0], colour[1], colour[2]),
-                Color::DEFAULT,
-            );
         }
     }
 }
@@ -907,32 +742,24 @@ mod tests {
     }
 
     #[test]
-    fn effects_move_and_the_signal_touches_change_the_picture() {
+    fn the_signal_touches_change_the_picture_and_only_tearing_moves() {
         let mut studio = Studio::new();
+        // With nothing handed in there is a black screen, not a failure.
+        assert!(studio.render(0.0));
+        assert!(
+            studio
+                .picture()
+                .pixels()
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .all(|pixel| pixel[..3] == [0, 0, 0])
+        );
+        picture(&mut studio, 64, 48);
         studio.settings.set(0, 48.0);
-        for effect in 1..=EFFECTS {
-            studio.settings.set(15, f64::from(effect));
-            assert!(studio.render(1.0));
-            // Sixteen by nine in cells twice as tall as wide.
-            assert_eq!((studio.shown().width(), studio.shown().height()), (48, 14));
-            let first = studio.picture().pixels().to_vec();
-            assert!(
-                first
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .any(|pixel| pixel[..3] != [0, 0, 0])
-            );
-            assert!(studio.render(2.3));
-            assert_ne!(
-                first,
-                studio.picture().pixels(),
-                "effect {effect} stands still"
-            );
-        }
-        studio.settings.set(15, 1.0);
         assert!(studio.render(1.0));
         let plain = studio.picture().pixels().to_vec();
+        // Scan lines, the colour split, inversion and an ink each change it.
         for key in [12, 14, 7, 10] {
             studio.settings.set(key, 1.0);
             assert!(studio.render(1.0));
@@ -943,9 +770,21 @@ mod tests {
             );
             studio.settings.set(key, 0.0);
         }
-        // The same moment gives the same picture: nothing here is left to chance.
-        assert!(studio.render(1.0));
+        // A still picture is the same at any moment.
+        assert!(studio.render(7.3));
         assert_eq!(plain, studio.picture().pixels());
+        // Torn, it is different from moment to moment, and the same at the same moment.
+        studio.settings.set(13, 1.0);
+        let torn: Vec<Vec<u8>> = [1.0, 1.5, 2.2, 3.1, 1.0]
+            .into_iter()
+            .map(|seconds| {
+                assert!(studio.render(seconds));
+                studio.picture().pixels().to_vec()
+            })
+            .collect();
+        assert!(torn[..4].iter().any(|picture| *picture != plain));
+        assert!(torn[..4].windows(2).any(|pair| pair[0] != pair[1]));
+        assert_eq!(torn[0], torn[4]);
     }
 
     #[test]

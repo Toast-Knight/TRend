@@ -181,12 +181,13 @@ library in your browser, built for WebAssembly. Every console on that page is TR
 click into one to drive it, switch it between 24-bit, 256, 16 and mono colour, change how many
 cells it uses, and zoom in until you can see the characters.
 
-<a href="https://toast-knight.github.io/TRend/studio.html"><img src="docs/images/ascii-studio.webp" width="100%" alt="One picture of a city at dusk in the ASCII Studio's twelve looks: white ASCII, coloured text, half blocks, sextants, Braille, newsprint dots, green phosphor, amber, 16 colours, a cyan blueprint, pink bars and a torn signal"></a>
+<a href="https://toast-knight.github.io/TRend/#studio"><img src="docs/images/ascii-studio.webp" width="100%" alt="One picture of a city at dusk in the ASCII Studio's twelve looks: white ASCII, coloured text, half blocks, sextants, Braille, newsprint dots, green phosphor, amber, 16 colours, a cyan blueprint, pink bars and a torn signal"></a>
 
-The site also has the [ASCII Studio](https://toast-knight.github.io/TRend/studio.html), a tool
-anyone can use. Open a picture and it comes back as characters, blocks or Braille dots, in
-colour or one ink, and you save it as a PNG, plain text, ANSI text or a web page. It is the
-same library behind a page of controls, and the picture never leaves your browser.
+The site also has the [ASCII Studio](https://toast-knight.github.io/TRend/#studio), an
+image editor anyone can use. Open a picture and it comes back as characters, blocks or Braille
+dots, in colour or one ink, and you save it as a PNG, plain text, ANSI text or a web page. It
+is the same library behind a page of controls, it opens inside the site without stopping the
+music, and the picture never leaves your browser.
 
 <sub><code>[ 04 // CRATES ]</code></sub>
 

@@ -1,7 +1,9 @@
-// The ASCII studio's page. All the work (scaling, picking characters, painting them back) is
-// TRend, in the WebAssembly module; this file hands it a picture and settings as numbers, puts
-// the picture it makes on a canvas, and saves what it makes as files.
+// The ASCII studio: an image editor inside TRend's page. All the work (scaling, picking
+// characters, painting them back) is TRend, in the WebAssembly module the page has already
+// loaded; this file hands it a picture and settings as numbers, puts the picture it makes on a
+// canvas, saves what it makes as files, and brings the studio in and out behind a curtain.
 
+(() => {
 'use strict';
 
 // The numbers the module knows each setting by (`Settings::set` in site/demo/src/studio.rs).
@@ -12,10 +14,10 @@ const KEYS = {
 
 const DEFAULTS = {
   columns: 100, style: 0, depth: 0, brightness: 0, contrast: 0, saturation: 100, dither: 0, invert: 0,
-  threshold: 128, ramp: 0, tint: 0, cell: 12, scanlines: 0, tear: 0, split: 0, effect: 1,
+  threshold: 128, ramp: 0, tint: 0, cell: 12, scanlines: 0, tear: 0, split: 0, effect: 0,
 };
 
-// Ready-made looks: each is laid over the defaults, leaving the source and its size alone.
+// Ready-made looks: each is laid over the defaults, leaving the picture and its size alone.
 const LOOKS = [
   ['Classic', { style: 0, ramp: 0, depth: 3 }],
   ['Colour text', { style: 0, ramp: 2 }],
@@ -31,12 +33,15 @@ const LOOKS = [
   ['Signal lost', { style: 0, ramp: 5, scanlines: 1, tear: 1, split: 1, saturation: 150 }],
 ];
 
-const SOURCES = ['Your picture', 'Plasma', 'Rings', 'Tunnel', 'Blobs', 'Stars', 'Rain'];
 const NUMBER_OF_RAMPS = 6;   // The module's own sets of characters; one more means "your own".
 const LONGEST_SIDE = 1600;   // A picture is shrunk to this before it is handed over.
-const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;   // Then nothing moves.
 
 const $ = (id) => document.getElementById(id);
+const root = document.documentElement;
+const studioView = $('studio');
+if (!studioView) return;
+const curtain = document.querySelector('.shift');
 const view = $('view');
 const context = view.getContext('2d');
 const screen = $('screen');
@@ -44,9 +49,10 @@ const status = $('status');
 const said = $('said');
 
 const state = { ...DEFAULTS };
-let playing = !STILL;
-let studio = null;         // The module's exports, once it has loaded.
-let original = null;       // The picture as it was opened, before turning.
+let studio = null;         // The module's exports, once the studio has been opened.
+let shown = false;         // Whether the studio is what the page is showing.
+let original = null;       // The picture as it was opened (or the sample), before turning.
+let named = 'Sample picture';
 let turns = 0;             // Quarter turns clockwise.
 let mirrored = false;
 let dirty = true;
@@ -88,8 +94,9 @@ function sendOwnCharacters() {
 
 // The picture the module makes, onto the canvas.
 
+// Only tearing moves: the rows slide differently eight times a second.
 function animated() {
-  return playing && (state.effect !== 0 || state.tear === 1);
+  return !STILL && state.tear === 1;
 }
 
 function render(now) {
@@ -108,9 +115,8 @@ function render(now) {
   }
   const pixels = new Uint8ClampedArray(studio.memory.buffer, studio.studio_pixels(), width * height * 4);
   context.putImageData(new ImageData(pixels, width, height), 0, 0);
-  const source = SOURCES[state.effect] ?? SOURCES[1];
-  status.textContent = `${animated() ? 'Live' : 'Still'} // ${source} — ${studio.studio_made(2)} × ${studio.studio_made(3)} cells // ${width} × ${height} px // ${took < 10 ? took.toFixed(1) : Math.round(took)} ms`;
-  document.body.classList.toggle('still', !animated());
+  status.textContent = `${animated() ? 'Live' : 'Still'} // ${named} — ${studio.studio_made(2)} × ${studio.studio_made(3)} cells // ${width} × ${height} px // ${took < 10 ? took.toFixed(1) : Math.round(took)} ms`;
+  studioView.classList.toggle('still', !animated());
 }
 
 // The canvas is as large as fits beside the controls and in the window, keeping its shape.
@@ -129,8 +135,8 @@ function fit() {
 
 let last = 0;
 function frame(now) {
-  if (studio && !document.hidden) {
-    // Moving pictures are made up to thirty times a second; still ones when something changes.
+  if (studio && shown && !document.hidden) {
+    // A torn picture is made up to thirty times a second; a still one when something changes.
     if (dirty || (animated() && now - last >= 33)) {
       dirty = false;
       last = now;
@@ -149,8 +155,7 @@ function show() {
     }
   }
   for (const button of document.querySelectorAll('[data-switch]')) {
-    const on = button.dataset.switch === 'playing' ? playing : state[button.dataset.switch] === 1;
-    button.setAttribute('aria-pressed', String(on));
+    button.setAttribute('aria-pressed', String(state[button.dataset.switch] === 1));
   }
   for (const input of document.querySelectorAll('.slider input')) {
     input.value = state[input.id];
@@ -161,8 +166,6 @@ function show() {
     const [name, value] = element.dataset.when.split('=');
     element.hidden = state[name] !== Number(value);
   }
-  $('picture-chip').hidden = original === null;
-  $('picture-tools').hidden = original === null || state.effect !== 0;
   for (const button of $('looks').children) {
     const look = LOOKS[Number(button.dataset.look)][1];
     const wearing = Object.keys(DEFAULTS).every((name) =>
@@ -200,30 +203,22 @@ function wire() {
     });
   }
   for (const button of document.querySelectorAll('[data-switch]')) {
-    button.addEventListener('click', () => {
-      if (button.dataset.switch === 'playing') {
-        playing = !playing;
-        dirty = true;
-        show();
-      } else {
-        change(button.dataset.switch, state[button.dataset.switch] ? 0 : 1);
-      }
-    });
+    button.addEventListener('click', () => change(button.dataset.switch, state[button.dataset.switch] ? 0 : 1));
   }
   for (const input of document.querySelectorAll('.slider input')) {
     input.addEventListener('input', () => change(input.id, Number(input.value)));
   }
   $('own').addEventListener('input', () => { send(); });
   $('reset').addEventListener('click', () => {
-    const { effect } = state;
-    Object.assign(state, DEFAULTS, { effect });
+    Object.assign(state, DEFAULTS);
     send();
     show();
     say('Back to the start');
   });
   $('controls').addEventListener('submit', (event) => event.preventDefault());
 
-  $('open').addEventListener('click', () => $('file').click());
+  for (const id of ['open', 'open-2']) $(id).addEventListener('click', () => $('file').click());
+  $('sample').addEventListener('click', () => { useSample(); say('The sample picture'); });
   view.addEventListener('click', () => $('file').click());
   $('file').addEventListener('change', () => {
     if ($('file').files[0]) open($('file').files[0]);
@@ -234,17 +229,24 @@ function wire() {
 
   // A picture dropped anywhere on the page, or pasted.
   let over = 0;
-  addEventListener('dragenter', (event) => { event.preventDefault(); over += 1; document.body.classList.add('dropping'); });
-  addEventListener('dragover', (event) => event.preventDefault());
-  addEventListener('dragleave', () => { over = Math.max(0, over - 1); if (!over) document.body.classList.remove('dropping'); });
+  addEventListener('dragenter', (event) => {
+    if (!shown) return;
+    event.preventDefault();
+    over += 1;
+    studioView.classList.add('dropping');
+  });
+  addEventListener('dragover', (event) => { if (shown) event.preventDefault(); });
+  addEventListener('dragleave', () => { over = Math.max(0, over - 1); if (!over) studioView.classList.remove('dropping'); });
   addEventListener('drop', (event) => {
+    if (!shown) return;
     event.preventDefault();
     over = 0;
-    document.body.classList.remove('dropping');
+    studioView.classList.remove('dropping');
     const file = [...(event.dataTransfer?.files ?? [])].find((entry) => entry.type.startsWith('image/'));
     if (file) open(file); else say('That is not a picture', true);
   });
   addEventListener('paste', (event) => {
+    if (!shown) return;
     const item = [...(event.clipboardData?.items ?? [])].find((entry) => entry.type.startsWith('image/'));
     if (item) { event.preventDefault(); open(item.getAsFile()); }
   });
@@ -255,7 +257,7 @@ function wire() {
   $('save-ans').addEventListener('click', () => save(new Blob([text(1)], { type: 'text/plain;charset=utf-8' }), 'trend-ascii.ans'));
   $('save-html').addEventListener('click', () => save(new Blob([webPage()], { type: 'text/html;charset=utf-8' }), 'trend-ascii.html'));
 
-  addEventListener('resize', fit);
+  addEventListener('resize', () => { if (shown) fit(); });
   document.addEventListener('visibilitychange', () => { dirty = true; });
 }
 
@@ -269,10 +271,66 @@ async function open(file) {
     say('That picture could not be read', true);
     return;
   }
+  named = 'Your picture';
   turns = 0;
   mirrored = false;
   hand();
   say(`${file.name || 'Picture'} opened`);
+}
+
+// Something to work on before a picture is opened: a city at dusk, drawn here.
+function useSample() {
+  const sheet = document.createElement('canvas');
+  sheet.width = 1200;
+  sheet.height = 800;
+  const pen = sheet.getContext('2d');
+  const sky = pen.createLinearGradient(0, 0, 0, 800);
+  sky.addColorStop(0, '#14247a');
+  sky.addColorStop(0.45, '#6a5aa8');
+  sky.addColorStop(0.62, '#d9825f');
+  sky.addColorStop(0.72, '#f2b46a');
+  pen.fillStyle = sky;
+  pen.fillRect(0, 0, 1200, 800);
+  const glow = pen.createRadialGradient(880, 300, 40, 880, 300, 320);
+  glow.addColorStop(0, 'rgba(255, 240, 190, 0.9)');
+  glow.addColorStop(1, 'rgba(255, 240, 190, 0)');
+  pen.fillStyle = glow;
+  pen.fillRect(0, 0, 1200, 800);
+  pen.fillStyle = '#fff3c4';
+  pen.beginPath();
+  pen.arc(880, 300, 118, 0, Math.PI * 2);
+  pen.fill();
+  // Three rows of hills, nearer and darker.
+  [['#3a4f7c', 520, 150], ['#22314f', 600, 110], ['#0c1424', 690, 75]].forEach(([colour, base, wave], row) => {
+    pen.fillStyle = colour;
+    pen.beginPath();
+    pen.moveTo(0, 800);
+    for (let x = 0; x <= 1200; x += 8) {
+      pen.lineTo(x, base + 50 * Math.sin(x / wave + row * 2) + 18 * Math.sin(x / 37 + row));
+    }
+    pen.lineTo(1200, 800);
+    pen.fill();
+  });
+  // Towers with lit windows.
+  for (let tower = 0; tower < 9; tower += 1) {
+    const x = 80 + tower * 124;
+    const tall = 130 + ((tower * 53) % 170);
+    pen.fillStyle = '#0a0d16';
+    pen.fillRect(x, 700 - tall, 56, tall + 100);
+    for (let y = 700 - tall + 12; y < 690; y += 24) {
+      for (const offset of [9, 33]) {
+        if ((tower + y + offset) % 3) {
+          pen.fillStyle = (tower + y) % 5 ? '#ffcd5a' : '#8fd8ff';
+          pen.fillRect(x + offset, y, 13, 13);
+        }
+      }
+    }
+  }
+  original = sheet;
+  named = 'Sample picture';
+  turns = 0;
+  mirrored = false;
+  hand();
 }
 
 // Hands the opened picture to the module, turned and mirrored as asked, on black.
@@ -300,7 +358,8 @@ function hand() {
     say('That picture is too large', true);
     return;
   }
-  change('effect', 0);
+  send();
+  show();
 }
 
 // What was made, out.
@@ -393,26 +452,112 @@ pre { margin: 1rem; color: ${ink}; font: 12px/1 "Cascadia Mono", "DejaVu Sans Mo
 `;
 }
 
-// Starting up.
+// Coming and going. The studio takes the page's place without leaving it, so the music plays
+// on: a curtain comes down in steps, says what it is loading, and lifts on the other side.
 
-async function start() {
-  wire();
-  show();
-  try {
-    const response = await fetch('trend_site.wasm');
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const module = await WebAssembly.instantiate(await response.arrayBuffer(), {});
-    studio = module.instance.exports;
-  } catch (error) {
-    status.textContent = 'TRend could not be loaded: reload the page to try again';
-    console.error(error);
-    return;
+const wait = (milliseconds) => new Promise((done) => setTimeout(done, milliseconds));
+let moving = false;
+let leftAt = 0;            // How far down the page was when the studio was opened.
+let looping = false;
+
+async function type(lines) {
+  const log = curtain.querySelector('pre');
+  log.textContent = '';
+  for (const line of lines) {
+    for (const letter of line) {
+      log.textContent += letter;
+      await wait(11);
+    }
+    log.textContent += '\n';
+    await wait(70);
   }
-  // The fonts decide how tall the top bar is, and so where the picture is held.
-  if (document.fonts?.ready) document.fonts.ready.then(fit);
-  send();
-  fit();
-  requestAnimationFrame(frame);
 }
 
-start();
+// The engine, the first time the studio is opened: the page's own module, and a sample picture.
+async function prepare() {
+  if (studio) return;
+  const exports = await window.TRendSite?.ready;
+  if (!exports?.studio_render) {
+    status.textContent = 'TRend could not be loaded: reload the page to try again';
+    return;
+  }
+  studio = exports;
+  useSample();
+}
+
+async function swap(opening) {
+  moving = true;
+  const still = STILL || !curtain;
+  if (opening) leftAt = scrollY;
+  window.TRendSite?.glitch();
+  if (!still) {
+    curtain.hidden = false;
+    curtain.className = 'shift in';
+    curtain.querySelector('pre').textContent = '';
+    await wait(380);
+  }
+  root.classList.toggle('studio-open', opening);
+  studioView.hidden = !opening;
+  shown = opening;
+  if (opening) {
+    scrollTo({ top: 0, behavior: 'instant' });
+    const ready = prepare();
+    if (!still) await type(['> LOAD STUDIO, 0x0200', '> PAINTER ........ OK', '> 6 STYLES // 12 LOOKS']);
+    await ready;
+    fit();
+    dirty = true;
+    if (!looping) { looping = true; requestAnimationFrame(frame); }
+    if (document.fonts?.ready) document.fonts.ready.then(() => { if (shown) fit(); });
+  } else {
+    // Back to where the page was, or to the part of it that was asked for.
+    const wanted = location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null;
+    if (wanted) wanted.scrollIntoView({ behavior: 'instant' });
+    else scrollTo({ top: leftAt, behavior: 'instant' });
+    // The page's consoles measure themselves again, in case the window changed meanwhile.
+    dispatchEvent(new Event('resize'));
+    if (!still) await type(['> RETURN, 0x0100']);
+  }
+  if (!still) {
+    await wait(140);
+    if (opening) {
+      studioView.classList.add('arriving');
+      setTimeout(() => studioView.classList.remove('arriving'), 900);
+    }
+    curtain.className = 'shift out';
+    await wait(430);
+    curtain.hidden = true;
+  }
+  moving = false;
+  // The address may have changed while the curtain was down.
+  route();
+}
+
+// #studio in the address is the studio; anything else is the page.
+function route() {
+  if (moving) return;
+  const wanted = location.hash === '#studio';
+  if (wanted !== shown) swap(wanted);
+}
+
+wire();
+show();
+addEventListener('hashchange', route);
+addEventListener('keydown', (event) => {
+  // Esc goes back, unless something is being typed.
+  if (event.key === 'Escape' && shown && !moving && !event.target.closest?.('input, textarea')) location.hash = '';
+});
+if (location.hash === '#studio') {
+  // Arriving at the studio's address: the page's intro plays first, then the curtain.
+  const afterIntro = () => !root.classList.contains('intro-playing') && !root.classList.contains('intro-gated');
+  if (afterIntro()) {
+    route();
+  } else {
+    const watching = new MutationObserver(() => {
+      if (!afterIntro()) return;
+      watching.disconnect();
+      setTimeout(route, 500);
+    });
+    watching.observe(root, { attributes: true, attributeFilter: ['class'] });
+  }
+}
+})();

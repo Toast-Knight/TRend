@@ -6,14 +6,20 @@ All notable changes to TRend are documented here.
 
 ### Website
 
-- **ASCII Studio.** A [page of its own](https://toast-knight.github.io/TRend/studio.html) on the site that
-  turns a picture into characters, half blocks, quadrants, sextants, Braille or one-colour dots,
-  at 24-bit, 256, 16 or no colours, in the picture's own colours or one ink. It has twelve
-  ready-made looks, six sets of characters and room for your own, tone controls, scan lines,
-  tearing and a colour split, six moving patterns to try it on, and saves a PNG, plain text,
-  ANSI text or a web page. It is the library's own `paint_cells`, `shown_cells`, `plain_text`
-  and `ansi_text` behind a page of controls, and the picture never leaves the browser.
-- The home page has a section for it, with a live window onto it.
+- **ASCII Studio.** An image editor inside the site that works in characters, opened from
+  its own section or from the top bar, or at
+  [toast-knight.github.io/TRend/#studio](https://toast-knight.github.io/TRend/#studio). It
+  takes the page's place behind a curtain that comes down and lifts again, so the music plays
+  on, and "Back to TRend" (or Esc) returns to where the page was. It turns a picture into
+  characters, half blocks, quadrants, sextants, Braille or one-colour dots, at 24-bit, 256, 16
+  or no colours, in the picture's own colours or one ink, with twelve ready-made looks, six
+  sets of characters and room for your own, tone controls, scan lines, tearing and a colour
+  split. It saves a PNG, plain text, ANSI text or a web page. It is the library's own
+  `paint_cells`, `shown_cells`, `plain_text` and `ansi_text` behind a page of controls, and the
+  picture never leaves the browser. The old `studio.html` address sends people to it.
+- **More in the Effects console.** Three new effects (plasma, rings, and a rain of
+  characters), an ASCII choice beside the block and Braille encoders, and a Signal setting that
+  tears the picture, splits its colours, or prints it in green or amber.
 
 ## 0.1.2 - 2026-12-12
 
