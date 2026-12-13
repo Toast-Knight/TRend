@@ -22,7 +22,9 @@ changes it or the crates it uses.
 - The studio itself is part of `index.html` (`#studio`), styled by `studio.css` and run by
   `studio.js`. Opening it puts the rest of the page away behind a curtain rather than loading
   another page, so the music carries on; it uses the module `site.js` has already loaded.
-  `studio.html` only sends old links on to it.
+  `studio.html` only sends old links on to it. Its sample picture,
+  [`web/images/studio-sample.webp`](web/images/studio-sample.webp), is original artwork by
+  Toast Knight.
 - [`web/`](web/) is the page: `index.html`, `site.css`, and `site.js`, which loads the module and
   draws its cells. Block, quadrant, sextant, braille and box-drawing characters are drawn as
   shapes so they line up in any font. [`web/fonts/`](web/fonts/) holds the page's two fonts,

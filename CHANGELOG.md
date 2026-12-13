@@ -16,7 +16,8 @@ All notable changes to TRend are documented here.
   sets of characters and room for your own, tone controls, scan lines, tearing and a colour
   split. It saves a PNG, plain text, ANSI text or a web page. It is the library's own
   `paint_cells`, `shown_cells`, `plain_text` and `ansi_text` behind a page of controls, and the
-  picture never leaves the browser. The old `studio.html` address sends people to it.
+  picture never leaves the browser. It opens on a painting by Toast Knight, in sextants with
+  the colour split. The old `studio.html` address sends people to it.
 - **More in the Effects console.** Three new effects (plasma, rings, and a rain of
   characters), an ASCII choice beside the block and Braille encoders, and a Signal setting that
   tears the picture, splits its colours, or prints it in green or amber.

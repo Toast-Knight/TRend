@@ -12,12 +12,18 @@ const KEYS = {
   threshold: 8, ramp: 9, tint: 10, cell: 11, scanlines: 12, tear: 13, split: 14, effect: 15,
 };
 
-const DEFAULTS = {
+// Every setting at rest: what a look is laid over.
+const PLAIN = {
   columns: 100, style: 0, depth: 0, brightness: 0, contrast: 0, saturation: 100, dither: 0, invert: 0,
   threshold: 128, ramp: 0, tint: 0, cell: 12, scanlines: 0, tear: 0, split: 0, effect: 0,
 };
 
-// Ready-made looks: each is laid over the defaults, leaving the picture and its size alone.
+// How the studio opens, and what Start over goes back to: sextants, a touch of dither and the
+// colour split.
+const DEFAULTS = { ...PLAIN, columns: 110, style: 3, dither: 6, split: 1 };
+
+// Ready-made looks: each is laid over the settings at rest, leaving the picture and its size
+// alone.
 const LOOKS = [
   ['Classic', { style: 0, ramp: 0, depth: 3 }],
   ['Colour text', { style: 0, ramp: 2 }],
@@ -168,8 +174,8 @@ function show() {
   }
   for (const button of $('looks').children) {
     const look = LOOKS[Number(button.dataset.look)][1];
-    const wearing = Object.keys(DEFAULTS).every((name) =>
-      ['columns', 'effect', 'cell'].includes(name) || state[name] === (look[name] ?? DEFAULTS[name]));
+    const wearing = Object.keys(PLAIN).every((name) =>
+      ['columns', 'effect', 'cell'].includes(name) || state[name] === (look[name] ?? PLAIN[name]));
     button.setAttribute('aria-pressed', String(wearing));
   }
 }
@@ -192,7 +198,7 @@ function wire() {
     const button = event.target.closest('button');
     if (!button) return;
     const { columns, effect, cell } = state;
-    Object.assign(state, DEFAULTS, LOOKS[Number(button.dataset.look)][1], { columns, effect, cell });
+    Object.assign(state, PLAIN, LOOKS[Number(button.dataset.look)][1], { columns, effect, cell });
     send();
     show();
   });
@@ -278,8 +284,28 @@ async function open(file) {
   say(`${file.name || 'Picture'} opened`);
 }
 
-// Something to work on before a picture is opened: a city at dusk, drawn here.
-function useSample() {
+// Something to work on before a picture is opened: Toast Knight's own painting of two armies
+// meeting, one in fire and one in ice. If it cannot be loaded, a city at dusk drawn here.
+let sample = null;
+async function useSample() {
+  if (!sample) {
+    try {
+      const response = await fetch('images/studio-sample.webp');
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      sample = await createImageBitmap(await response.blob());
+    } catch (error) {
+      console.warn('The sample picture could not be loaded; drawing one instead', error);
+      sample = drawnSample();
+    }
+  }
+  original = sample;
+  named = 'Sample picture';
+  turns = 0;
+  mirrored = false;
+  hand();
+}
+
+function drawnSample() {
   const sheet = document.createElement('canvas');
   sheet.width = 1200;
   sheet.height = 800;
@@ -326,11 +352,7 @@ function useSample() {
       }
     }
   }
-  original = sheet;
-  named = 'Sample picture';
-  turns = 0;
-  mirrored = false;
-  hand();
+  return sheet;
 }
 
 // Hands the opened picture to the module, turned and mirrored as asked, on black.
@@ -482,7 +504,7 @@ async function prepare() {
     return;
   }
   studio = exports;
-  useSample();
+  await useSample();
 }
 
 async function swap(opening) {
