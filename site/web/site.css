@@ -278,6 +278,16 @@ canvas.term {
   cursor: crosshair;
 }
 .demo { position: relative; }
+/* With GPU drawing on, the card draws into this canvas over the console's own; clicks still
+   reach the console underneath. */
+canvas.gpu-layer {
+  position: absolute; left: 0; top: 0; z-index: 1; display: block; width: 100%;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
+canvas.gpu-layer[hidden] { display: none; }
+.live-bar .took { margin-left: 0.6ch; color: #8a8a8a; min-width: 9ch; font-variant-numeric: tabular-nums; }
 .loading, .demo.failed::after {
   position: absolute; left: 0; right: 0; top: 2rem; height: 120px;
   display: grid; place-items: center;

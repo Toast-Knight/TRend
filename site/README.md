@@ -27,7 +27,11 @@ changes it or the crates it uses.
   Toast Knight.
 - [`web/`](web/) is the page: `index.html`, `site.css`, and `site.js`, which loads the module and
   draws its cells. Block, quadrant, sextant, braille and box-drawing characters are drawn as
-  shapes so they line up in any font. [`web/fonts/`](web/fonts/) holds the page's two fonts,
+  shapes so they line up in any font. [`web/gpu.js`](web/gpu.js) is the optional GPU path: with
+  GPU drawing on, a console or the studio hands its cells to a WebGL 2 painter, which keeps an
+  atlas of the shapes and paints every cell in one pass. In the studio the module paints each
+  shape for the atlas (`studio_glyph`) and settles the colours (`studio_cells`), so both paths
+  give the same picture. [`web/fonts/`](web/fonts/) holds the page's two fonts,
   both under the SIL Open Font License.
 - [`build.py`](build.py) puts it together. The code on the page is real: each
   `<!-- snippet:NAME PATH -->` in `index.html` becomes the lines of PATH between

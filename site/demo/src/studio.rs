@@ -115,6 +115,9 @@ pub struct Settings {
     pub scanlines: bool,
     pub tear: bool,
     pub split: bool,
+    /// Whether the cells are painted into pixels here. The page turns this off when the
+    /// graphics card paints them instead, from [`studio_cells`].
+    pub paint: bool,
 }
 
 impl Default for Settings {
@@ -135,6 +138,7 @@ impl Default for Settings {
             scanlines: false,
             tear: false,
             split: false,
+            paint: true,
         }
     }
 }
@@ -160,6 +164,7 @@ impl Settings {
             12 => self.scanlines = whole != 0,
             13 => self.tear = whole != 0,
             14 => self.split = whole != 0,
+            15 => self.paint = whole != 0,
             _ => {}
         }
     }
@@ -189,6 +194,12 @@ pub struct Studio {
     picture: PixelBuffer,
     text: String,
     font: Font,
+    /// What cells with no colour of their own are painted in: the ink, or light grey.
+    ink: Color,
+    /// The cells as the graphics card wants them; see [`studio_cells`].
+    packed: Vec<u32>,
+    /// One character painted on its own; see [`studio_glyph`].
+    glyph: PixelBuffer,
 }
 
 impl Default for Studio {
@@ -210,6 +221,9 @@ impl Studio {
             picture: PixelBuffer::new(1, 1).expect("one pixel"),
             text: String::new(),
             font: Font::pixel(),
+            ink: Color::rgb(228, 228, 228),
+            packed: Vec::new(),
+            glyph: PixelBuffer::new(1, 1).expect("one pixel"),
         }
     }
 
@@ -314,6 +328,11 @@ impl Studio {
         // The cells as a terminal with this many colours would show them.
         self.shown = shown_cells(self.cells.view(), settings.capabilities());
         let ink = self.touch_up(&settings, seconds);
+        self.ink = ink;
+        if !settings.paint {
+            // The graphics card paints them, from studio_cells.
+            return Some(());
+        }
 
         // The cells painted back into pixels, letters and all.
         let paint = CellPaint::new(settings.cell_height / 2, settings.cell_height)
@@ -400,6 +419,73 @@ impl Studio {
         }
         let [red, green, blue] = ink.unwrap_or([228, 228, 228]);
         Color::rgb(red, green, blue)
+    }
+
+    /// The cells last made, four numbers a cell, with every colour settled the way
+    /// [`trend_text::paint_cells`] settles it: the character; the ink and the paper as
+    /// `0xRRGGBB`, after the defaults, reverse and dim; and the bold, underline and
+    /// strikethrough bits.
+    pub fn packed_cells(&mut self) -> &[u32] {
+        let rgb = |color: [u8; 3]| {
+            u32::from(color[0]) << 16 | u32::from(color[1]) << 8 | u32::from(color[2])
+        };
+        let ink = [self.ink.red, self.ink.green, self.ink.blue];
+        self.packed.clear();
+        for cell in self.shown.cells() {
+            let pick = |color: Color, default: [u8; 3]| {
+                if color.kind == 0 {
+                    default
+                } else {
+                    [color.red, color.green, color.blue]
+                }
+            };
+            let mut foreground = pick(cell.foreground, ink);
+            let mut background = pick(cell.background, [0, 0, 0]);
+            if cell.attributes & Cell::REVERSE != 0 {
+                (foreground, background) = (background, foreground);
+            }
+            if cell.attributes & Cell::DIM != 0 {
+                for (channel, &paper) in foreground.iter_mut().zip(&background) {
+                    *channel = (u16::from(*channel) + u16::from(paper)).div_ceil(2) as u8;
+                }
+            }
+            let kept = Cell::BOLD | Cell::UNDERLINE | Cell::STRIKETHROUGH;
+            self.packed.extend([
+                cell.glyph,
+                rgb(foreground),
+                rgb(background),
+                u32::from(cell.attributes & kept),
+            ]);
+        }
+        &self.packed
+    }
+
+    /// One character with `attributes`, painted white on black in a cell `width` by `height`
+    /// pixels, exactly as the studio paints it: the graphics card's copy of its shape.
+    pub fn paint_glyph(
+        &mut self,
+        glyph: u32,
+        attributes: u8,
+        width: u32,
+        height: u32,
+    ) -> &PixelBuffer {
+        let (width, height) = (width.clamp(1, 256), height.clamp(1, 256));
+        if self.glyph.resize(width, height).is_err() {
+            return &self.glyph;
+        }
+        let mut cell = CellFrame::default();
+        if cell.resize(1, 1).is_ok() {
+            let mut one = Cell::with_glyph(
+                char::from_u32(glyph).unwrap_or(' '),
+                Color::rgb(255, 255, 255),
+                Color::rgb(0, 0, 0),
+            );
+            one.attributes = attributes;
+            cell.cells_mut()[0] = one;
+            let paint = CellPaint::new(width, height);
+            trend_text::paint_cells(cell.view(), &paint, &self.font, &mut self.glyph.view_mut());
+        }
+        &self.glyph
     }
 
     /// The cells last made, as they are shown.
@@ -634,6 +720,25 @@ pub extern "C" fn studio_export(kind: u32) -> u32 {
     with(|studio| studio.export(kind).len() as u32)
 }
 
+/// The cells last made, settled for the graphics card ([`Studio::packed_cells`]): four `u32`s a
+/// cell, [`studio_made`] 2 by 3 cells.
+#[unsafe(no_mangle)]
+pub extern "C" fn studio_cells() -> *const u32 {
+    with(|studio| studio.packed_cells().as_ptr())
+}
+
+/// One character painted white on black in a `width` by `height` cell
+/// ([`Studio::paint_glyph`]): RGBA pixels, row by row.
+#[unsafe(no_mangle)]
+pub extern "C" fn studio_glyph(glyph: u32, attributes: u32, width: u32, height: u32) -> *const u8 {
+    with(|studio| {
+        studio
+            .paint_glyph(glyph, attributes as u8, width, height)
+            .pixels()
+            .as_ptr()
+    })
+}
+
 /// Where the text made by [`studio_export`] is, as UTF-8.
 #[unsafe(no_mangle)]
 pub extern "C" fn studio_text() -> *const u8 {
@@ -812,5 +917,61 @@ mod tests {
             };
             assert_eq!(char::from_u32(cell.glyph), Some(expected));
         }
+    }
+
+    #[test]
+    fn the_cells_for_the_graphics_card_paint_the_same_picture() {
+        // Painting each cell's shape in its two colours from studio_cells and studio_glyph
+        // gives back the picture the studio paints itself, for every style.
+        for style in 0..6 {
+            let mut studio = Studio::new();
+            picture(&mut studio, 90, 60);
+            studio.settings.set(0, 24.0);
+            studio.settings.set(1, f64::from(style));
+            assert!(studio.render(0.0));
+            let expected = studio.picture().clone();
+            let (columns, rows) = (studio.shown().width(), studio.shown().height());
+            let (width, height) = (studio.settings.cell_height / 2, studio.settings.cell_height);
+            let packed = studio.packed_cells().to_vec();
+            for row in 0..u32::from(rows) {
+                for column in 0..u32::from(columns) {
+                    let at = ((row * u32::from(columns) + column) * 4) as usize;
+                    let (ink, paper) = (packed[at + 1], packed[at + 2]);
+                    let shape = studio
+                        .paint_glyph(packed[at], packed[at + 3] as u8, width, height)
+                        .clone();
+                    for y in 0..height {
+                        for x in 0..width {
+                            let cover = u32::from(shape.pixels()[((y * width + x) * 4) as usize]);
+                            let mix = |shift: u32| {
+                                let (i, p) = ((ink >> shift) & 255, (paper >> shift) & 255);
+                                (i * cover + p * (255 - cover) + 127) / 255
+                            };
+                            let (px, py) = (column * width + x, row * height + y);
+                            let at = ((py * expected.width() + px) * 4) as usize;
+                            let got = [mix(16), mix(8), mix(0)];
+                            let want = &expected.pixels()[at..at + 3];
+                            for k in 0..3 {
+                                assert!(
+                                    (got[k] as i32 - i32::from(want[k])).abs() <= 1,
+                                    "style {style} cell {column},{row} pixel {x},{y}: {got:?} against {want:?}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn with_painting_off_only_the_cells_are_made() {
+        let mut studio = Studio::new();
+        picture(&mut studio, 40, 40);
+        studio.settings.set(15, 0.0);
+        assert!(studio.render(0.0));
+        assert_eq!(studio.picture().width(), 1);
+        let cells = usize::from(studio.shown().width()) * usize::from(studio.shown().height());
+        assert_eq!(studio.packed_cells().len(), cells * 4);
     }
 }

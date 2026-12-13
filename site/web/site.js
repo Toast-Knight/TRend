@@ -53,6 +53,87 @@ function css(c) {
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
 
+// One cell's character, drawn in the box from (x, y) to (x2, y2). `ink(part)` gives the colour
+// to draw with: the ink itself for 1, or that share of the way from the paper to the ink, for
+// the shade characters. Blocks, quadrants, sextants, Braille and box lines are drawn as shapes,
+// so they line up in any font; everything else is written in the font.
+function drawShape(g, glyph, bold, x, y, x2, y2, s, pixels, fonts, ink) {
+  const cw = x2 - x;
+  const ch = y2 - y;
+  g.fillStyle = ink(1);
+  if (glyph in QUADRANTS) {
+    const m = QUADRANTS[glyph];
+    const mx = Math.round(x + cw / 2);
+    const my = Math.round(y + ch / 2);
+    if (m & 1) g.fillRect(x, y, mx - x, my - y);
+    if (m & 2) g.fillRect(mx, y, x2 - mx, my - y);
+    if (m & 4) g.fillRect(x, my, mx - x, y2 - my);
+    if (m & 8) g.fillRect(mx, my, x2 - mx, y2 - my);
+  } else if (glyph >= 0x1fb00 && glyph <= 0x1fb3b) {
+    // Sextants: six cells, two across and three down, skipping the two that are already
+    // half blocks.
+    let m = glyph - 0x1fb00 + 1;
+    m += (m >= 21 ? 1 : 0) + (m >= 41 ? 1 : 0);
+    const xs = [x, Math.round(x + cw / 2), x2];
+    const ys = [y, Math.round(y + ch / 3), Math.round(y + (2 * ch) / 3), y2];
+    for (let k = 0; k < 6; k++) {
+      if (m & (1 << k)) {
+        g.fillRect(xs[k % 2], ys[k >> 1], xs[(k % 2) + 1] - xs[k % 2], ys[(k >> 1) + 1] - ys[k >> 1]);
+      }
+    }
+  } else if (glyph >= 0x2800 && glyph <= 0x28ff) {
+    const m = glyph - 0x2800;
+    const dots = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [0, 3], [1, 3]];
+    const r = Math.max(1, cw * 0.16);
+    for (let k = 0; k < 8; k++) {
+      if (pixels && m & (1 << k)) {
+        const px = Math.round(x + (cw * dots[k][0]) / 2);
+        const py = Math.round(y + (ch * dots[k][1]) / 4);
+        const px2 = Math.round(x + (cw * (dots[k][0] + 1)) / 2);
+        const py2 = Math.round(y + (ch * (dots[k][1] + 1)) / 4);
+        g.fillRect(px, py, px2 - px, py2 - py);
+      } else if (m & (1 << k)) {
+        const cx = x + cw * (0.3 + 0.4 * dots[k][0]);
+        const cy = y + ch * (0.14 + 0.24 * dots[k][1]);
+        g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+      }
+    }
+  } else if (glyph >= 0x2591 && glyph <= 0x2593) {
+    g.fillStyle = ink((glyph - 0x2590) / 4);
+    g.fillRect(x, y, cw, ch);
+  } else if (glyph >= 0x2581 && glyph <= 0x2587) {
+    // Lower eighths.
+    const part = Math.round((ch * (glyph - 0x2580)) / 8);
+    g.fillRect(x, y2 - part, cw, part);
+  } else if (glyph === 0x2594) {
+    g.fillRect(x, y, cw, Math.max(1, Math.round(ch / 8)));
+  } else if (glyph === 0x258f || glyph === 0x2595) {
+    const thin = Math.max(1, Math.round(cw / 8));
+    g.fillRect(glyph === 0x258f ? x : x2 - thin, y, thin, ch);
+  } else if (glyph in BOXES || glyph in ROUNDED) {
+    const arms = BOXES[glyph] || ROUNDED[glyph];
+    const heavy = arms.includes(2);
+    const t = Math.max(1, Math.round(s * (heavy ? 2 : 1)));
+    const mx = Math.round(x + cw / 2 - t / 2);
+    const my = Math.round(y + ch / 2 - t / 2);
+    if (arms[0]) g.fillRect(mx, y, t, my - y + t);
+    if (arms[2]) g.fillRect(mx, my, t, y2 - my);
+    if (arms[1]) g.fillRect(mx, my, x2 - mx, t);
+    if (arms[3]) g.fillRect(x, my, mx - x + t, t);
+  } else {
+    const want = bold ? fonts.bold : fonts.normal;
+    if (g.font !== want) g.font = want;
+    g.textBaseline = 'middle';
+    g.textAlign = 'center';
+    g.fillText(String.fromCodePoint(glyph), x + cw / 2, y + ch / 2 + s);
+  }
+}
+
+// Whether consoles draw their cells on the graphics card, as last chosen; the CPU otherwise.
+const GPU_READY = typeof CellPainter !== 'undefined' && CellPainter.available();
+let drawOnGpu = false;
+try { drawOnGpu = GPU_READY && localStorage.getItem('trend-draw') === 'gpu'; } catch (error) { /* CPU */ }
+
 class Terminal {
   constructor(module, canvas) {
     this.module = module;
@@ -89,6 +170,7 @@ class Terminal {
     this.handle = this.exports.site_new(this.kind, this.columns, this.rows);
     this.applyPalette();
     if (!this.backdrop) this.listen();
+    if (this.console && drawOnGpu) this.useGpu(true);
   }
 
   // Takes the line above the canvas (made by wrap() when the page loaded) and wires up its
@@ -117,6 +199,19 @@ class Terminal {
         this.showControls();
       });
     }
+    // CPU or GPU, for every console at once, remembered for next time.
+    this.timeLabel = bar.querySelector('.took');
+    for (const button of bar.querySelectorAll('[data-draw]')) {
+      if (button.dataset.draw === '1' && !GPU_READY) {
+        button.disabled = true;
+        button.title = 'This browser cannot draw with WebGL 2';
+      }
+      button.addEventListener('click', () => {
+        drawOnGpu = button.dataset.draw === '1' && GPU_READY;
+        try { localStorage.setItem('trend-draw', drawOnGpu ? 'gpu' : 'cpu'); } catch (error) { /* this visit only */ }
+        for (const terminal of TERMINALS) if (terminal.console) terminal.useGpu(drawOnGpu);
+      });
+    }
     this.showControls();
   }
 
@@ -129,8 +224,99 @@ class Terminal {
     for (const button of this.live.querySelectorAll('[data-quality]')) {
       button.setAttribute('aria-pressed', String(Number(button.dataset.quality) === this.quality));
     }
+    for (const button of this.live.querySelectorAll('[data-draw]')) {
+      button.setAttribute('aria-pressed', String((button.dataset.draw === '1') === Boolean(this.gpu)));
+    }
     const zoom = this.live.querySelector('.zoom');
     if (zoom) zoom.textContent = `${this.zoom}×`;
+  }
+
+  // The console's two fonts, for its cell size.
+  fonts() {
+    const size = Math.round(19 * this.scale * (this.ch / CELL_H));
+    return { normal: `${size}px ${FONT}`, bold: `bold ${size}px ${FONT}` };
+  }
+
+  // Shows how long drawing a frame takes, twice a second, beside the size.
+  timed(milliseconds) {
+    this.drawTimes = (this.drawTimes ?? 0) + milliseconds;
+    this.drawCount = (this.drawCount ?? 0) + 1;
+    const now = performance.now();
+    if (!this.timeLabel || now - (this.timedAt ?? 0) < 500) return;
+    const mean = this.drawTimes / this.drawCount;
+    this.timeLabel.textContent = `${this.gpu ? 'GPU' : 'CPU'} ${mean < 10 ? mean.toFixed(1) : Math.round(mean)} ms`;
+    this.timedAt = now;
+    this.drawTimes = 0;
+    this.drawCount = 0;
+  }
+
+  // Draws on the graphics card (or back on the CPU). The card draws into a canvas of its own
+  // laid over this one; the pointer still goes to this one, underneath.
+  useGpu(on) {
+    if (on && !this.painter) {
+      try {
+        const layer = document.createElement('canvas');
+        layer.className = 'gpu-layer';
+        layer.setAttribute('aria-hidden', 'true');
+        this.canvas.after(layer);
+        this.painter = new CellPainter(layer);
+        this.layer = layer;
+      } catch (error) {
+        console.warn('GPU drawing is not available here; the CPU draws instead', error);
+        this.layer?.remove();
+        this.painter = null;
+        this.layer = null;
+        on = false;
+      }
+    }
+    this.gpu = Boolean(on && this.painter);
+    if (this.layer) this.layer.hidden = !this.gpu;
+    if (this.gpu) this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.drawTimes = 0;
+    this.drawCount = 0;
+    this.showControls();
+  }
+
+  drawGpu(cells) {
+    const painter = this.painter;
+    const layer = this.layer;
+    if (layer.width !== this.canvas.width || layer.height !== this.canvas.height) {
+      layer.width = this.canvas.width;
+      layer.height = this.canvas.height;
+    }
+    layer.style.height = this.canvas.style.height;
+    const s = this.scale;
+    const w = this.cw * s;
+    const h = this.ch * s;
+    const view = this.window();
+    painter.shapes(w, h);
+    const fonts = this.fonts();
+    const count = this.columns * this.rows;
+    const data = painter.frame(count);
+    for (let index = 0; index < count; index++) {
+      const at = index * 4;
+      const glyph = cells[at];
+      const bold = cells[at + 3] & 1;
+      let slot = 0;
+      if (glyph !== 32 && glyph !== 0) {
+        slot = painter.slot(glyph * 2 + bold, (pen, x, y, width, height) => drawShape(
+          pen, glyph, bold, x, y, x + width, y + height, s, this.pixels, fonts,
+          (part) => `rgba(255,255,255,${part})`,
+        ));
+      }
+      data.slot[at] = slot & 255;
+      data.slot[at + 1] = slot >> 8;
+      const fg = rgb(cells[at + 1], PAGE_FG);
+      const bg = rgb(cells[at + 2], PAGE_BG);
+      data.ink[at] = fg[0]; data.ink[at + 1] = fg[1]; data.ink[at + 2] = fg[2]; data.ink[at + 3] = 255;
+      data.paper[at] = bg[0]; data.paper[at + 1] = bg[1]; data.paper[at + 2] = bg[2];
+      data.paper[at + 3] = this.clear && cells[at + 2] === DEFAULT ? 0 : 255;
+    }
+    painter.draw({
+      columns: this.columns, rows: this.rows,
+      cellWidth: w * this.zoom, cellHeight: h * this.zoom,
+      originX: view.x, originY: view.y,
+    });
   }
 
   // Shows the demo's colours as a terminal with that many would.
@@ -341,6 +527,12 @@ class Terminal {
       }
       this.wasEmpty = false;
     }
+    const began = performance.now();
+    if (this.gpu) {
+      this.drawGpu(cells);
+      this.timed(performance.now() - began);
+      return;
+    }
     const g = this.context;
     const s = this.scale;
     const w = this.cw * s;
@@ -352,12 +544,7 @@ class Terminal {
     const lastRow = Math.min(this.rows, Math.ceil(view.y + view.height));
     const firstColumn = Math.max(0, Math.floor(view.x));
     const lastColumn = Math.min(this.columns, Math.ceil(view.x + view.width));
-    g.textBaseline = 'middle';
-    g.textAlign = 'center';
-    const size = Math.round(19 * s * (this.ch / CELL_H));
-    const font = `${size}px ${FONT}`;
-    const bold = `bold ${size}px ${FONT}`;
-    let current = '';
+    const fonts = this.fonts();
     for (let row = firstRow; row < lastRow; row++) {
       const y = Math.round(row * h);
       const y2 = Math.round((row + 1) * h);
@@ -377,77 +564,11 @@ class Terminal {
           g.fillRect(x, y, cw, ch);
         }
         if (glyph === 32 || glyph === 0) continue;
-        g.fillStyle = css(fg);
-        if (glyph in QUADRANTS) {
-          const m = QUADRANTS[glyph];
-          const mx = Math.round(x + cw / 2);
-          const my = Math.round(y + ch / 2);
-          if (m & 1) g.fillRect(x, y, mx - x, my - y);
-          if (m & 2) g.fillRect(mx, y, x2 - mx, my - y);
-          if (m & 4) g.fillRect(x, my, mx - x, y2 - my);
-          if (m & 8) g.fillRect(mx, my, x2 - mx, y2 - my);
-        } else if (glyph >= 0x1fb00 && glyph <= 0x1fb3b) {
-          // Sextants: six cells, two across and three down, skipping the two that are
-          // already half blocks.
-          let m = glyph - 0x1fb00 + 1;
-          m += (m >= 21 ? 1 : 0) + (m >= 41 ? 1 : 0);
-          const xs = [x, Math.round(x + cw / 2), x2];
-          const ys = [y, Math.round(y + ch / 3), Math.round(y + (2 * ch) / 3), y2];
-          for (let k = 0; k < 6; k++) {
-            if (m & (1 << k)) {
-              g.fillRect(xs[k % 2], ys[k >> 1], xs[(k % 2) + 1] - xs[k % 2], ys[(k >> 1) + 1] - ys[k >> 1]);
-            }
-          }
-        } else if (glyph >= 0x2800 && glyph <= 0x28ff) {
-          const m = glyph - 0x2800;
-          const dots = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [0, 3], [1, 3]];
-          const r = Math.max(1, cw * 0.16);
-          for (let k = 0; k < 8; k++) {
-            if (this.pixels && m & (1 << k)) {
-              const px = Math.round(x + (cw * dots[k][0]) / 2);
-              const py = Math.round(y + (ch * dots[k][1]) / 4);
-              const px2 = Math.round(x + (cw * (dots[k][0] + 1)) / 2);
-              const py2 = Math.round(y + (ch * (dots[k][1] + 1)) / 4);
-              g.fillRect(px, py, px2 - px, py2 - py);
-            } else if (m & (1 << k)) {
-              const cx = x + cw * (0.3 + 0.4 * dots[k][0]);
-              const cy = y + ch * (0.14 + 0.24 * dots[k][1]);
-              g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
-            }
-          }
-        } else if (glyph >= 0x2591 && glyph <= 0x2593) {
-          const a = (glyph - 0x2590) / 4;
-          g.fillStyle = css(bg.map((c, i) => Math.round(c + (fg[i] - c) * a)));
-          g.fillRect(x, y, cw, ch);
-        } else if (glyph >= 0x2581 && glyph <= 0x2587) {
-          // Lower eighths.
-          const part = Math.round((ch * (glyph - 0x2580)) / 8);
-          g.fillRect(x, y2 - part, cw, part);
-        } else if (glyph === 0x2594) {
-          g.fillRect(x, y, cw, Math.max(1, Math.round(ch / 8)));
-        } else if (glyph === 0x258f || glyph === 0x2595) {
-          const thin = Math.max(1, Math.round(cw / 8));
-          g.fillRect(glyph === 0x258f ? x : x2 - thin, y, thin, ch);
-        } else if (glyph in BOXES || glyph in ROUNDED) {
-          const arms = BOXES[glyph] || ROUNDED[glyph];
-          const heavy = arms.includes(2);
-          const t = Math.max(1, Math.round(s * (heavy ? 2 : 1)));
-          const mx = Math.round(x + cw / 2 - t / 2);
-          const my = Math.round(y + ch / 2 - t / 2);
-          if (arms[0]) g.fillRect(mx, y, t, my - y + t);
-          if (arms[2]) g.fillRect(mx, my, t, y2 - my);
-          if (arms[1]) g.fillRect(mx, my, x2 - mx, t);
-          if (arms[3]) g.fillRect(x, my, mx - x + t, t);
-        } else {
-          const want = cells[at + 3] & 1 ? bold : font;
-          if (want !== current) {
-            g.font = want;
-            current = want;
-          }
-          g.fillText(String.fromCodePoint(glyph), x + cw / 2, y + ch / 2 + s);
-        }
+        drawShape(g, glyph, cells[at + 3] & 1, x, y, x2, y2, s, this.pixels, fonts,
+          (part) => (part === 1 ? css(fg) : css(bg.map((c, k) => Math.round(c + (fg[k] - c) * part)))));
       }
     }
+    this.timed(performance.now() - began);
   }
 }
 
@@ -565,7 +686,8 @@ function wrap(canvas) {
       + `<span class="group"><span class="label">Colour</span>${buttons(COLOURS, 'colours')}</span>`
       + '<span class="group"><span class="label">Zoom</span><button type="button" data-zoom="-1" aria-label="Zoom out">−</button>'
       + '<span class="zoom">1×</span><button type="button" data-zoom="1" aria-label="Zoom in">+</button></span>'
-      + `<span class="group"><span class="label">Quality</span>${buttons(QUALITIES.map(([label]) => label), 'quality')}</span></span>`;
+      + `<span class="group"><span class="label">Quality</span>${buttons(QUALITIES.map(([label]) => label), 'quality')}</span>`
+      + `<span class="group draw"><span class="label">Draw</span>${buttons(['CPU', 'GPU'], 'draw')}<span class="took"></span></span></span>`;
   } else {
     bar.innerHTML = `<span class="name">Live // ${name}</span><span class="size"></span>`;
   }

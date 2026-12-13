@@ -29,6 +29,13 @@ All notable changes to TRend are documented here.
 - **More in the Effects console.** Three new effects (plasma, rings, and a rain of
   characters), an ASCII choice beside the block and Braille encoders, and a Signal setting that
   tears the picture, splits its colours, or prints it in green or amber.
+- **Drawing on the graphics card, if you like.** Every console's bar and the studio have a
+  CPU / GPU choice. With GPU on, TRend still picks every character and colour, and WebGL 2
+  paints them: each character's shape is drawn once into a sheet, and one pass paints the
+  whole screen from three small pictures of the cells. The studio's GPU picture matches its
+  CPU picture pixel for pixel. The CPU stays the default, the choice is remembered, and where
+  a browser has no WebGL 2 the GPU button is greyed out. The bar shows how long each frame
+  takes to draw.
 
 ## 0.1.2 - 2026-12-12
 

@@ -9,13 +9,13 @@
 // The numbers the module knows each setting by (`Settings::set` in site/demo/src/studio.rs).
 const KEYS = {
   columns: 0, style: 1, depth: 2, brightness: 3, contrast: 4, saturation: 5, dither: 6, invert: 7,
-  threshold: 8, ramp: 9, tint: 10, cell: 11, scanlines: 12, tear: 13, split: 14, effect: 15,
+  threshold: 8, ramp: 9, tint: 10, cell: 11, scanlines: 12, tear: 13, split: 14,
 };
 
 // Every setting at rest: what a look is laid over.
 const PLAIN = {
   columns: 100, style: 0, depth: 0, brightness: 0, contrast: 0, saturation: 100, dither: 0, invert: 0,
-  threshold: 128, ramp: 0, tint: 0, cell: 12, scanlines: 0, tear: 0, split: 0, effect: 0,
+  threshold: 128, ramp: 0, tint: 0, cell: 12, scanlines: 0, tear: 0, split: 0,
 };
 
 // How the studio opens, and what Start over goes back to: sextants, a touch of dither and the
@@ -50,6 +50,13 @@ if (!studioView) return;
 const curtain = document.querySelector('.shift');
 const view = $('view');
 const context = view.getContext('2d');
+// With GPU drawing on, the graphics card paints the cells into this canvas instead.
+const GPU_READY = typeof CellPainter !== 'undefined' && CellPainter.available();
+let painter = null;
+let gpuView = null;
+let onGpu = false;
+try { onGpu = GPU_READY && localStorage.getItem('trend-draw') === 'gpu'; } catch (error) { /* CPU */ }
+const canvas = () => (onGpu && gpuView ? gpuView : view);
 const screen = $('screen');
 const status = $('status');
 const said = $('said');
@@ -74,6 +81,8 @@ function say(text, bad = false) {
 
 // Settings to the module.
 
+const PAINT = 15;   // Whether the module paints the cells itself; off when the card does.
+
 function send() {
   if (!studio) return;
   for (const [name, key] of Object.entries(KEYS)) {
@@ -81,6 +90,7 @@ function send() {
     if (name === 'brightness' || name === 'contrast' || name === 'saturation') value /= 100;
     studio.studio_set(key, value);
   }
+  studio.studio_set(PAINT, onGpu ? 0 : 1);
   if (state.ramp >= NUMBER_OF_RAMPS) sendOwnCharacters();
   dirty = true;
 }
@@ -111,18 +121,106 @@ function render(now) {
     status.textContent = 'Too large to make: try fewer columns';
     return;
   }
-  took = performance.now() - before;
-  const width = studio.studio_made(0);
-  const height = studio.studio_made(1);
-  if (view.width !== width || view.height !== height) {
-    view.width = width;
-    view.height = height;
+  const columns = studio.studio_made(2);
+  const rows = studio.studio_made(3);
+  let width;
+  let height;
+  if (onGpu) {
+    [width, height] = paintOnGpu(columns, rows);
+  } else {
+    width = studio.studio_made(0);
+    height = studio.studio_made(1);
+  }
+  const target = canvas();
+  if (target.width !== width || target.height !== height) {
+    target.width = width;
+    target.height = height;
     fit();
   }
-  const pixels = new Uint8ClampedArray(studio.memory.buffer, studio.studio_pixels(), width * height * 4);
-  context.putImageData(new ImageData(pixels, width, height), 0, 0);
-  status.textContent = `${animated() ? 'Live' : 'Still'} // ${named} — ${studio.studio_made(2)} × ${studio.studio_made(3)} cells // ${width} × ${height} px // ${took < 10 ? took.toFixed(1) : Math.round(took)} ms`;
+  if (onGpu) {
+    drawOnGpu(columns, rows);
+  } else {
+    const pixels = new Uint8ClampedArray(studio.memory.buffer, studio.studio_pixels(), width * height * 4);
+    context.putImageData(new ImageData(pixels, width, height), 0, 0);
+  }
+  took = performance.now() - before;
+  status.textContent = `${animated() ? 'Live' : 'Still'} // ${named} — ${columns} × ${rows} cells // ${width} × ${height} px // ${onGpu ? 'GPU' : 'CPU'} ${took < 10 ? took.toFixed(1) : Math.round(took)} ms`;
   studioView.classList.toggle('still', !animated());
+}
+
+// On the graphics card: the cells and their colours as three small pictures, and each
+// character's shape painted once, by the module, into the painter's sheet. Gives the size.
+function paintOnGpu(columns, rows) {
+  const width = state.cell / 2;
+  const height = state.cell;
+  painter.shapes(width, height);
+  const count = columns * rows;
+  // A copy: painting a new shape can grow the module's memory, which would cut a view loose.
+  const cells = new Uint32Array(studio.memory.buffer, studio.studio_cells(), count * 4).slice();
+  const data = painter.frame(count);
+  for (let index = 0; index < count; index++) {
+    const at = index * 4;
+    const glyph = cells[at];
+    const attributes = cells[at + 3];
+    let slot = 0;
+    if (glyph !== 32 && glyph !== 0 || attributes) {
+      slot = painter.slot(glyph * 256 + attributes, (pen, x, y, w, h) => {
+        const pixels = new Uint8Array(studio.memory.buffer, studio.studio_glyph(glyph, attributes, w, h), w * h * 4);
+        const shape = new ImageData(w, h);
+        for (let p = 0; p < w * h; p++) {
+          shape.data[p * 4] = 255;
+          shape.data[p * 4 + 1] = 255;
+          shape.data[p * 4 + 2] = 255;
+          shape.data[p * 4 + 3] = pixels[p * 4];
+        }
+        pen.putImageData(shape, x, y);
+      });
+    }
+    data.slot[at] = slot & 255;
+    data.slot[at + 1] = slot >> 8;
+    const ink = cells[at + 1];
+    const paper = cells[at + 2];
+    data.ink[at] = ink >> 16; data.ink[at + 1] = (ink >> 8) & 255; data.ink[at + 2] = ink & 255; data.ink[at + 3] = 255;
+    data.paper[at] = paper >> 16; data.paper[at + 1] = (paper >> 8) & 255; data.paper[at + 2] = paper & 255; data.paper[at + 3] = 255;
+  }
+  return [columns * width, rows * height];
+}
+
+function drawOnGpu(columns, rows) {
+  painter.draw({
+    columns, rows, cellWidth: state.cell / 2, cellHeight: state.cell,
+    scanLines: state.scanlines === 1,
+    split: state.split ? Math.max(1, Math.floor(state.cell / 6)) : 0,
+  });
+}
+
+// CPU or GPU. The choice is shared with the consoles on the page and remembered.
+function useGpu(on) {
+  if (on && !painter) {
+    try {
+      gpuView = document.createElement('canvas');
+      gpuView.id = 'view-gpu';
+      gpuView.setAttribute('role', 'img');
+      gpuView.setAttribute('aria-label', view.getAttribute('aria-label'));
+      gpuView.addEventListener('click', () => $('file').click());
+      view.after(gpuView);
+      painter = new CellPainter(gpuView);
+    } catch (error) {
+      console.warn('GPU drawing is not available here; the CPU draws instead', error);
+      gpuView?.remove();
+      gpuView = null;
+      painter = null;
+      on = false;
+    }
+  }
+  onGpu = Boolean(on && painter);
+  view.hidden = onGpu;
+  if (gpuView) gpuView.hidden = !onGpu;
+  try { localStorage.setItem('trend-draw', onGpu ? 'gpu' : 'cpu'); } catch (error) { /* this visit only */ }
+  for (const button of studioView.querySelectorAll('[data-draw]')) {
+    button.setAttribute('aria-pressed', String((button.dataset.draw === 'gpu') === onGpu));
+  }
+  send();
 }
 
 // The canvas is as large as fits beside the controls and in the window, keeping its shape.
@@ -130,11 +228,12 @@ function fit() {
   const narrow = matchMedia('(max-width: 980px)').matches;
   const room = screen.clientWidth - (narrow ? 12 : 20);
   const tall = Math.max(140, innerHeight * (narrow ? 0.4 : 0.72));
-  const scale = Math.min(room / view.width, tall / view.height);
-  view.style.width = `${Math.max(1, Math.floor(view.width * scale))}px`;
-  view.style.height = `${Math.max(1, Math.floor(view.height * scale))}px`;
+  const target = canvas();
+  const scale = Math.min(room / target.width, tall / target.height);
+  target.style.width = `${Math.max(1, Math.floor(target.width * scale))}px`;
+  target.style.height = `${Math.max(1, Math.floor(target.height * scale))}px`;
   // Made smaller, a picture of letters reads better smoothed; made larger, it stays crisp.
-  view.classList.toggle('shrunk', scale * devicePixelRatio < 1);
+  target.classList.toggle('shrunk', scale * devicePixelRatio < 1);
   const top = document.querySelector('.top');
   document.documentElement.style.setProperty('--top-height', `${top.offsetHeight}px`);
 }
@@ -175,7 +274,7 @@ function show() {
   for (const button of $('looks').children) {
     const look = LOOKS[Number(button.dataset.look)][1];
     const wearing = Object.keys(PLAIN).every((name) =>
-      ['columns', 'effect', 'cell'].includes(name) || state[name] === (look[name] ?? PLAIN[name]));
+      ['columns', 'cell'].includes(name) || state[name] === (look[name] ?? PLAIN[name]));
     button.setAttribute('aria-pressed', String(wearing));
   }
 }
@@ -197,8 +296,8 @@ function wire() {
   $('looks').addEventListener('click', (event) => {
     const button = event.target.closest('button');
     if (!button) return;
-    const { columns, effect, cell } = state;
-    Object.assign(state, PLAIN, LOOKS[Number(button.dataset.look)][1], { columns, effect, cell });
+    const { columns, cell } = state;
+    Object.assign(state, PLAIN, LOOKS[Number(button.dataset.look)][1], { columns, cell });
     send();
     show();
   });
@@ -222,6 +321,17 @@ function wire() {
     say('Back to the start');
   });
   $('controls').addEventListener('submit', (event) => event.preventDefault());
+  for (const button of studioView.querySelectorAll('[data-draw]')) {
+    if (button.dataset.draw === 'gpu' && !GPU_READY) {
+      button.disabled = true;
+      button.title = 'This browser cannot draw with WebGL 2';
+    }
+    button.setAttribute('aria-pressed', String((button.dataset.draw === 'gpu') === onGpu));
+    button.addEventListener('click', () => {
+      useGpu(button.dataset.draw === 'gpu');
+      say(onGpu ? 'Drawn by the graphics card' : 'Drawn by the CPU');
+    });
+  }
 
   for (const id of ['open', 'open-2']) $(id).addEventListener('click', () => $('file').click());
   $('sample').addEventListener('click', () => { useSample(); say('The sample picture'); });
@@ -403,7 +513,7 @@ function save(blob, name) {
 }
 
 function savePicture() {
-  view.toBlob((blob) => {
+  canvas().toBlob((blob) => {
     if (blob) save(blob, 'trend-ascii.png'); else say('The picture could not be saved', true);
   }, 'image/png');
 }
@@ -504,6 +614,7 @@ async function prepare() {
     return;
   }
   studio = exports;
+  if (onGpu) useGpu(true);
   await useSample();
 }
 

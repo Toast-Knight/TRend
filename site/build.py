@@ -111,7 +111,7 @@ def whole_file(path: str) -> str:
 # files they load that are named with a tag of their contents.
 PAGES = ("index.html", "studio.html")
 STYLES = ("site.css", "studio.css")
-SCRIPTS = ("site.js", "studio.js")
+SCRIPTS = ("gpu.js", "site.js", "studio.js")
 
 
 def tag(path: Path) -> str:
