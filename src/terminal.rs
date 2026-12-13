@@ -605,7 +605,9 @@ pub fn shown_cell(cell: Cell, capabilities: TerminalCapabilities) -> Cell {
     let unicode = capabilities.unicode;
     let mut shown = cell;
     let glyph = char::from_u32(cell.glyph).unwrap_or(' ');
-    if cell.glyph != Cell::WIDE_TAIL && !unicode && !glyph.is_ascii() {
+    if cell.glyph != Cell::WIDE_TAIL && glyph.is_control() {
+        shown.glyph = u32::from(substitute(unicode));
+    } else if cell.glyph != Cell::WIDE_TAIL && !unicode && !glyph.is_ascii() {
         shown.glyph = u32::from('#');
     }
     if capabilities.color == TerminalColorMode::Monochrome {
@@ -803,6 +805,10 @@ fn write_cell(
         // Only reached where wide characters are not drawn: the second
         // column of the `#` that stands for one.
         ' '
+    } else if glyph.is_control() {
+        // A control character would reach the terminal as a command, not a picture: text from
+        // a file name or a tag could move the cursor, retitle the window or worse.
+        substitute(capabilities.unicode)
     } else if capabilities.unicode || glyph.is_ascii() {
         glyph
     } else if glyph == ' ' {
@@ -912,6 +918,12 @@ fn shaded_in_monochrome(glyph: u32, unicode: bool) -> bool {
         0x20 | 0x2580..=0x259F | 0x1FB00..=0x1FB3B => true,
         _ => !unicode && glyph > 0x7F,
     }
+}
+
+/// What a control character in a cell is shown as: never the character itself, which a terminal
+/// would obey.
+const fn substitute(unicode: bool) -> char {
+    if unicode { '\u{FFFD}' } else { '?' }
 }
 
 fn monochrome_glyph(cell: Cell, unicode: bool) -> char {
@@ -1596,5 +1608,52 @@ mod export_tests {
         let plain = Cell::with_glyph('p', Color::DEFAULT, Color::DEFAULT);
         let two = super::export_tests::frame(&[bold, plain], 1);
         assert_eq!(ansi_text(two.view(), caps), "\x1b[1mB\x1b[0m\np\x1b[0m\n");
+    }
+
+    #[test]
+    fn control_characters_never_reach_the_terminal() {
+        // Text from a file name or a music tag can hold anything; none of it may become a
+        // command. ESC, BEL, a C1 CSI, DEL, a newline and NUL-like cells all come out as a mark.
+        let hostile = ['\u{1b}', '\u{7}', '\u{9b}', '\u{7f}', '\n', '\r', '\u{8}'];
+        let mut frame = CellFrame::default();
+        frame.resize(hostile.len() as u16, 1).unwrap();
+        for (cell, &glyph) in frame.cells_mut().iter_mut().zip(&hostile) {
+            *cell = Cell::with_glyph(glyph, Color::rgb(200, 200, 200), Color::DEFAULT);
+        }
+        for unicode in [true, false] {
+            for color in [
+                TerminalColorMode::TrueColor,
+                TerminalColorMode::Ansi16,
+                TerminalColorMode::Monochrome,
+            ] {
+                let capabilities = TerminalCapabilities { color, unicode };
+                let mut presenter = AnsiPresenter::with_capabilities(capabilities);
+                let bytes = presenter.present(&frame).to_vec();
+                let exported = ansi_text(frame.view(), capabilities);
+                let plain = plain_text(frame.view(), unicode);
+                for output in [bytes.as_slice(), exported.as_bytes()] {
+                    // The only ESC bytes are the presenter's own CSI sequences.
+                    for (at, &byte) in output.iter().enumerate() {
+                        assert_ne!(byte, 0x07, "BEL written ({unicode}, {color:?})");
+                        assert_ne!(byte, 0x08, "backspace written");
+                        assert_ne!(byte, 0x7f, "DEL written");
+                        if byte == 0x1b {
+                            assert_eq!(output.get(at + 1), Some(&b'['), "a bare ESC was written");
+                        }
+                    }
+                    assert!(
+                        !String::from_utf8_lossy(output).contains('\u{9b}'),
+                        "C1 CSI written"
+                    );
+                }
+                assert!(
+                    plain
+                        .trim_end_matches('\n')
+                        .chars()
+                        .all(|glyph| !glyph.is_control()),
+                    "{plain:?}"
+                );
+            }
+        }
     }
 }

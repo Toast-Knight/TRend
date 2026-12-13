@@ -19,27 +19,55 @@ use super::{DISPLAY, PixelSink, json_string};
 const PAGE: &str = include_str!("web/pixel_host.html");
 const SCRIPT: &str = include_str!("web/pixel_host.js");
 
-pub(super) fn serve(listener: TcpListener, sink: PixelSink) {
+/// Requests in flight at once; more are turned away.
+const MAX_REQUESTS: usize = 16;
+
+pub(super) fn serve(listener: TcpListener, sink: PixelSink, port: u16, key: String) {
+    let key = std::sync::Arc::new(key);
+    let busy = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     for stream in listener.incoming().flatten() {
-        let sink = sink.clone();
+        if busy.load(std::sync::atomic::Ordering::Relaxed) >= MAX_REQUESTS {
+            continue;
+        }
+        let (sink, key, busy) = (
+            sink.clone(),
+            std::sync::Arc::clone(&key),
+            std::sync::Arc::clone(&busy),
+        );
+        busy.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let _ = std::thread::Builder::new()
             .name("exploreminal-pixel-request".into())
             .spawn(move || {
-                let _ = handle(stream, &sink);
+                let _ = handle(stream, &sink, port, &key);
+                busy.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
             });
     }
 }
 
-fn handle(stream: TcpStream, sink: &PixelSink) -> std::io::Result<()> {
+fn handle(stream: TcpStream, sink: &PixelSink, port: u16, key: &str) -> std::io::Result<()> {
+    use std::io::Read;
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
-    let mut reader = BufReader::new(stream.try_clone()?);
+    // A request is a few short lines; anything longer is not one of ours.
+    let mut reader = BufReader::new(stream.try_clone()?.take(16 * 1024));
     let mut line = String::new();
     reader.read_line(&mut line)?;
+    let mut host = String::new();
     loop {
         let mut header = String::new();
         if reader.read_line(&mut header)? == 0 || header == "\r\n" || header == "\n" {
             break;
         }
+        if let Some((name, value)) = header.split_once(':')
+            && name.trim().eq_ignore_ascii_case("host")
+        {
+            host = value.trim().to_owned();
+        }
+    }
+    let mut out = stream;
+    // Only the address ExploreMinal opened. A page that has had a name of its own pointed at
+    // this machine (DNS rebinding) sends that name instead, and is turned away.
+    if host != format!("127.0.0.1:{port}") && host != format!("localhost:{port}") {
+        return respond(&mut out, "403 Forbidden", "text/plain", &[], b"forbidden");
     }
     let target = line.split_whitespace().nth(1).unwrap_or("/").to_owned();
     let (path, query) = target.split_once('?').unwrap_or((&target, ""));
@@ -47,7 +75,9 @@ fn handle(stream: TcpStream, sink: &PixelSink) -> std::io::Result<()> {
         .split('&')
         .filter_map(|kv| kv.split_once('='))
         .collect();
-    let mut out = stream;
+    if path.starts_with("/api/") && params.get("key") != Some(&key) {
+        return respond(&mut out, "403 Forbidden", "text/plain", &[], b"forbidden");
+    }
     match path {
         "/" | "/index.html" => respond(
             &mut out,

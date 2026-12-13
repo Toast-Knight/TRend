@@ -215,7 +215,10 @@ impl OutlineFont {
         }
         let bitmap = Arc::new(self.rasterize(glyph, scale, f32::from(shift) / 4.0));
         if let Ok(mut cache) = self.cache.lock() {
-            if cache.len() > 8192 {
+            // Held to a number of glyphs and, since a glyph can be large, to a few dozen
+            // megabytes of them.
+            let bytes: usize = cache.values().map(|bitmap| bitmap.coverage.len()).sum();
+            if cache.len() > 8192 || bytes > 48 << 20 {
                 cache.clear();
             }
             cache.insert(key, Arc::clone(&bitmap));
@@ -259,10 +262,15 @@ impl OutlineFont {
         if bounds[0] > bounds[2] || !bounds.iter().all(|value| value.is_finite()) {
             return empty;
         }
-        let left = bounds[0].floor() as i32;
-        let top = bounds[1].floor() as i32;
-        let width = (bounds[2].ceil() as i32 - left + 1).clamp(1, 4096) as usize;
-        let height = (bounds[3].ceil() as i32 - top + 1).clamp(1, 4096) as usize;
+        // No real glyph is more than a few ems across. A damaged or hostile font can claim
+        // anything, so the bitmap is held to four ems a side (and 4096 pixels): what lies past
+        // that is cut off rather than costing memory and time.
+        let em = scale * self.font.units_per_em;
+        let most = ((em * 4.0).ceil() as i32).clamp(16, 4096);
+        let left = (bounds[0].floor() as i32).max(-most);
+        let top = (bounds[1].floor() as i32).max(-most);
+        let width = (bounds[2].ceil() as i32 - left + 1).clamp(1, most) as usize;
+        let height = (bounds[3].ceil() as i32 - top + 1).clamp(1, most) as usize;
         let to_pixels = |x: f32, y: f32| (x * scale + shift - left as f32, -y * scale - top as f32);
         let mut accumulator = Accumulator::new(width, height);
         let (mut start, mut pen) = ((0.0, 0.0), (0.0, 0.0));

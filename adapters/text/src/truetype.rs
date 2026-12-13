@@ -340,7 +340,7 @@ impl TrueType {
                 u16_at(&self.data, loca + index * 2 + 2)? as usize * 2,
             )
         };
-        (start <= end && end <= glyf_len).then_some((glyf + start, end - start))
+        (start <= end && end <= glyf_len).then(|| (glyf + start, end - start))
     }
 
     /// The outline of `glyph` in font units, empty for spaces or damaged glyphs.

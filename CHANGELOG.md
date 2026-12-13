@@ -38,6 +38,27 @@ All notable changes to TRend are documented here.
   whose extra fields are zero. The layout and `trend.h` are unchanged; `trend_version()` is now
   ABI 1.1 so callers can tell.
 
+### Security
+
+- **Text in cells can no longer drive the terminal.** A cell whose character was a control
+  character (escape, bell, the C1 controls, delete) was written to the terminal as it was, so
+  text from a file or a network could have moved the cursor, changed the window title or
+  injected other escape sequences. The presenter, `ansi_text`, `plain_text` and `shown_cell` now
+  show such a character as `U+FFFD` (or `?` without Unicode).
+- trend-term filters control characters out of window titles for the same reason.
+- trend-text: a damaged TrueType font could make glyph lookup overflow and panic. A damaged
+  glyph's bitmap is now capped at four ems a side, and the glyph cache is cleared before it
+  grows past 48 MB, so a hostile font cannot use up memory or time.
+- ExploreMinal's pixel view (a developer option) now hands frames only to the page it opened:
+  every request needs a random key from that page's address, requests that name another host
+  are refused, and requests are limited in size and number. Before, a web page that found the
+  port could have used a DNS-rebinding trick to read the pictures being viewed.
+- ExploreMinal passes file names to `ffplay` and the system's "open with" as absolute paths
+  (with a `file:` prefix for `ffplay`), so a file named like an option cannot be read as one.
+- Dependencies updated past a reported issue in `rustix` (RUSTSEC-2026-0486).
+- The release workflow now runs with read-only access; only the step that publishes a release
+  can write.
+
 ### Website
 
 - **ASCII Studio.** An image editor inside the site that works in characters, opened from

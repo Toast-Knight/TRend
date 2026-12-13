@@ -86,22 +86,31 @@ impl ApplicationDispatcher for SystemDispatcher {
 
 #[cfg(windows)]
 fn open_with_system(path: &Path) -> io::Result<()> {
-    Command::new("explorer.exe").arg(path).spawn().map(|_| ())
+    Command::new("explorer.exe")
+        .arg(absolute(path))
+        .spawn()
+        .map(|_| ())
 }
 
 #[cfg(target_os = "macos")]
 fn open_with_system(path: &Path) -> io::Result<()> {
-    Command::new("open").arg(path).spawn().map(|_| ())
+    Command::new("open").arg(absolute(path)).spawn().map(|_| ())
 }
 
 #[cfg(target_os = "android")]
 fn open_with_system(path: &Path) -> io::Result<()> {
-    Command::new("termux-open").arg(path).spawn().map(|_| ())
+    Command::new("termux-open")
+        .arg(absolute(path))
+        .spawn()
+        .map(|_| ())
 }
 
 #[cfg(all(unix, not(target_os = "macos"), not(target_os = "android")))]
 fn open_with_system(path: &Path) -> io::Result<()> {
-    Command::new("xdg-open").arg(path).spawn().map(|_| ())
+    Command::new("xdg-open")
+        .arg(absolute(path))
+        .spawn()
+        .map(|_| ())
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1543,8 +1552,19 @@ fn ffplay_arguments(path: &Path, volume: u8, position: Duration) -> Vec<OsString
         OsString::from("-ss"),
         OsString::from(format!("{:.6}", position.as_secs_f64())),
         OsString::from("-vn"),
-        path.as_os_str().to_os_string(),
+        // `file:` makes the name a file whatever it looks like: never an option (a name starting
+        // with `-`) and never another of ffmpeg's protocols (a name like `http:` or `concat:`).
+        {
+            let mut argument = OsString::from("file:");
+            argument.push(absolute(path).as_os_str());
+            argument
+        },
     ]
+}
+
+/// `path` from the root, so that no program it is handed to can read it as an option.
+fn absolute(path: &Path) -> std::path::PathBuf {
+    std::path::absolute(path).unwrap_or_else(|_| Path::new(".").join(path))
 }
 
 fn audio_restart_needed(force_restart: bool, path_changed: bool, not_running: bool) -> bool {
@@ -1762,14 +1782,16 @@ mod tests {
             assert!(started.elapsed() < Duration::from_secs(5));
             thread::yield_now();
         }
-        let address = host
-            .url()
-            .trim_start_matches("http://")
-            .trim_end_matches('/')
-            .to_owned();
-        let get = |target: &str| {
+        let rest = host.url().trim_start_matches("http://");
+        let (address, key) = rest.split_once("/?key=").unwrap();
+        let (address, key) = (address.to_owned(), key.to_owned());
+        let send = |target: &str, host_header: &str| {
             let mut stream = std::net::TcpStream::connect(&address).unwrap();
-            write!(stream, "GET {target} HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+            write!(
+                stream,
+                "GET {target} HTTP/1.1\r\nHost: {host_header}\r\n\r\n"
+            )
+            .unwrap();
             let mut response = Vec::new();
             stream.read_to_end(&mut response).unwrap();
             let split = response.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
@@ -1778,6 +1800,16 @@ mod tests {
                 response[split + 4..].to_vec(),
             )
         };
+        let get = |target: &str| {
+            let joiner = if target.contains('?') { '&' } else { '?' };
+            send(&format!("{target}{joiner}key={key}"), &address)
+        };
+        // Without the key, or from a page that names another host, the
+        // pixel view hands nothing out.
+        let (head, _) = send("/api/frame?after=0", &address);
+        assert!(head.starts_with("HTTP/1.1 403"), "{head}");
+        let (head, _) = send(&format!("/api/cpu?key={key}"), "attacker.example");
+        assert!(head.starts_with("HTTP/1.1 403"), "{head}");
         let (head, body) = get("/api/frame?after=0");
         assert!(head.starts_with("HTTP/1.1 200"), "{head}");
         let n = u32::from_le_bytes(body[..4].try_into().unwrap()) as usize;
@@ -1971,6 +2003,18 @@ mod tests {
             viewer.seek_target,
             Duration::from_secs(119) + Duration::from_millis(999)
         );
+    }
+
+    #[test]
+    fn file_names_reach_ffplay_as_files() {
+        // A file named like an option or a protocol stays a file.
+        for name in ["-f", "http:evil", "concat:a|b"] {
+            let arguments = ffplay_arguments(Path::new(name), 50, Duration::ZERO);
+            let last = arguments.last().unwrap().to_string_lossy().into_owned();
+            assert!(last.starts_with("file:"), "{last}");
+            assert!(last.ends_with(name), "{last}");
+            assert!(!last["file:".len()..].starts_with('-'), "{last}");
+        }
     }
 
     #[test]

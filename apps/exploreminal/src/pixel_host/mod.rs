@@ -307,15 +307,19 @@ pub struct PixelHost {
 }
 
 impl PixelHost {
-    /// Listens on an ephemeral 127.0.0.1 port.
+    /// Listens on an ephemeral 127.0.0.1 port. The frames are handed out only to a page that
+    /// knows the random key in the address ExploreMinal opens, and only when asked for by that
+    /// address, so other programs and web pages (even through DNS rebinding) cannot read them.
     pub fn start() -> io::Result<Self> {
         let listener = TcpListener::bind(("127.0.0.1", 0))?;
-        let url = format!("http://{}/", listener.local_addr()?);
+        let port = listener.local_addr()?.port();
+        let key = random_key();
+        let url = format!("http://127.0.0.1:{port}/?key={key}");
         let sink = PixelSink::new();
         let server_sink = sink.clone();
         std::thread::Builder::new()
             .name("exploreminal-pixel-host".into())
-            .spawn(move || server::serve(listener, server_sink))?;
+            .spawn(move || server::serve(listener, server_sink, port, key))?;
         Ok(Self { sink, url })
     }
 
@@ -335,6 +339,25 @@ impl PixelHost {
                 .idle("Pixel view paused in ExploreMinal (press P in the media viewer)");
         }
     }
+}
+
+/// 128 random bits as hex, from the standard library's per-process random hash keys.
+fn random_key() -> String {
+    use std::collections::hash_map::RandomState;
+    use std::hash::{BuildHasher, Hasher};
+    let mut key = String::new();
+    for round in 0..2_u64 {
+        let mut hasher = RandomState::new().build_hasher();
+        hasher.write_u64(round);
+        hasher.write_u128(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |elapsed| elapsed.as_nanos()),
+        );
+        hasher.write_u32(std::process::id());
+        key.push_str(&format!("{:016x}", hasher.finish()));
+    }
+    key
 }
 
 /// Opens `url` in the default browser, without touching the terminal ExploreMinal draws on.

@@ -310,6 +310,9 @@ impl Session {
         let mut out = io::stdout();
         let entered = (|| -> io::Result<bool> {
             if let Some(title) = &options.title {
+                // The title goes out inside an escape sequence, so a control character in it
+                // could end that sequence and start another: they are left out.
+                let title: String = title.chars().filter(|glyph| !glyph.is_control()).collect();
                 execute!(out, terminal::SetTitle(title))?;
             }
             if options.alternate_screen {

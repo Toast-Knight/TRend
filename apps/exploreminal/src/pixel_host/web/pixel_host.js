@@ -9,6 +9,9 @@
 // The same math as src/pixel_host/recon.rs (the CPU reference, served by /api/cpu), in float.
 'use strict';
 
+// The key ExploreMinal put in this page's address; the frames are only handed out with it.
+const KEY = encodeURIComponent(new URLSearchParams(location.search).get('key') || '');
+
 const $ = (id) => document.getElementById(id);
 const glCanvas = $('gl');
 const cpuCanvas = $('cpu');
@@ -189,7 +192,7 @@ function drawGpu(meta, pixels) {
 }
 
 async function drawCpu() {
-  const r = await fetch('/api/cpu', { cache: 'no-store' });
+  const r = await fetch(`/api/cpu?key=${KEY}`, { cache: 'no-store' });
   if (r.status !== 200) return;
   cpuMs = parseFloat(r.headers.get('X-Cpu-Ms'));
   const data = new Uint8ClampedArray(await r.arrayBuffer());
@@ -233,7 +236,7 @@ async function loop() {
   for (;;) {
     let r;
     try {
-      r = await fetch(`/api/frame?after=${seq}`, { cache: 'no-store' });
+      r = await fetch(`/api/frame?after=${seq}&key=${KEY}`, { cache: 'no-store' });
     } catch (e) {
       $('idle').textContent = 'ExploreMinal is not running (or the pixel view server stopped).';
       $('idle').style.display = '';
