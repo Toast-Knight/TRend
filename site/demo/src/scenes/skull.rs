@@ -2,7 +2,9 @@
 //! and each cell's light becomes a character: the brighter the cell, the more ink.
 
 use trend::{Color, PixelAspect, PixelBuffer};
-use trend_3d::{Background, Light, Mesh, OrbitCamera, RenderStyle, Renderer, UpAxis, Vec3};
+use trend_3d::{
+    Background, Light, Material, Mesh, OrbitCamera, RenderStyle, Renderer, UpAxis, Vec3,
+};
 
 /// The skull and its jaw, made small for the page: see `assets/skull/README.md`.
 const DATA: &[u8] = include_bytes!("../../assets/skull/skull.bin");
@@ -166,6 +168,23 @@ impl Skull {
             pixels: None,
             light: Vec::new(),
         }
+    }
+
+    /// The skull as a plain model for the 3D viewer: jaw shut, grey where it is bone and black
+    /// in the hollows, so a material's colour shows through, with every triangle on material 0.
+    pub fn statue(&self) -> Mesh {
+        let mut mesh = self.mesh.clone();
+        mesh.vertex_colors = mesh
+            .vertex_colors
+            .iter()
+            .map(|&[red, ..]| {
+                let level = (f32::from(red) / 170.0 * 255.0).min(255.0) as u8;
+                [level, level, level, 255]
+            })
+            .collect();
+        mesh.triangle_materials = vec![0; mesh.triangles.len()];
+        mesh.materials = vec![Material::new("bone")];
+        mesh
     }
 
     /// Draws the skull in `pose` for a space `columns` by `rows` cells, and returns how much

@@ -18,6 +18,14 @@ All notable changes to TRend are documented here.
   `paint_cells`, `shown_cells`, `plain_text` and `ansi_text` behind a page of controls, and the
   picture never leaves the browser. It opens on a painting by Toast Knight, in sextants with
   the colour split. The old `studio.html` address sends people to it.
+- **Taller consoles, and more to do in them.** Every console is now close to square rather
+  than a strip. The interface kit is a whole small app: settings that drive a live preview
+  and an activity log, an accent chosen from a menu, a sortable table with the planets going
+  round underneath, a tree of files with a preview, charts, notes, a pretend download, and a
+  right-click menu. The motion lab shows one card, a list or a grid of tiles arriving one
+  after another and leaving again, with the curve it follows drawn beside it. The type demo
+  has a choice of typeface (or all three), fill, effect and cells. The 3D viewer adds a skull
+  and a trefoil knot, and a choice of what they are made of.
 - **More in the Effects console.** Three new effects (plasma, rings, and a rain of
   characters), an ASCII choice beside the block and Braille encoders, and a Signal setting that
   tears the picture, splits its colours, or prints it in green or amber.

@@ -12,16 +12,31 @@ use trend_3d::{
 use trend_term::MouseAction;
 use trend_ui::{Motion, Side, Ui};
 
+use super::skull::Skull;
 use super::{Scene, Style, sphere, torus_knot};
 use crate::Dyn;
 
-const MODELS: [&str; 2] = ["Spheres", "Torus knot"];
+const MODELS: [&str; 4] = ["Spheres", "Skull", "Torus knot", "Trefoil"];
+
+/// What the skull and the knots can be made of: name, colour, how metal, how rough.
+const MATERIALS: [(&str, [u8; 3], f32, f32); 7] = [
+    ("Bone", [205, 196, 180], 0.0, 0.6),
+    ("Gold", [255, 200, 110], 1.0, 0.22),
+    ("Chrome", [235, 236, 240], 1.0, 0.06),
+    ("Copper", [240, 140, 90], 1.0, 0.35),
+    ("Ceramic", [236, 236, 230], 0.0, 0.25),
+    ("Jade", [70, 190, 130], 0.0, 0.18),
+    ("Glass blue", [120, 200, 255], 0.2, 0.25),
+];
+/// The material each model starts in.
+const STARTS: [usize; 4] = [0, 0, 6, 1];
 const SKIES: [&str; 6] = ["Studio", "Sky", "Sunset", "Night", "Neon", "Overcast"];
 const MODES: [&str; 3] = ["Shaded", "Shaded + edges", "Wireframe"];
 
 pub struct ModelView {
-    meshes: [Mesh; 2],
+    meshes: [Mesh; 4],
     model: usize,
+    material: usize,
     sky: usize,
     mode: usize,
     encoder: usize,
@@ -68,22 +83,15 @@ impl ModelView {
     pub fn new() -> Self {
         let meshes = [
             spheres(),
-            torus_knot(
-                3.0,
-                4.0,
-                0.22,
-                Material {
-                    color: [120, 200, 255, 255],
-                    metallic: 0.2,
-                    roughness: 0.25,
-                    ..Material::new("glass blue")
-                },
-            ),
+            Skull::new().statue(),
+            torus_knot(3.0, 4.0, 0.22, Material::new("knot")),
+            torus_knot(2.0, 3.0, 0.42, Material::new("trefoil")),
         ];
         let camera = OrbitCamera::framing_mesh(&meshes[0], UpAxis::Y).unwrap_or_default();
-        Self {
+        let mut view = Self {
             meshes,
             model: 0,
+            material: 0,
             sky: 0,
             mode: 0,
             encoder: 0,
@@ -94,6 +102,24 @@ impl ModelView {
             renderer: trend_3d::Renderer::new(),
             drag: None,
             panel: true,
+        };
+        for (model, &start) in STARTS.iter().enumerate().skip(1) {
+            view.dress(model, start);
+        }
+        view
+    }
+
+    /// Makes model `model` (not the spheres, which show a range of materials) of material
+    /// `material`.
+    fn dress(&mut self, model: usize, material: usize) {
+        let (name, [red, green, blue], metallic, roughness) = MATERIALS[material];
+        if let Some(slot) = self.meshes[model].materials.first_mut() {
+            *slot = Material {
+                color: [red, green, blue, 255],
+                metallic,
+                roughness,
+                ..Material::new(name)
+            };
         }
     }
 
@@ -175,6 +201,25 @@ impl Scene for ModelView {
             };
             let line = row(ui, "Model");
             changed_model = ui.cycler(line, "model", &MODELS, &mut self.model).changed;
+            if changed_model {
+                self.material = STARTS[self.model];
+            }
+            let line = row(ui, "Made of");
+            if self.model == 0 {
+                ui.text(
+                    line,
+                    "metal top, plastic below",
+                    TextStyle::new(Color::rgb(110, 116, 126)),
+                );
+            } else {
+                let names: Vec<&str> = MATERIALS.iter().map(|(name, ..)| *name).collect();
+                if ui
+                    .cycler(line, "material", &names, &mut self.material)
+                    .changed
+                {
+                    self.dress(self.model, self.material);
+                }
+            }
             let line = row(ui, "Surroundings");
             ui.cycler(line, "sky", &SKIES, &mut self.sky);
             let line = row(ui, "Drawn as");
@@ -185,14 +230,20 @@ impl Scene for ModelView {
             ui.slider(line, "exposure", &mut self.exposure);
             let line = inner.take_top(2).row(1);
             ui.toggle(line, "Turn by itself", &mut self.spin);
-            let help = inner.take_bottom(2);
+            let help = inner.take_bottom(3);
+            let triangles = self.meshes[self.model].triangles.len();
             ui.text(
                 help.row(0),
+                &format!("{triangles} triangles"),
+                TextStyle::new(Color::rgb(95, 215, 255)),
+            );
+            ui.text(
+                help.row(1),
                 "Drag: turn. Wheel: zoom.",
                 TextStyle::new(Color::rgb(130, 138, 150)),
             );
             ui.text(
-                help.row(1),
+                help.row(2),
                 "Press P for the panel.",
                 TextStyle::new(Color::rgb(130, 138, 150)),
             );
