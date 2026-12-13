@@ -50,7 +50,7 @@ static TrendRenderOptions default_options(void) {
 }
 
 int main(void) {
-    CHECK(trend_version() == 0x00010000u);
+    CHECK((trend_version() >> 16) == 1u);
     CHECK(trend_cell_size() == sizeof(TrendCell));
 
     /* A 6x4 gradient with padded rows (stride 28 bytes, not 24). */

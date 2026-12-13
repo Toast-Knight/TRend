@@ -28,6 +28,16 @@ All notable changes to TRend are documented here.
   `SourceMapping` for its geometry, so another sampler can read the same source pixels.
 - trend-3d: `Texture::level` hands out a texture's smaller copies.
 
+### Fixed
+
+- **The C interface no longer reads past a short options struct.** `trend_render_rgba8_ex` read
+  the whole `TrendRenderOptions` before checking its `struct_size`, so a caller with a smaller
+  struct (an older header, or a short buffer from Python's `ctypes`) had bytes read beyond it.
+  It now reads only the size first and copies no more than the caller declared. Structs from
+  older headers are accepted (missing fields count as zero), and so are structs from newer ones
+  whose extra fields are zero. The layout and `trend.h` are unchanged; `trend_version()` is now
+  ABI 1.1 so callers can tell.
+
 ### Website
 
 - **ASCII Studio.** An image editor inside the site that works in characters, opened from

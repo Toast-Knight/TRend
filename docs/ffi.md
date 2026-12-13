@@ -18,8 +18,16 @@ Output capacity is measured in `TrendCell` elements and must be at least
 all failures are returned as `TrendResult` values.
 
 `trend_render_rgba8_ex` accepts `TrendRenderOptions`. Initialize the structure
-to zero, set `struct_size = sizeof(TrendRenderOptions)`, then set sampling,
-dithering, alignment, zoom, and pan fields. A zoom of zero is invalid.
+to zero, set `struct_size = sizeof(TrendRenderOptions)`, then set the sampling,
+dithering, alignment, zoom and pan fields. A zoom of zero is invalid. The
+library reads only `struct_size` bytes. It accepts structs from older headers
+(missing fields count as zero) and from newer ones, as long as the fields it
+doesn't know about are zero.
+
+`trend_version()` returns the ABI version as `major << 16 | minor`; it versions
+the C interface on its own, apart from the crate. ABI 1.1 added the size-tolerant
+reading of `TrendRenderOptions` above. A caller that needs it can check for
+`trend_version() >= 0x00010001`.
 
 Windows packages place the DLL in `bin/`, the MSVC import library in `lib/`, and
 the header in `include/`. Keep the DLL beside the consuming executable or on

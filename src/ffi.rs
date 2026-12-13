@@ -45,10 +45,12 @@ pub struct TrendRenderOptions {
     pub pan_y_cells: i32,
 }
 
-/// The version of the C ABI.
+/// The version of the C ABI, as major << 16 | minor. It versions the C interface on its own,
+/// apart from the crate. 1.1 reads `TrendRenderOptions` from older and newer headers by their
+/// `struct_size`; 1.0 accepted only an exact match.
 #[unsafe(no_mangle)]
 pub extern "C" fn trend_version() -> u32 {
-    0x0001_0000
+    0x0001_0001
 }
 
 /// The size of one cell in bytes, to check against the header at run time.
@@ -102,8 +104,9 @@ pub unsafe extern "C" fn trend_render_rgba8(
 /// # Safety
 ///
 /// The pointer requirements from [`trend_render_rgba8`] apply. `options` must
-/// point to a readable [`TrendRenderOptions`] whose `struct_size` matches the
-/// current structure size.
+/// point to at least `struct_size` readable bytes, starting with a `u32`
+/// `struct_size` field. Callers built against an older or newer `trend.h` are
+/// accepted; see `read_render_options`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn trend_render_rgba8_ex(
     pixels: *const u8,
@@ -122,11 +125,12 @@ pub unsafe extern "C" fn trend_render_rgba8_ex(
     if options.is_null() {
         return TREND_ERROR_NULL_POINTER;
     }
-    let options = unsafe { *options };
-    if options.struct_size as usize != size_of::<TrendRenderOptions>() || options.zoom_percent == 0
-    {
-        return TREND_ERROR_INVALID_OPTIONS;
-    }
+    // SAFETY: the caller guarantees `options` points to readable options that begin with
+    // `struct_size`. Only those first four bytes are read here, never the whole struct.
+    let options = match unsafe { read_render_options(options) } {
+        Some(options) if options.zoom_percent != 0 => options,
+        _ => return TREND_ERROR_INVALID_OPTIONS,
+    };
     let sampling = match options.sampling {
         0 => SamplingFilter::Nearest,
         1 => SamplingFilter::Bilinear,
@@ -169,6 +173,57 @@ pub unsafe extern "C" fn trend_render_rgba8_ex(
             output_capacity,
         )
     }
+}
+
+/// The size of the first published `TrendRenderOptions`: everything up to and including
+/// `pan_y_cells`. Callers may never pass less than this. When a field is added, this stays the
+/// same and `size_of::<TrendRenderOptions>()` grows.
+const RENDER_OPTIONS_V1_SIZE: usize =
+    core::mem::offset_of!(TrendRenderOptions, pan_y_cells) + size_of::<i32>();
+
+/// Reads caller options of any size without reading past `struct_size` bytes.
+///
+/// - Smaller than the first version: rejected.
+/// - Older but valid (smaller than today's struct): the missing fields stay zero.
+/// - Newer (larger than today's struct): accepted only if every byte this library does not know
+///   about is zero, so a caller asking for a feature we lack gets an error, not silence.
+///
+/// # Safety
+///
+/// `options` must be non-null, aligned for `u32`, and point to at least `struct_size`
+/// readable bytes, where `struct_size` is the value in its first field.
+unsafe fn read_render_options(options: *const TrendRenderOptions) -> Option<TrendRenderOptions> {
+    // SAFETY: `struct_size` is the first field, so this reads only bytes 0..4.
+    let declared = unsafe { (&raw const (*options).struct_size).read() } as usize;
+    if declared < RENDER_OPTIONS_V1_SIZE {
+        return None;
+    }
+    let known = size_of::<TrendRenderOptions>();
+    let source = options.cast::<u8>();
+    if declared > known {
+        // SAFETY: the caller guarantees `declared` readable bytes.
+        let extra = unsafe { slice::from_raw_parts(source.add(known), declared - known) };
+        if extra.iter().any(|&byte| byte != 0) {
+            return None;
+        }
+    }
+    let mut copy = TrendRenderOptions {
+        struct_size: 0,
+        sampling: 0,
+        dither_strength: 0,
+        horizontal_alignment: 0,
+        vertical_alignment: 0,
+        zoom_percent: 0,
+        reserved: 0,
+        pan_x_cells: 0,
+        pan_y_cells: 0,
+    };
+    // SAFETY: at most `declared` bytes are read from the caller and at most `known` bytes are
+    // written into `copy`. Every field is a plain integer, so any byte pattern is valid.
+    unsafe {
+        core::ptr::copy_nonoverlapping(source, (&raw mut copy).cast::<u8>(), declared.min(known));
+    }
+    Some(copy)
 }
 
 fn parse_alignment(value: u8) -> Option<Alignment> {
@@ -374,5 +429,78 @@ mod tests {
 
         assert_eq!(result, TREND_OK);
         assert_ne!(cells[0], Cell::default());
+    }
+
+    fn render_with_options(options: *const TrendRenderOptions) -> i32 {
+        let pixels = [
+            64, 64, 64, 255, 192, 64, 64, 255, 64, 192, 64, 255, 192, 192, 192, 255,
+        ];
+        let mut cells = [Cell::default(); 6];
+        unsafe {
+            trend_render_rgba8_ex(
+                pixels.as_ptr(),
+                pixels.len(),
+                2,
+                2,
+                8,
+                3,
+                2,
+                2,
+                1,
+                options,
+                cells.as_mut_ptr(),
+                cells.len(),
+            )
+        }
+    }
+
+    fn valid_options() -> TrendRenderOptions {
+        TrendRenderOptions {
+            struct_size: size_of::<TrendRenderOptions>() as u32,
+            sampling: 1,
+            dither_strength: 0,
+            horizontal_alignment: 1,
+            vertical_alignment: 1,
+            zoom_percent: 100,
+            reserved: 0,
+            pan_x_cells: 0,
+            pan_y_cells: 0,
+        }
+    }
+
+    #[test]
+    fn too_small_options_are_rejected_without_reading_past_them() {
+        // A caller that only owns four bytes: just `struct_size`. Before the fix this read 20.
+        let only_size: u32 = 4;
+        let result = render_with_options((&raw const only_size).cast());
+        assert_eq!(result, TREND_ERROR_INVALID_OPTIONS);
+    }
+
+    #[test]
+    fn newer_options_with_zero_extra_bytes_are_accepted() {
+        #[repr(C)]
+        struct Newer {
+            base: TrendRenderOptions,
+            future_field: u32,
+        }
+        let mut newer = Newer {
+            base: valid_options(),
+            future_field: 0,
+        };
+        newer.base.struct_size = size_of::<Newer>() as u32;
+        assert_eq!(render_with_options((&raw const newer).cast()), TREND_OK);
+
+        newer.future_field = 7;
+        assert_eq!(
+            render_with_options((&raw const newer).cast()),
+            TREND_ERROR_INVALID_OPTIONS
+        );
+    }
+
+    #[test]
+    fn zero_zoom_is_still_rejected() {
+        let mut options = valid_options();
+        options.zoom_percent = 0;
+        assert_eq!(render_with_options(&options), TREND_ERROR_INVALID_OPTIONS);
     }
 }

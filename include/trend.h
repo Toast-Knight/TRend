@@ -69,6 +69,7 @@ typedef struct TrendRenderOptions {
     int32_t pan_y_cells;
 } TrendRenderOptions;
 
+/* The C ABI version as major << 16 | minor. 1.1 reads TrendRenderOptions by its struct_size. */
 TREND_API uint32_t trend_version(void);
 TREND_API size_t trend_cell_size(void);
 
