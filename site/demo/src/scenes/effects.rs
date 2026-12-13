@@ -28,7 +28,6 @@ const SPLIT: usize = 2;
 /// The inks of the last two signals: an old green screen and an amber one.
 const INKS: [[u8; 3]; 2] = [[51, 255, 102], [255, 176, 0]];
 
-#[derive(Default)]
 pub struct Effects {
     effect: usize,
     encoder: usize,
@@ -40,6 +39,21 @@ pub struct Effects {
     heat_size: (u32, u32),
     /// A small random number generator's state.
     seed: u32,
+}
+
+impl Default for Effects {
+    /// It opens on the fire, in ASCII, with its colours split.
+    fn default() -> Self {
+        Self {
+            effect: 0,
+            encoder: 5,
+            signal: SPLIT,
+            rain: CellFrame::default(),
+            heat: Vec::new(),
+            heat_size: (0, 0),
+            seed: 0,
+        }
+    }
 }
 
 impl Effects {

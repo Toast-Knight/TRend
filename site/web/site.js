@@ -70,8 +70,9 @@ class Terminal {
     this.live = canvas.closest('.live');
     this.console = Boolean(this.live?.classList.contains('console'));
     this.active = !this.console;
-    // Consoles show full colour unless told otherwise.
-    this.colours = this.console ? 0 : 1;
+    // Consoles start in 24-bit colour unless the page asks for another (data-start-colours:
+    // 0 24-bit, 1 256, 2 16, 3 mono).
+    this.colours = this.console ? Number(canvas.dataset.startColours ?? 0) : 1;
     this.zoom = 1;
     this.quality = 1;
     // Where a zoomed console looks, as a share of its width and height: it follows the pointer.
