@@ -61,6 +61,9 @@ struct Pipelines {
 struct MeshOnCard {
     key: MeshKey,
     vertices: wgpu::Buffer,
+    /// Where each of the mesh's triangles is in `vertices`, in triangles; `u32::MAX` for one
+    /// that is not drawn.
+    slots: Vec<u32>,
     /// Corners for each material (`None`: none), in draw order.
     groups: Vec<(Option<usize>, Range<u32>)>,
     materials: Vec<wgpu::BindGroup>,
@@ -117,6 +120,20 @@ impl MeshKey {
             mix(u64::from(u32::from_le_bytes(material.color)));
             mix(u64::from(material.metallic.to_bits()) << 32
                 | u64::from(material.roughness.to_bits()));
+            let flags = [
+                material.mipmaps,
+                material.pixelated,
+                material.unlit,
+                material.translucent,
+                material.alpha_blend,
+                material.normal_green_down,
+            ];
+            mix(flags.iter().fold(
+                u64::from(material.alpha_test.unwrap_or(0)) << 8,
+                |bits, &flag| bits << 1 | u64::from(flag),
+            ));
+            mix(u64::from(material.emissive[0].to_bits()) << 32
+                | u64::from(material.emissive[1].to_bits()));
             for texture in textures_of(material).into_iter().flatten() {
                 mix(Arc::as_ptr(texture) as u64);
             }
@@ -198,6 +215,53 @@ impl GpuRenderer {
     /// contents in place.
     pub fn forget_mesh(&mut self) {
         self.mesh = None;
+    }
+
+    /// Sends just `triangles` of `mesh` to the card again, for a mesh that keeps its size and
+    /// its materials while some of its vertices move or change colour (figures walking about in
+    /// a world, say). Much cheaper than [`GpuRenderer::forget_mesh`]. If the card does not yet
+    /// hold this mesh, the next frame sends all of it anyway.
+    pub fn update_triangles(&mut self, mesh: &Mesh, triangles: Range<usize>) {
+        let Some(on_card) = self.mesh.as_mut() else {
+            return;
+        };
+        let key = MeshKey::of(mesh);
+        if key.lengths != on_card.key.lengths || key.pointers != on_card.key.pointers {
+            return;
+        }
+        let layout = Layout::of(mesh);
+        let mut run: Option<(u32, Vec<f32>)> = None;
+        let send = |run: &mut Option<(u32, Vec<f32>)>| {
+            if let Some((first, data)) = run.take() {
+                let bytes: Vec<u8> = data.iter().flat_map(|value| value.to_le_bytes()).collect();
+                let offset = u64::from(first) * (3 * CORNER_FLOATS * 4) as u64;
+                self.gpu
+                    .queue
+                    .write_buffer(&on_card.vertices, offset, &bytes);
+            }
+        };
+        let end = triangles.end.min(mesh.triangles.len());
+        let range = triangles.start.min(end)..end;
+        for (index, &slot) in range.clone().zip(&on_card.slots[range]) {
+            if slot == u32::MAX {
+                continue;
+            }
+            let follows = run.as_ref().is_some_and(|(first, data)| {
+                first + (data.len() / (3 * CORNER_FLOATS)) as u32 == slot
+            });
+            if !follows {
+                send(&mut run);
+                run = Some((slot, Vec::new()));
+            }
+            if let Some((_, data)) = run.as_mut() {
+                let before = data.len();
+                if !corners_of(mesh, &layout, index, data) {
+                    data.truncate(before);
+                }
+            }
+        }
+        send(&mut run);
+        on_card.key = key;
     }
 
     /// Draws `mesh` as seen by `camera` into `target`, whose pixels have the physical shape
@@ -628,12 +692,8 @@ impl GpuRenderer {
     }
 
     fn upload_mesh(&mut self, mesh: &Mesh, key: MeshKey) -> MeshOnCard {
-        let has_normals = mesh.corner_normals.len() == mesh.triangles.len() * 3;
-        let has_tangents = mesh.corner_tangents.len() == mesh.triangles.len() * 3;
-        let has_uvs = mesh.uvs.len() == mesh.positions.len();
-        let triangle_colors = mesh.triangle_colors.len() == mesh.triangles.len();
-        let vertex_colors = mesh.vertex_colors.len() == mesh.positions.len();
-        let vertex_lights = mesh.vertex_lights.len() == mesh.positions.len();
+        let layout = Layout::of(mesh);
+        let mut slots = vec![u32::MAX; mesh.triangles.len()];
         // Triangles grouped by material, the ones with none last.
         let material_of = |index: usize| {
             mesh.triangle_materials
@@ -646,7 +706,6 @@ impl GpuRenderer {
         let mut data: Vec<f32> = Vec::with_capacity(order.len() * 3 * CORNER_FLOATS);
         let mut groups: Vec<(Option<usize>, Range<u32>)> = Vec::new();
         for &index in &order {
-            let triangle = mesh.triangles[index];
             let material = material_of(index);
             let start = (data.len() / CORNER_FLOATS) as u32;
             if groups
@@ -655,49 +714,10 @@ impl GpuRenderer {
             {
                 groups.push((material, start..start));
             }
-            let Some(points) = triangle
-                .iter()
-                .map(|&vertex| mesh.positions.get(vertex as usize).copied())
-                .collect::<Option<Vec<_>>>()
-            else {
+            if !corners_of(mesh, &layout, index, &mut data) {
                 continue;
-            };
-            let edge = |a: [f32; 3], b: [f32; 3]| [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-            let (u, v) = (edge(points[0], points[2]), edge(points[0], points[1]));
-            let face = [
-                u[1] * v[2] - u[2] * v[1],
-                u[2] * v[0] - u[0] * v[2],
-                u[0] * v[1] - u[1] * v[0],
-            ];
-            for corner in 0..3 {
-                let vertex = triangle[corner] as usize;
-                data.extend(points[corner]);
-                data.extend(if has_normals {
-                    mesh.corner_normals[index * 3 + corner]
-                } else {
-                    [0.0; 3]
-                });
-                data.extend(if has_tangents {
-                    mesh.corner_tangents[index * 3 + corner]
-                } else {
-                    [0.0; 4]
-                });
-                data.extend(if has_uvs { mesh.uvs[vertex] } else { [0.0; 2] });
-                let own = if triangle_colors {
-                    Some(mesh.triangle_colors[index])
-                } else if vertex_colors {
-                    Some(mesh.vertex_colors[vertex])
-                } else {
-                    None
-                };
-                data.extend(own.map_or([0.0, 0.0, 0.0, -1.0], linear_color));
-                data.extend(if vertex_lights {
-                    mesh.vertex_lights[vertex]
-                } else {
-                    [0.0; 3]
-                });
-                data.extend(face);
             }
+            slots[index] = (data.len() / CORNER_FLOATS / 3 - 1) as u32;
             let end = (data.len() / CORNER_FLOATS) as u32;
             if let Some((_, range)) = groups.last_mut() {
                 range.end = end;
@@ -709,7 +729,7 @@ impl GpuRenderer {
         let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("trend-gpu mesh"),
             contents: if bytes.is_empty() { &[0; 4] } else { &bytes },
-            usage: wgpu::BufferUsages::VERTEX,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         });
         let materials: Vec<wgpu::BindGroup> = mesh
             .materials
@@ -720,6 +740,7 @@ impl GpuRenderer {
         MeshOnCard {
             key,
             vertices,
+            slots,
             groups,
             materials,
             none,
@@ -986,6 +1007,87 @@ impl GpuRenderer {
             row_bytes,
         }
     }
+}
+
+/// Which of a mesh's optional parts are there.
+struct Layout {
+    has_normals: bool,
+    has_tangents: bool,
+    has_uvs: bool,
+    triangle_colors: bool,
+    vertex_colors: bool,
+    vertex_lights: bool,
+}
+
+impl Layout {
+    fn of(mesh: &Mesh) -> Self {
+        Self {
+            has_normals: mesh.corner_normals.len() == mesh.triangles.len() * 3,
+            has_tangents: mesh.corner_tangents.len() == mesh.triangles.len() * 3,
+            has_uvs: mesh.uvs.len() == mesh.positions.len(),
+            triangle_colors: mesh.triangle_colors.len() == mesh.triangles.len(),
+            vertex_colors: mesh.vertex_colors.len() == mesh.positions.len(),
+            vertex_lights: mesh.vertex_lights.len() == mesh.positions.len(),
+        }
+    }
+}
+
+/// Appends triangle `index`'s three corners as the card reads them. False (and nothing
+/// appended) for a triangle that points past the mesh's vertices.
+fn corners_of(mesh: &Mesh, layout: &Layout, index: usize, data: &mut Vec<f32>) -> bool {
+    let triangle = mesh.triangles[index];
+    let Layout {
+        has_normals,
+        has_tangents,
+        has_uvs,
+        triangle_colors,
+        vertex_colors,
+        vertex_lights,
+    } = *layout;
+    let Some(points) = triangle
+        .iter()
+        .map(|&vertex| mesh.positions.get(vertex as usize).copied())
+        .collect::<Option<Vec<_>>>()
+    else {
+        return false;
+    };
+    let edge = |a: [f32; 3], b: [f32; 3]| [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let (u, v) = (edge(points[0], points[2]), edge(points[0], points[1]));
+    let face = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    for corner in 0..3 {
+        let vertex = triangle[corner] as usize;
+        data.extend(points[corner]);
+        data.extend(if has_normals {
+            mesh.corner_normals[index * 3 + corner]
+        } else {
+            [0.0; 3]
+        });
+        data.extend(if has_tangents {
+            mesh.corner_tangents[index * 3 + corner]
+        } else {
+            [0.0; 4]
+        });
+        data.extend(if has_uvs { mesh.uvs[vertex] } else { [0.0; 2] });
+        let own = if triangle_colors {
+            Some(mesh.triangle_colors[index])
+        } else if vertex_colors {
+            Some(mesh.vertex_colors[vertex])
+        } else {
+            None
+        };
+        data.extend(own.map_or([0.0, 0.0, 0.0, -1.0], linear_color));
+        data.extend(if vertex_lights {
+            mesh.vertex_lights[vertex]
+        } else {
+            [0.0; 3]
+        });
+        data.extend(face);
+    }
+    true
 }
 
 const FRAME_FLOATS: usize = 18 * 4;

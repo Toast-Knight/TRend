@@ -273,3 +273,43 @@ fn materials_look_the_same_on_the_card() {
         check(&gpu, name, &mesh, &camera, &style, (160, 100), 0.08);
     }
 }
+
+#[test]
+fn updating_some_triangles_matches_sending_the_whole_mesh() {
+    let Some(gpu) = gpu() else { return };
+    // Two separate spheres; the second one moves, as a figure in a world would.
+    let mut mesh = model("sphere.ply");
+    mesh.ensure_normals();
+    let (vertices, triangles) = (mesh.positions.len() as u32, mesh.triangles.len());
+    let copy = mesh.clone();
+    mesh.positions
+        .extend(copy.positions.iter().map(|p| [p[0] + 2.5, p[1], p[2]]));
+    mesh.triangles
+        .extend(copy.triangles.iter().map(|t| t.map(|v| v + vertices)));
+    mesh.corner_normals.extend_from_slice(&copy.corner_normals);
+    mesh.vertex_colors.extend_from_slice(&copy.vertex_colors);
+    mesh.uvs.extend_from_slice(&copy.uvs);
+    let camera = OrbitCamera::framing_mesh(&mesh, UpAxis::Y).unwrap();
+    let style = RenderStyle::default();
+    let aspect = PixelAspect {
+        width: 1,
+        height: 1,
+    };
+    let mut renderer = GpuRenderer::new(Arc::clone(&gpu));
+    let mut first = PixelBuffer::new(200, 120).unwrap();
+    renderer.render(&mesh, &camera, &style, first.view_mut(), aspect);
+    for point in &mut mesh.positions[vertices as usize..] {
+        point[1] += 0.6;
+    }
+    renderer.update_triangles(&mesh, triangles..mesh.triangles.len());
+    let mut updated = PixelBuffer::new(200, 120).unwrap();
+    renderer.render(&mesh, &camera, &style, updated.view_mut(), aspect);
+    let mut fresh = PixelBuffer::new(200, 120).unwrap();
+    GpuRenderer::new(Arc::clone(&gpu)).render(&mesh, &camera, &style, fresh.view_mut(), aspect);
+    assert_ne!(
+        first.view().pixels(),
+        updated.view().pixels(),
+        "the sphere moved"
+    );
+    assert_eq!(updated.view().pixels(), fresh.view().pixels());
+}

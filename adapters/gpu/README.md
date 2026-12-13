@@ -24,7 +24,7 @@ tests check the two against each other cell for cell.
   fog, edges and wireframe. Its pictures match trend-3d's to within a step of rounding on a few
   pixels; see-through surfaces are blended in drawing order, where trend-3d keeps the nearest.
   A mesh is sent once and kept while it stays the same; after editing one in place, call
-  `forget_mesh`.
+  `forget_mesh`, or `update_triangles` to send just the triangles that moved.
 - **`Switchable::new(encoding, switch)`** follows an `Arc<AtomicBool>` the program keeps: on, the
   shared card; off, or with no card, the CPU. Nothing has to be rebuilt when it flips.
   `drawn_by()` says which is drawing, for a status line.

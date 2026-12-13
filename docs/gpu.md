@@ -92,7 +92,9 @@ surface.draw(|pixels, spec| {
 ```
 
 A mesh is sent to the card once and kept while it stays the same mesh. After changing a mesh's
-contents in place, call `renderer.forget_mesh()`.
+contents in place, call `renderer.forget_mesh()`. If only some triangles move or change colour
+(figures walking about a world, say) and the mesh keeps its size and materials,
+`renderer.update_triangles(&mesh, range)` sends just those.
 
 ## The same pictures
 

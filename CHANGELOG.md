@@ -14,7 +14,8 @@ All notable changes to TRend are documented here.
     so only the cells come back. Its cells are exactly those of `Surface::encode_image`.
   - `GpuRenderer` (the `3d` feature) is trend-3d's renderer on the card: the same call, lighting,
     materials, textures, surroundings, fog, edges and wireframe, matching trend-3d's pictures to
-    within a step of rounding.
+    within a step of rounding. `update_triangles` sends just the triangles that moved, for a
+    mesh that changes a little every frame.
   - Everything falls back to the CPU by itself if the card reports an error, and `Switchable`
     moves a program between the CPU and the card while it runs. It sends a frame to the card
     only when the frame is large enough to gain, by measured crossovers
