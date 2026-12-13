@@ -47,3 +47,6 @@ Thumbs.db
 
 # Local working notes
 /maintainer/
+
+# The report scripts\gpu-compare.bat writes on your own machine
+/gpu-compare-report.txt

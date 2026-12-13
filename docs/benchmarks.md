@@ -9,6 +9,7 @@ How TRend's speed is measured, what the numbers are, and what they showed.
 | `examples/frame_budget.rs` | Whole frames against a 30 FPS budget, stage by stage, for every encoder, with bytes, output rate and allocations counted. |
 | `examples/workload_benchmark.rs` | Realistic workloads, timed stage by stage (see the table below). |
 | `examples/render_benchmark.rs` | `Renderer` against the staged pipeline on one 1920×1080 image. |
+| `adapters/gpu/examples/compare.rs` | The CPU against the graphics card: every encoder, a 1080p video frame, a 3D model. See [CPU and GPU](gpu.md). |
 
 ```text
 cargo run --release --example frame_budget -- [frames] [--colors truecolor|256|16] [--compact]

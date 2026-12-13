@@ -17,6 +17,9 @@ All notable changes to TRend are documented here.
     within a step of rounding.
   - Everything falls back to the CPU by itself if the card reports an error, and `Switchable`
     moves a program between the CPU and the card while it runs.
+- **CPU and GPU** ([docs/gpu.md](docs/gpu.md)): what runs where, how to turn the graphics card
+  on, and how to measure it. `scripts\gpu-compare.bat` times the CPU against the card on
+  Windows and saves a report with the machine's details.
 - `ImageSource` can be asked for its pixels, fit, sampling, transform and matte, and
   `SourceMapping` for its geometry, so another sampler can read the same source pixels.
 - trend-3d: `Texture::level` hands out a texture's smaller copies.

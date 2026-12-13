@@ -49,10 +49,16 @@ nothing and `Switchable` keeps frames under 2,000 cells on the CPU. The bigger t
 the card helps. To see the numbers on your own machine:
 
 ```text
-cargo run --release --example compare
+cargo run --release --all-features --example compare
 ```
 
-It times every encoder at three terminal sizes on both, and checks that the cells match.
+It times every encoder at three terminal sizes, a 1080p video frame with each resizing filter
+and a 3D model at two sizes, on the CPU and on the card, and checks that the results match. On
+Windows, `scripts\gpu-compare.bat` in the repository runs it and saves the report, with the
+machine's processor, memory and graphics card, as `gpu-compare-report.txt`.
+
+[CPU and GPU](../../docs/gpu.md) in the repository's docs has the whole picture: what runs where,
+how to turn the card on, and what to expect.
 
 ## Notes
 

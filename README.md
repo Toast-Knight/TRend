@@ -246,7 +246,32 @@ picture, at the cost of needing a newer font.
 
 If you are not sure, use `HalfBlock`.
 
-<sub><code>[ 06 // EXAMPLES ]</code></sub>
+<sub><code>[ 06 // CPU + GPU ]</code></sub>
+
+## CPU or GPU
+
+TRend runs on the CPU, and that is the default everywhere. It needs no drivers, so it works over
+SSH, in a browser and on machines without a usable graphics card, and a terminal's few thousand
+cells take it a few milliseconds.
+
+The graphics card is an option, for the same work and the same pictures:
+
+| Work | CPU (default) | Graphics card (optional) |
+| --- | --- | --- |
+| Pixels into cells | every encoder | `trend-gpu`: exactly the same cells |
+| Pictures and video frames fitted to the terminal | `Surface::encode_image` | `trend-gpu`: exactly the same cells |
+| 3D models | `trend-3d` | `trend-gpu` with `3d`: the same picture, within a step of rounding |
+
+Each frame on the card is a round trip, so the card pays off on large frames: big terminals,
+high-resolution video and heavy 3D. A program can switch between the two while it runs, and
+falls back to the CPU by itself if the card reports an error. ExploreMinal (Settings, Pictures,
+Drawing) and TRend Beat (the look drawer) have the switch, and so does every console on the
+website.
+
+[CPU and GPU](docs/gpu.md) shows how to turn the card on in your own program, and how to measure
+whether it helps on your machine. On Windows, `scripts\gpu-compare.bat` writes a report.
+
+<sub><code>[ 07 // EXAMPLES ]</code></sub>
 
 ## Examples
 
@@ -266,7 +291,7 @@ Run these from the repository's root.
 | `cargo run --release -p trend-external-renderer` | Borrowing another renderer's framebuffer without copying |
 | `cargo run --release --example frame_budget` | Where a 30 FPS frame's time goes |
 
-<sub><code>[ 07 // NEEDS ]</code></sub>
+<sub><code>[ 08 // NEEDS ]</code></sub>
 
 ## Requirements
 
@@ -276,8 +301,9 @@ Run these from the repository's root.
 - For video on Windows: Windows 10 or newer. On Linux, the optional video features need
   `pkg-config` and libvpx development files (and an OpenH264 runtime for `linux-h264`).
 - Python 3.10 or newer, only for the Python examples.
+- A graphics card with Vulkan, Metal, DirectX 12 or OpenGL, only for the optional `trend-gpu`.
 
-<sub><code>[ 08 // DOCS ]</code></sub>
+<sub><code>[ 09 // DOCS ]</code></sub>
 
 ## Documentation
 
@@ -285,6 +311,7 @@ Run these from the repository's root.
 - [Rust API reference and feature flags](docs/api.md)
 - [Architecture: what TRend owns and what your program owns](docs/architecture.md)
 - [C ABI](docs/ffi.md) and the [Python bridge protocol](docs/bridge-protocol.md)
+- [CPU and GPU: what runs where, and turning the graphics card on](docs/gpu.md)
 - [Benchmarks](docs/benchmarks.md) and [testing](docs/testing.md)
 - [Windows](docs/platforms/windows.md), [Linux](docs/platforms/linux.md) and
   [Android](docs/platforms/android.md) notes
@@ -322,7 +349,7 @@ Windows entry points live under `scripts/` (`build-windows.bat`, `test-windows.b
 
 </details>
 
-<sub><code>[ 09 // STATUS ]</code></sub>
+<sub><code>[ 10 // STATUS ]</code></sub>
 
 ## Status
 
@@ -334,7 +361,7 @@ device; Android video is not implemented.
 [docs/development-status.md](docs/development-status.md) lists what has been verified and what
 has not.
 
-<sub><code>[ 10 // LICENSE ]</code></sub>
+<sub><code>[ 11 // LICENSE ]</code></sub>
 
 ## Contributing and license
 
