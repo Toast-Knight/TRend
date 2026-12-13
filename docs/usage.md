@@ -122,8 +122,8 @@ alongside one:
 
 ```toml
 [dependencies]
-trend = "0.1"
-trend-image = "0.1"
+trend = "1.0"
+trend-image = "1.0"
 # or: trend = { path = "../TRend" }
 ```
 

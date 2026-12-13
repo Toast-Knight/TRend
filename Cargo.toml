@@ -1,6 +1,6 @@
 [package]
 name = "trend"
-version = "0.1.2"
+version.workspace = true
 edition = "2024"
 rust-version = "1.88"
 description = "Small, dependency-free terminal rendering core"
@@ -23,6 +23,10 @@ include = [
 	"/NOTICE",
 	"/THIRD_PARTY_NOTICES.md",
 ]
+
+[workspace.package]
+# Every package in the workspace shares this version, so a release tag matches all of them.
+version = "1.0.0"
 
 [workspace]
 members = [

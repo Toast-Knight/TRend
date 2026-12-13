@@ -94,8 +94,8 @@ cargo add trend trend-term
 
 ```toml
 [dependencies]
-trend = "0.1"
-trend-term = "0.1"
+trend = "1.0"
+trend-term = "1.0"
 ```
 
 <sub><code>[ 02 // BUILD ]</code></sub>
@@ -356,7 +356,8 @@ Windows entry points live under `scripts/` (`build-windows.bat`, `test-windows.b
 
 ## Status
 
-TRend is at version 0.1, and its API can still change.
+TRend is at version 1.0 and follows semantic versioning: 1.x releases add things and fix bugs
+without breaking code written for 1.0, and changes that would break it wait for 2.0.
 
 The core and the image, animation and Windows video paths are covered by tests and have been
 run on Windows and Linux. On Android, image and terminal output have been checked on a real

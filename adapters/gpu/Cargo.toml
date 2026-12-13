@@ -1,9 +1,9 @@
 [package]
 name = "trend-gpu"
-version = "0.1.2"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.88"
-description = "Optional GPU encoders for TRend: pixels into cells on the graphics card, giving exactly the cells the CPU encoders give"
+description = "Optional graphics card drawing for TRend: encoding, picture fitting and 3D on the GPU, matching the CPU's results"
 license = "Apache-2.0"
 repository = "https://github.com/Toast-Knight/TRend"
 homepage = "https://toast-knight.github.io/TRend/"
@@ -12,11 +12,14 @@ categories = ["rendering", "graphics"]
 readme = "README.md"
 include = ["/src/**", "/examples/**", "/README.md", "/LICENSE", "/NOTICE"]
 
+[package.metadata.docs.rs]
+all-features = true
+
 [dependencies]
-trend = { version = "0.1.2", path = "../.." }
+trend = { version = "1.0.0", path = "../.." }
 wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "vulkan", "metal", "dx12", "gles"] }
 pollster = "0.4"
-trend-3d = { version = "0.1.2", path = "../3d", optional = true }
+trend-3d = { version = "1.0.0", path = "../3d", optional = true }
 
 [features]
 default = []

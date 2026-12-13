@@ -33,11 +33,12 @@ The card helps most with 3D, and with encoding large frames. Measured numbers ar
 ## Turning the card on
 
 The card lives in its own crate, [`trend-gpu`](../adapters/gpu/README.md), so nothing else in
-TRend needs `wgpu` to build. It is not on crates.io yet; use it from the repository.
+TRend needs `wgpu` to build. Add it beside the crates you already use; the `3d` feature adds the
+3D renderer.
 
 ```toml
 [dependencies]
-trend-gpu = { git = "https://github.com/Toast-Knight/TRend", features = ["3d"] }
+trend-gpu = { version = "1.0", features = ["3d"] }
 ```
 
 ### An encoder on the card

@@ -6,24 +6,33 @@ section.
 
 ## Prepare
 
-1. Update every workspace `Cargo.toml` version and refresh `Cargo.lock`.
+1. Change `version` under `[workspace.package]` in the root `Cargo.toml` (every workspace
+   package takes it from there), the version the crates ask of each other, and `trend-gpu`'s
+   own version, then refresh `Cargo.lock`.
 2. Move completed changelog entries from `Unreleased` into a dated version.
 3. Run the complete local validation:
 
 ```powershell
 .\scripts\validate-repository.ps1 -IncludeLinux -IncludeAndroid
-.\scripts\validate-release.ps1 -Tag v0.1.2
+.\scripts\validate-release.ps1 -Tag v1.0.0
 ```
 
 4. Commit the release state and push it normally so CI passes.
+
+## Version numbers
+
+TRend follows semantic versioning. A release that only fixes bugs raises the last number
+(1.0.1), one that adds things raises the middle number (1.1.0), and one that would break code
+written for an earlier 1.x waits for 2.0.0. The C interface has a version of its own,
+`trend_version()`, which changes only when the C interface does.
 
 ## Publish
 
 Create and push an annotated tag only after the commit passes CI:
 
 ```powershell
-git tag -a v0.1.2 -m "TRend 0.1.2"
-git push origin v0.1.2
+git tag -a v1.0.0 -m "TRend 1.0.0"
+git push origin v1.0.0
 ```
 
 The release workflow validates the tag, versions, changelog, formatting, tests,
@@ -50,7 +59,11 @@ cargo publish -p trend-term
 cargo publish -p trend-media
 cargo publish -p trend-ui
 cargo publish -p trend-ui-media
+cargo publish --manifest-path adapters/gpu/Cargo.toml
 ```
+
+`trend-gpu` sits outside the workspace, so nothing else needs `wgpu`; that is why it is named by
+its manifest instead of `-p`.
 
 `cargo package -p <name>` first shows exactly what would be uploaded and builds it. A published
 version cannot be changed or removed, only yanked, so a fix is always a new version.
