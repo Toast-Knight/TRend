@@ -1,6 +1,9 @@
 @echo off
 setlocal EnableExtensions
 
+rem Builds TRend for 64-bit ARM Android and packages it under dist\android\aarch64-linux-android.
+rem Linux, macOS and WSL have build-android.sh next to this file.
+
 cd /d "%~dp0.."
 
 if not defined ANDROID_API_LEVEL set "ANDROID_API_LEVEL=21"
@@ -33,6 +36,8 @@ call rustup target add aarch64-linux-android
 if errorlevel 1 exit /b 1
 
 set "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=%ANDROID_LINKER%"
+set "CC_aarch64_linux_android=%ANDROID_LINKER%"
+set "AR_aarch64_linux_android=%NDK_ROOT%\toolchains\llvm\prebuilt\windows-x86_64\bin\llvm-ar.exe"
 cargo build --workspace --all-features --release --target aarch64-linux-android
 if errorlevel 1 exit /b 1
 

@@ -14,7 +14,7 @@ use crate::music::Track;
 const QUIET_RATE: u32 = 48_000;
 
 pub struct Player {
-    #[cfg(feature = "sound")]
+    #[cfg(all(feature = "sound", not(target_os = "android")))]
     output: Option<trend_audio::Output>,
     /// The mixer used when there is no output.
     quiet: Mixer,
@@ -39,7 +39,7 @@ impl Player {
     /// A player for `track`, playing at once. `sound` says whether to try for a sound
     /// device, and `device` picks one by part of its name.
     pub fn new(track: Arc<Track>, sound: bool, device: Option<&str>) -> Self {
-        #[cfg(feature = "sound")]
+        #[cfg(all(feature = "sound", not(target_os = "android")))]
         let (output, silent_because) = if sound {
             match trend_audio::Output::open_named(device) {
                 Ok(output) => (Some(output), None),
@@ -48,13 +48,17 @@ impl Player {
         } else {
             (None, Some("sound is turned off".to_owned()))
         };
-        #[cfg(not(feature = "sound"))]
+        #[cfg(not(all(feature = "sound", not(target_os = "android"))))]
         let silent_because = {
             let _ = (sound, device);
-            Some("built without sound".to_owned())
+            Some(if cfg!(target_os = "android") {
+                "no sound output on Android yet".to_owned()
+            } else {
+                "built without sound".to_owned()
+            })
         };
         let mut player = Self {
-            #[cfg(feature = "sound")]
+            #[cfg(all(feature = "sound", not(target_os = "android")))]
             output,
             quiet: Mixer::new(),
             stream: None,
@@ -66,7 +70,9 @@ impl Player {
             last: Instant::now(),
             chunk: Vec::new(),
             scratch: Vec::new(),
-            sound_failed: sound && silent_because.is_some() && cfg!(feature = "sound"),
+            sound_failed: sound
+                && silent_because.is_some()
+                && cfg!(all(feature = "sound", not(target_os = "android"))),
             silent_because,
         };
         player.play(track);
@@ -79,7 +85,7 @@ impl Player {
     }
 
     fn mixer<R>(&mut self, with: impl FnOnce(&mut Mixer) -> R) -> R {
-        #[cfg(feature = "sound")]
+        #[cfg(all(feature = "sound", not(target_os = "android")))]
         if let Some(output) = &self.output {
             // Held only for this call: the output waits for it.
             return with(&mut output.mixer());

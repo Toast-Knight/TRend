@@ -8,7 +8,9 @@ license = "Apache-2.0"
 repository = "https://github.com/Toast-Knight/TRend"
 publish = false
 
-[dependencies]
+# The lab is a Win32 window, so TRend and its media crates are only needed there; elsewhere it
+# just explains that it is Windows-only.
+[target.'cfg(windows)'.dependencies]
 trend = { path = "../.." }
 trend-animation = { path = "../../adapters/animation" }
 trend-image = { path = "../../adapters/image" }

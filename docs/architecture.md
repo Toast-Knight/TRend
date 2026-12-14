@@ -115,13 +115,13 @@ for their own borders and controls.
 | Component | Windows | Linux | Android | Runtime dependency |
 | --- | --- | --- | --- | --- |
 | `trend` core | Tested (x64) | Tested (x64) | Checked on a device | Rust standard library only |
-| `trend-term` | Tested, and run in Windows Terminal | Tested | Not tested | `crossterm` |
+| `trend-term` | Tested, and run in Windows Terminal | Tested | Builds; not run on a device yet | `crossterm` |
 | `trend-3d`, `trend-text` | Tested, and run through the examples | Tested (x64) | Not tested | none besides the core |
 | `trend-ui-media` | Tested | Tested | Not tested | the media, image and 3D adapters |
-| `trend-audio` (outside the workspace) | Mixer tested; output used by TRend Beat | Mixer tested; output not yet tried | Not built | none; `cpal` with feature `device` |
+| `trend-audio` (outside the workspace) | Mixer tested; output used by TRend Beat | Mixer tested; output not yet tried | Mixer only; no output | none; `cpal` with feature `device` |
 | `trend-ui` | Tested, and run through the apps | Tested | Not tested | `trend-term`; `trend-text` for big text |
 | PNG, JPEG, GIF (BMP and TIFF decoders are included) | Tested | Tested | Images and animation checked on a device | Rust decoder crates |
-| WebP (feature `webp`) | Experimental; tested | Experimental | Not tested | `image-webp` |
+| WebP (feature `webp`) | Experimental; tested | Experimental | Builds | `image-webp` |
 | MP4/H.264 | Tested, through Media Foundation | No backend | Not implemented | Windows system decoders |
 | WebM and MKV | Experimental (features `webm`, `mkv`) | Experimental (`linux-webm`, `linux-mkv`, `linux-h264`) | Not implemented | Media Foundation; libvpx and OpenH264 |
 | AVI and MOV | Experimental (features `avi`, `mov`) | No backend | Not implemented | Media Foundation |

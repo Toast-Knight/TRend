@@ -2,6 +2,23 @@
 
 All notable changes to TRend are documented here.
 
+## Unreleased
+
+### Android
+
+- `scripts/build-android.sh` builds and packages TRend for Android on Linux, macOS and WSL, next
+  to the Windows `build-android.bat`. The CI and release jobs use it, so there is one recipe.
+- The Android package has its own short readme for Termux and two sample pictures to try.
+- CI lints the whole workspace for Android on every push, so a change that breaks the Android
+  build shows up straight away instead of at release time.
+- `trend-audio` leaves sound output out on Android, where it could not build, so TRend Beat now
+  builds for Termux and runs silently there.
+- ExploreMinal's Android build no longer needs a package folder from someone's machine, and has
+  a Linux and macOS script as well.
+- The Android guide is rewritten: getting the package, Termux, using TRend from an app, and an
+  honest list of what has run on a phone and what only builds.
+- The UI lab only pulls in TRend on Windows, the one place it runs.
+
 ## 1.0.0 - 2026-12-13
 
 The first stable release. From here TRend follows semantic versioning: 1.x releases only add

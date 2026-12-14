@@ -8,10 +8,10 @@
 //! - [`Mixer`]: plays any number of sounds at once, each with its own volume, looping and
 //!   fades, plus streams of samples the program feeds itself (a video's sound), with a count
 //!   of what has been played to keep pictures in step.
-//! - [`Output`] (feature `device`): the system's sound output, fed from a mixer.
+//! - [`Output`] (feature `device`, not on Android): the system's sound output, fed from a mixer.
 //!
 //! ```no_run
-//! # #[cfg(feature = "device")]
+//! # #[cfg(all(feature = "device", not(target_os = "android")))]
 //! # fn main() -> Result<(), trend_audio::AudioError> {
 //! use std::sync::Arc;
 //! use trend_audio::{Output, Play, Sound};
@@ -25,7 +25,7 @@
 //! output.mixer().fade_out(playing, 1.5);
 //! # Ok(())
 //! # }
-//! # #[cfg(not(feature = "device"))]
+//! # #[cfg(not(all(feature = "device", not(target_os = "android"))))]
 //! # fn main() {}
 //! ```
 //!
@@ -33,12 +33,12 @@
 //! buffer of yours, for another output library, a file, or a test.
 
 mod mixer;
-#[cfg(feature = "device")]
+#[cfg(all(feature = "device", not(target_os = "android")))]
 mod output;
 mod sound;
 
 pub use mixer::{Mixer, Play, Stream, Voice};
-#[cfg(feature = "device")]
+#[cfg(all(feature = "device", not(target_os = "android")))]
 pub use output::Output;
 pub use sound::Sound;
 

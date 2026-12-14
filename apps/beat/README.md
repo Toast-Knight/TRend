@@ -99,6 +99,10 @@ slider or a list has the keyboard the arrows belong to it; Esc gives them back.
   quicker, about 10,000 cells; smaller windows stay on the CPU. The picture is the same either
   way, and with no card the CPU carries on.
 - `cargo build --release --no-default-features` builds it without the sound library.
+- **On Android** (in Termux) it builds and runs, silently for now: sound output there needs
+  Oboe, which only builds inside an Android app. Build it with the NDK's linker set, the same
+  way [`scripts/build-android.sh`](../../scripts/build-android.sh) does for TRend itself, and
+  `cargo build --release --target aarch64-linux-android`.
 
 ## How it is built
 

@@ -28,6 +28,7 @@ $expected = switch ($Platform) {
     ) }
     'android' { @(
         'bin/trend-test-viewer', 'include/trend.h', 'lib/libtrend.so', 'README.md',
+        'samples/ColorTest.png', 'samples/ColorTest.gif',
         'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'manifest.sha256'
     ) }
 }

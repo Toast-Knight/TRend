@@ -1,120 +1,100 @@
-# Android ARM64 and Termux
+# Android
 
-TRend uses the same renderer, frame representation, timing, resize, color, and
-ANSI presentation pipeline on every platform. Android-specific code belongs in
-adapter backends; there is no separate Android renderer.
+TRend runs on 64-bit ARM Android (`aarch64-linux-android`), Android 5.0 (API 21) and newer.
+It is the same renderer as everywhere else: there is no separate Android version, only a few
+backends that are switched off there.
 
-## Build
+## Getting it
 
-The supported target is `aarch64-linux-android` with Android API 21 or newer.
-Install the Rust target and an Android NDK, then run from the repository root:
-
-```powershell
-.\scripts\build-android.bat
-```
-
-The script finds `ANDROID_NDK_HOME`, `ANDROID_NDK_ROOT`, or the first
-project-local `android-ndk-*` directory. Set `ANDROID_API_LEVEL` to override API
-21. It builds the complete workspace with all Cargo features and packages:
+Each [GitHub release](https://github.com/Toast-Knight/TRend/releases) has a ready package,
+`trend-<version>-android-aarch64.tar.gz`, with:
 
 ```text
-dist/android/aarch64-linux-android/lib/libtrend.so
-dist/android/aarch64-linux-android/bin/trend-test-viewer
-dist/android/aarch64-linux-android/include/trend.h
-dist/android/aarch64-linux-android/manifest.sha256
+bin/trend-test-viewer   a media viewer for the terminal
+lib/libtrend.so         the library and its C interface
+include/trend.h         the C header
+samples/                a PNG and a GIF to try
 ```
 
-The NDK is a build dependency only. The core, PNG, JPEG, GIF, WebP, BMP, and
-TIFF paths do not require an additional native library at runtime.
+To build it yourself you need an Android NDK. Point `ANDROID_NDK_HOME` at it (or unpack it in
+the repository root as `android-ndk-*`), then run:
 
-## Termux Validation
+```text
+scripts\build-android.bat       on Windows
+./scripts/build-android.sh      on Linux, macOS or WSL
+```
 
-Copy the package and test media to a device without root, then in Termux run:
+Both build the whole workspace for Android and leave the package in
+`dist/android/aarch64-linux-android`. `ANDROID_API_LEVEL` raises the lowest Android version
+the build accepts (21 by default).
+
+## In Termux
+
+Copy the package into Termux's home folder (shared storage won't let files run), then:
 
 ```sh
-chmod +x trend-test-viewer
-./trend-test-viewer --probe 80x24 10 /storage/emulated/0/Pictures/example.png
-./trend-test-viewer --probe 80x24 10 "$HOME/example.gif"
-./trend-test-viewer --probe 80x24 10 "$HOME/example.webp"
+chmod +x bin/trend-test-viewer
+./bin/trend-test-viewer samples/ColorTest.gif
+./bin/trend-test-viewer --probe 80x24 10 samples/ColorTest.png
 ```
 
-The probe exercises content detection, decoding, representative-frame or
-thumbnail selection, resize/color conversion, terminal-cell rendering, and ANSI
-generation. Interactive rendering additionally exercises raw mode, alternate
-screen, cursor control, terminal dimensions, and resize events through
-`crossterm`.
+After `termux-setup-storage`, pictures on the phone are under `~/storage`. Colour depth comes
+from `TERM`, `COLORTERM` and `NO_COLOR` as on any other system. An unknown or `dumb` terminal
+gets plain monochrome text.
 
-`TerminalCapabilities::detect()` reads `TERM`, `COLORTERM`, and `NO_COLOR`.
-`TerminalEnvironment::detect()` also reports stdin/stdout TTY state. Unknown or
-`dumb` terminals fall back to monochrome ASCII output.
+## In your own app
 
-TRend accepts paths supplied by its host and does not hard-code Termux home or
-shared-storage locations. Android storage permissions remain the host
-application's responsibility.
+From Rust, depend on the crates as usual and build for `aarch64-linux-android` with the NDK's
+clang as the linker:
 
-## Detection and Resources
+```toml
+# .cargo/config.toml
+[target.aarch64-linux-android]
+linker = "/path/to/ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang"
+```
 
-`trend-media` classifies bounded file headers before MIME and extension hints.
-It distinguishes image, animation, video, audio, document, archive, model, and
-unknown media, then reports adapter capabilities separately. Recognition does
-not imply decoding support.
+From C, C++ or anything that can call C (a JNI layer, for one), link `libtrend.so` and include
+`trend.h`; [the C interface](../ffi.md) is the same as on the desktop. TRend only ever opens
+the paths it is given, so storage permissions stay with your app.
 
-Unified GIF and animated WebP playback scan timeline metadata without retaining
-every decoded frame. GIF keeps compressed input, one RGBA compositing canvas,
-and at most one disposal backup; WebP reuses one output canvas. Both rewind
-their decoder for backward seeks. `max_decoded_bytes` therefore limits the
-decoded working set rather than `width * height * frame_count`.
-Android defaults to a 96 MiB decoded animation limit; desktop defaults to 256
-MiB. Frame count, dimensions, pixels, decoder memory, and minimum frame duration
-remain independently configurable through `trend_animation::DecodeLimits`.
+## What works
 
-TRend creates no decoder, thumbnail, animation, or video worker threads. Hosts
-own concurrency and should bound their worker pools for the target device.
+| Part | On Android |
+| --- | --- |
+| Core rendering and every colour depth | Checked on a device |
+| PNG, JPEG and GIF, still and animated | Checked on a device |
+| WebP (still and animated), BMP, TIFF | Built in (plain Rust) |
+| Terminal output and resizing (`trend-term`) | Builds; the packaged viewer uses it |
+| 3D, big text, the interface kit | Build; nothing Android-specific in them |
+| Video | Recognised, not played: there is no Android decoder yet |
+| Sound output (`trend-audio`) | Left out; the mixer still works into your own buffers |
+| Graphics card (`trend-gpu`) | Builds; Termux usually can't reach the GPU, so it stays on the CPU |
 
-## Native Dependency Audit
+"Checked on a device" means a real phone ran it. The rest builds and links for Android on every
+release, but hasn't been tried on a phone since.
 
-| Component | Android ARM64 | Runtime requirement |
-| --- | --- | --- |
-| Core renderer and C ABI | linked | Android system C runtime |
-| PNG | compiled, pure Rust | none |
-| JPEG | compiled, pure Rust | none |
-| GIF | compiled, pure Rust | none |
-| Static/animated WebP | compiled, pure Rust | none |
-| BMP/TIFF | compiled, pure Rust | none |
-| Terminal viewer | linked | Termux-compatible terminal |
-| Windows Media Foundation | excluded | Windows only |
-| Linux libvpx/OpenH264 backends | excluded | desktop Linux only |
-| Android video decoder | not implemented | planned Media NDK backend |
+Nothing on Android needs a native library beyond what every phone has: the decoders are plain
+Rust, and the Windows and Linux video backends (Media Foundation, libvpx, OpenH264) are never
+built for Android.
 
-Android is deliberately not treated as desktop Linux. Linux codec features and
-their `pkg-config`, libvpx, and OpenH264 dependencies remain guarded by
-`target_os = "linux"` and are not linked into Android packages.
+## Memory
 
-## Verified Capability Matrix
+Animations keep one canvas and decode as they play, instead of holding every frame. On
+Android the default cap on that working set is 96 MiB (256 MiB on the desktop); frame count,
+size, decoder memory and the shortest frame time are all separate limits in
+`trend_animation::DecodeLimits`.
 
-"Cross" means compilation and final ARM64 ELF linking were verified. "Runtime"
-means the packaged viewer has been run on an Android device.
+The core starts threads only when you call the `Surface` methods ending in `_parallel`, and
+`trend-ui-media` decodes thumbnails on a background thread. Everything else runs where you
+call it, so a phone app stays in charge of its own threads.
 
-| Capability | Windows | Linux | Android ARM64 | Notes |
-| --- | --- | --- | --- | --- |
-| Core rendering | tested | tested | runtime | Shared renderer |
-| PNG | tested | tested | runtime | Pure Rust |
-| JPEG | tested | tested | runtime | Pure Rust |
-| GIF | tested | tested | runtime | Bounded incremental unified path |
-| WebP | tested | tested | runtime | Feature `webp` |
-| Animated WebP | tested | tested | runtime | Bounded incremental unified path |
-| BMP/TIFF | tested | tested | runtime | Pure Rust |
-| SVG | detection only | detection only | detection only | No decoder advertised |
-| MP4 | tested | unsupported | detection only | Android decoder pending |
-| MKV | tested | tested with features | detection only | Android decoder pending |
-| AVI | tested | unsupported | detection only | Android decoder pending |
-| MOV | tested | unsupported | detection only | Android decoder pending |
-| WebM | tested | tested with features | detection only | Android decoder pending |
-| Thumbnails | tested for decoded media | tested for decoded media | runtime for images/animations | Representative-frame API |
-| Metadata | tested for decoded media | tested for decoded media | runtime for images/animations | Video metadata pending |
-| Truecolor/256/16/mono | tested | tested | runtime | Environment detection |
-| Terminal resizing | tested | tested | runtime | Viewer uses `crossterm` |
+## The apps
 
-Android image, animation, rendering, and terminal presentation are runtime
-validated. Video playback is not implemented: recognized video containers are
-detection-only until an Android Media NDK backend and device codec tests exist.
+ExploreMinal and TRend Beat both build for Termux. ExploreMinal has `build_android.bat` and
+`build_android.sh` that package it with a short readme; Beat runs silently on Android for now.
+See their READMEs under [`apps/`](../../apps/).
+
+## Still to do
+
+- **Video**, through Android's own decoders (the Media NDK), as another `trend-video` backend.
+- **Sound**, which needs Oboe; it only builds inside an Android app, not a plain Termux program.

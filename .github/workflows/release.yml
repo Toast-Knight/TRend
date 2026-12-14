@@ -82,7 +82,7 @@ jobs:
         shell: bash
         run: |
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          git checkout FETCH_HEAD -- scripts
+          git checkout FETCH_HEAD -- scripts packaging
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
@@ -128,7 +128,7 @@ jobs:
         shell: bash
         run: |
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          git checkout FETCH_HEAD -- scripts
+          git checkout FETCH_HEAD -- scripts packaging
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
@@ -176,7 +176,7 @@ jobs:
         shell: bash
         run: |
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          git checkout FETCH_HEAD -- scripts
+          git checkout FETCH_HEAD -- scripts packaging
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
@@ -184,20 +184,13 @@ jobs:
           toolchain: stable
           targets: aarch64-linux-android
 
-      - name: Build Android ARM64
-        # ANDROID_NDK_HOME comes from the runner image, so it is only visible to the shell, not
-        # to the env context.
-        run: |
-          ndk_bin="${ANDROID_NDK_HOME:?ANDROID_NDK_HOME is not set}/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          test -x "$ndk_bin/aarch64-linux-android21-clang"
-          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ndk_bin/aarch64-linux-android21-clang"
-          export CC_aarch64_linux_android="$ndk_bin/aarch64-linux-android21-clang"
-          export AR_aarch64_linux_android="$ndk_bin/llvm-ar"
-          cargo build --workspace --all-features --release --target aarch64-linux-android
+      # The runner image provides the NDK through ANDROID_NDK_HOME; the script finds it there.
+      - name: Build and package Android ARM64
+        run: ./scripts/build-android.sh
 
-      - name: Build and validate package
+      - name: Validate package
         shell: pwsh
-        run: ./scripts/package-android.ps1
+        run: ./scripts/validate-package.ps1 -Platform android
 
       - name: Create deterministic archive
         env:

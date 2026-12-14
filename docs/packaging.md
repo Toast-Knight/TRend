@@ -25,13 +25,15 @@ the compatible system libvpx/OpenH264 runtime on the destination host.
 
 ## Android ARM64
 
-```powershell
-.\scripts\build-android.bat
+```text
+.\scripts\build-android.bat     on Windows
+./scripts/build-android.sh      on Linux, macOS or WSL
 ```
 
-The Android package is generated under `dist/android/aarch64-linux-android`.
-See [platforms/android.md](platforms/android.md) for NDK setup and the validated
-scope. Android video playback is not implemented.
+Either one builds for 64-bit ARM Android with the NDK and packages the viewer, `libtrend.so`,
+the header and two sample pictures under `dist/android/aarch64-linux-android`. The phone is the
+only place they can run, so the Linux script checks they are at least ARM64 files.
+[platforms/android.md](platforms/android.md) covers the NDK, Termux and what works there.
 
 Each package includes its own README. SHA-256 manifests make file contents
 repeatable; compiler and platform metadata can still affect produced binaries.

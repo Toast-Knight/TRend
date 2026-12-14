@@ -28,17 +28,13 @@ jobs:
           toolchain: stable
           targets: aarch64-linux-android
 
-      - name: Check workspace
-        run: cargo check --workspace --all-features --target aarch64-linux-android
+      # The runner image provides the NDK through ANDROID_NDK_HOME.
+      - name: Build and package
+        run: ./scripts/build-android.sh
 
-      - name: Build workspace
-        run: |
-          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang"
-          cargo build --workspace --all-features --release --target aarch64-linux-android
-
-      - name: Build and validate package
+      - name: Validate package
         shell: pwsh
-        run: ./scripts/package-android.ps1
+        run: ./scripts/validate-package.ps1 -Platform android
 
       - name: Upload package
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -84,6 +80,14 @@ jobs:
       - name: Check all features on Linux
         if: runner.os == 'Linux'
         run: cargo check --workspace --all-targets --all-features
+
+      # Catches anything that stops building for Android on every push, without the NDK: linting
+      # needs no linker. The full build and package is the manual Android job below.
+      - name: Lint all features for Android
+        if: runner.os == 'Linux'
+        run: |
+          rustup target add aarch64-linux-android
+          cargo clippy --workspace --all-targets --all-features --target aarch64-linux-android -- -D warnings
 
       - name: Test all features on Windows
         if: runner.os == 'Windows'
