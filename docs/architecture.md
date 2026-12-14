@@ -122,9 +122,9 @@ for their own borders and controls.
 | `trend-ui` | Tested, and run through the apps | Tested | Not tested | `trend-term`; `trend-text` for big text |
 | PNG, JPEG, GIF (BMP and TIFF decoders are included) | Tested | Tested | Images and animation checked on a device | Rust decoder crates |
 | WebP (feature `webp`) | Experimental; tested | Experimental | Builds | `image-webp` |
-| MP4/H.264 | Tested, through Media Foundation | No backend | Not implemented | Windows system decoders |
-| WebM and MKV | Experimental (features `webm`, `mkv`) | Experimental (`linux-webm`, `linux-mkv`, `linux-h264`) | Not implemented | Media Foundation; libvpx and OpenH264 |
-| AVI and MOV | Experimental (features `avi`, `mov`) | No backend | Not implemented | Media Foundation |
+| MP4/H.264 | Tested, through Media Foundation | No backend | Tested on a phone (feature `android`) | Windows system decoders; Android's MediaCodec |
+| WebM and MKV | Experimental (features `webm`, `mkv`) | Experimental (`linux-webm`, `linux-mkv`, `linux-h264`) | Tested on a phone (`android`) | Media Foundation; libvpx and OpenH264; MediaCodec |
+| AVI and MOV | Experimental (features `avi`, `mov`) | No backend | MOV tested on a phone (`android`); no AVI | Media Foundation; MediaCodec |
 
 macOS and ARM desktops have not been tested. There is no FFmpeg
 dependency and no audio decoding. FAST, BALANCED and QUALITY in the tools map to nearest,

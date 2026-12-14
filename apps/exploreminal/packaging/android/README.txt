@@ -22,12 +22,12 @@ What works
 ----------
 - Browsing, thumbnails, the menus and settings, every look.
 - Pictures and animations: PNG, JPEG, GIF, WebP, BMP and TIFF.
+- Video: MP4, MKV, WebM and MOV, through the phone's own decoders, without sound.
 - 3D models and text files.
 - "Open with" hands files to termux-open, so other apps can take them.
 
 What does not, yet
 ------------------
-- Video: TRend has no Android video decoder so far, so video files show as files only.
 - The start-up music and the external audio player (ffplay) are left out on Android.
 - Drawing on the graphics card: Termux usually cannot reach the GPU, so the Drawing
   setting shows "(no card)" and everything stays on the CPU, which is fine.

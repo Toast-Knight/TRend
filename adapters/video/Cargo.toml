@@ -20,6 +20,8 @@ linux-mkv = ["mkv", "dep:libvpx-native-sys", "dep:matroska-demuxer"]
 linux-h264 = ["mkv", "dep:matroska-demuxer", "dep:openh264"]
 avi = []
 mov = []
+# The phone's own decoders, through the Media NDK. Nothing to install: it is part of Android.
+android = ["webm", "mkv", "mov"]
 
 [dependencies]
 trend = { version = "1.0.0", path = "../.." }

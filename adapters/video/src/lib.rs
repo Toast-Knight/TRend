@@ -5,6 +5,8 @@
 //!   `webm`, `avi` and `mov` features.
 //! - **Linux:** WebM and MKV with VP8 or VP9 through the system's libvpx (`linux-webm`,
 //!   `linux-mkv`), and MKV with H.264 through the system's OpenH264 (`linux-h264`).
+//! - **Android:** MP4, MKV, WebM and MOV with H.264, HEVC, VP8 or VP9 through the phone's own
+//!   decoders (`android`), Android 5.0 and newer.
 //! - **Elsewhere:** there is no backend, and [`VideoDecoder::open`] says so.
 //!
 //! ```no_run
@@ -363,12 +365,25 @@ mod linux_webm_backend;
 ))]
 pub use linux_webm_backend::VideoDecoder;
 
+// Built on Linux too when testing, so its pixel conversion is tested on every machine.
+#[cfg(any(
+    all(target_os = "android", feature = "android"),
+    all(test, target_os = "linux")
+))]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[allow(unsafe_code)]
+mod android_backend;
+
+#[cfg(all(target_os = "android", feature = "android"))]
+pub use android_backend::VideoDecoder;
+
 #[cfg(not(any(
     windows,
     all(
         target_os = "linux",
         any(feature = "linux-webm", feature = "linux-mkv", feature = "linux-h264")
-    )
+    ),
+    all(target_os = "android", feature = "android")
 )))]
 /// A video file being decoded. On a platform or build with no backend, `open` returns
 /// [`VideoError::UnsupportedPlatform`].
@@ -381,7 +396,8 @@ pub struct VideoDecoder {
     all(
         target_os = "linux",
         any(feature = "linux-webm", feature = "linux-mkv", feature = "linux-h264")
-    )
+    ),
+    all(target_os = "android", feature = "android")
 )))]
 impl VideoDecoder {
     /// The containers and codecs this build's decoder supports.

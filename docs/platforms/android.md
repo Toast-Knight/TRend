@@ -66,7 +66,7 @@ the paths it is given, so storage permissions stay with your app.
 | WebP (still and animated), BMP, TIFF | Built in (plain Rust) |
 | Terminal output and resizing (`trend-term`) | Builds; the packaged viewer uses it |
 | 3D, big text, the interface kit | Build; nothing Android-specific in them |
-| Video | Recognised, not played: there is no Android decoder yet |
+| Video: MP4, MKV, WebM and MOV (H.264, HEVC, VP8, VP9) | Checked on a device, through the phone's own decoders (feature `android`) |
 | Sound output (`trend-audio`) | Left out; the mixer still works into your own buffers |
 | Graphics card (`trend-gpu`) | Builds; Termux usually can't reach the GPU, so it stays on the CPU |
 
@@ -74,7 +74,8 @@ the paths it is given, so storage permissions stay with your app.
 release, but hasn't been tried on a phone since.
 
 Nothing on Android needs a native library beyond what every phone has: the decoders are plain
-Rust, and the Windows and Linux video backends (Media Foundation, libvpx, OpenH264) are never
+Rust, video uses the Media NDK that every Android has, and the Windows and Linux video
+backends (Media Foundation, libvpx, OpenH264) are never
 built for Android.
 
 ## Memory
@@ -96,5 +97,4 @@ See their READMEs under [`apps/`](../../apps/).
 
 ## Still to do
 
-- **Video**, through Android's own decoders (the Media NDK), as another `trend-video` backend.
 - **Sound**, which needs Oboe; it only builds inside an Android app, not a plain Termux program.

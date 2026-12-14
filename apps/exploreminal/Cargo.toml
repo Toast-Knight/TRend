@@ -32,6 +32,11 @@ trend-audio = { path = "../../adapters/audio", features = ["device"] }
 trend-media = { path = "../../adapters/media", features = ["webm", "mkv", "avi", "mov"] }
 trend-video = { path = "../../adapters/video", features = ["webm", "mkv", "avi", "mov"] }
 
+# Video through the phone's own decoders.
+[target.'cfg(target_os = "android")'.dependencies]
+trend-media = { path = "../../adapters/media", features = ["android"] }
+trend-video = { path = "../../adapters/video", features = ["android"] }
+
 [target.'cfg(target_os = "linux")'.dependencies]
 trend-media = { path = "../../adapters/media", features = ["linux-webm", "linux-mkv", "linux-h264"] }
 trend-video = { path = "../../adapters/video", features = ["linux-webm", "linux-mkv", "linux-h264"] }

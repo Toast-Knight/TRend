@@ -39,8 +39,8 @@ long they took:
 ## What works
 
 PNG, JPEG, GIF, WebP (still and animated), BMP and TIFF, in every colour mode the terminal
-offers, with resizing as the window changes. Video files are recognised but not played yet:
-Android has no video decoder in TRend so far.
+offers, with resizing as the window changes. Video plays too: MP4, MKV, WebM and MOV with
+H.264, HEVC, VP8 or VP9, through the phone's own decoders, without sound for now.
 
 ## Using the library
 

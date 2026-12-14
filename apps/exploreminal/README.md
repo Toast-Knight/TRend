@@ -139,8 +139,8 @@ build_android.bat          on Windows
 Either one builds ExploreMinal for 64-bit ARM Android and packages it for Termux as
 `dist/exploreminal-android-arm64.tar.gz`, with a short readme on running it. They need an
 Android NDK: set `ANDROID_NDK_HOME`, or unpack one in the TRend folder as `android-ndk-*`.
-Pictures, animations, 3D models and text all work there; video waits for TRend to get an
-Android video decoder, and the start-up music is left out.
+Pictures, animations, video, 3D models and text all work there. Video plays without sound,
+and the start-up music is left out.
 
 ## Working on it
 

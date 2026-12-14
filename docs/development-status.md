@@ -22,7 +22,7 @@ break it waits for 2.0. The core and the ten optional crates, `trend-gpu` among 
 | C ABI | Built, covered by Rust tests and a strict C11 consumer test |
 | Python bridge and positioned rendering | Tested |
 | Android: images, animation and terminal output | Checked on a device |
-| Android video | Not implemented |
+| Android video: MP4, MKV, WebM and MOV (feature `android`) | Checked on a device, with its hardware and the software decoder |
 | GPU path (`trend-gpu`): encoders, picture fitting, 3D | Tested against the CPU on a software Vulkan driver, and timed on Windows with an RTX 3080 (see [CPU and GPU](gpu.md#measured)) |
 
 ## Where it has been tested
@@ -31,7 +31,7 @@ break it waits for 2.0. The core and the ten optional crates, `trend-gpu` among 
 | --- | --- |
 | Windows x64 | The automated checks run here on every change. The examples and both apps are also run by hand. |
 | Linux x64 | The automated checks run here on every change. |
-| Android ARM64 | Cross-built and packaged; images, animation and terminal output checked on a device. |
+| Android ARM64 | Cross-built and packaged; images, animation, video and terminal output checked on a device. |
 | macOS, ARM desktops | Not tested. |
 | SSH, tmux, screen | Not tested. |
 
@@ -62,8 +62,7 @@ by crate, and the platform pages ([Windows](platforms/windows.md), [Linux](platf
 1. **Fuller API documentation.** Every module, type and function has a description; many
    methods, fields and enum variants do not yet.
 2. **Probing the terminal** for what it supports, and measuring real-terminal throughput.
-3. **Android video** (MP4/H.264) as a separate `trend-video` backend, without changing the
-   core: choose the NDK media API, decode frames, add playback and seeking, then check it on
-   devices with redistributable test clips.
+3. **Android video on more phones**, especially Qualcomm and Samsung ones, whose decoders hand
+   back frames in their own layouts.
 
 Recent changes are in the [changelog](../CHANGELOG.md).

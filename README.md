@@ -360,8 +360,8 @@ TRend is at version 1.0 and follows semantic versioning: 1.x releases add things
 without breaking code written for 1.0, and changes that would break it wait for 2.0.
 
 The core and the image, animation and Windows video paths are covered by tests and have been
-run on Windows and Linux. On Android, image and terminal output have been checked on a real
-device; Android video is not implemented.
+run on Windows and Linux. On Android, pictures, video and terminal output have been checked
+on a real phone.
 [docs/development-status.md](docs/development-status.md) lists what has been verified and what
 has not.
 

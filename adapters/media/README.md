@@ -59,4 +59,5 @@ each platform.
   more frames; if your program decodes on another thread, drop the stale result yourself.
 - **The frame rate in `MediaInfo` is what the file says**, not a promise that frames are evenly
   spaced.
-- **Android:** pictures and animations work; video is not implemented.
+- **Android:** pictures, animations and video (MP4, MKV, WebM and MOV, through the phone's own
+  decoders, with `android`).

@@ -6,6 +6,15 @@ All notable changes to TRend are documented here.
 
 ### Android
 
+- **Video on Android.** `trend-video` has an Android backend (feature `android`) that plays MP4,
+  MKV, WebM and MOV with H.264, HEVC, VP8 or VP9 through the phone's own decoders, with nothing
+  extra to install. It uses the hardware decoder, and drops to Android's software one by itself
+  if the hardware hands back frames in a layout it can't read. The Media NDK is looked up when a
+  video is first opened, so programs still start on phones without it. Tested on a MediaTek
+  phone on Android 10, where every test video's colours matched a desktop decoder's. The Android
+  package, ExploreMinal and the test viewer all have it switched on.
+- `trend-video`'s new `peek` example prints a few frames' timings and colours as text, for
+  checking a decoder on a machine you can only reach through a terminal.
 - `scripts/build-android.sh` builds and packages TRend for Android on Linux, macOS and WSL, next
   to the Windows `build-android.bat`. The CI and release jobs use it, so there is one recipe.
 - The Android package has its own short readme for Termux and two sample pictures to try.
