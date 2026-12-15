@@ -59,10 +59,15 @@ by crate, and the platform pages ([Windows](platforms/windows.md), [Linux](platf
 
 ## Next
 
-1. **Fuller API documentation.** Every module, type and function has a description; many
-   methods, fields and enum variants do not yet.
-2. **Probing the terminal** for what it supports, and measuring real-terminal throughput.
-3. **Android video on more phones**, especially Qualcomm and Samsung ones, whose decoders hand
+1. **A ratatui adapter** (`trend-ratatui`): a widget that puts TRend's pictures, video and 3D
+   inside a [ratatui](https://ratatui.rs) layout, so the biggest Rust TUI framework can use them.
+2. **Kitty graphics.** In terminals that speak it (Kitty, WezTerm, Ghostty, iTerm2), send real
+   pixels instead of characters: a second presenter beside the ANSI one, picked by asking the
+   terminal what it supports, with characters as the fallback.
+3. **Sixel and iTerm2 images**, through the same presenter and detection, for the terminals
+   that have those instead.
+4. **Android video on more phones**, especially Qualcomm and Samsung ones, whose decoders hand
    back frames in their own layouts.
+5. **Measuring real terminals:** how many frames a second each one keeps up with.
 
 Recent changes are in the [changelog](../CHANGELOG.md).
