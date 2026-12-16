@@ -41,7 +41,7 @@ steps through three cell encoders.*
 | **Runs in** | Windows Terminal and any modern Unix terminal. Truecolor looks best; 256 colours, 16 colours and monochrome all work. |
 | **Draws with** | Half blocks, quadrants, sextants, Braille dots, or plain ASCII shading. |
 | **Written in** | Rust 1.88 or newer. The core has zero dependencies, and there is a C ABI for other languages. |
-| **Where it stands** | Version 0.1, on crates.io. It works and it is tested, but the API can still change. |
+| **Where it stands** | Version 1.0, on crates.io. It follows semantic versioning: 1.x releases add things and fix bugs without breaking code written for 1.0. |
 
 <sub><code>[ 01 // START ]</code></sub>
 
@@ -205,8 +205,9 @@ Start with `trend` and `trend-term`. Add the others when you need them. All of t
 | [`trend-ui-media`](adapters/ui-media/) | Thumbnails loaded in the background and kept ready, and zones of the interface that show an image, a 3D model, an animation or a video and handle their own mouse | `trend-ui`, `trend-media`, `trend-3d` |
 | `trend-image` | Bounded PNG, JPEG, BMP and TIFF decoding (WebP behind a feature); `load(path)` reads any of them | `png`, `jpeg-decoder`, `image` |
 | `trend-animation` | Bounded GIF decoding (animated WebP behind a feature) and timelines | `gif` |
-| [`trend-video`](adapters/video/) | Video frames: MP4 on Windows through Media Foundation; WebM and MKV behind features | platform decoders |
+| [`trend-video`](adapters/video/) | Video frames from the system's own decoders: MP4 on Windows through Media Foundation, WebM and MKV on Linux through libvpx and OpenH264, and MP4, MKV, WebM and MOV on Android (most behind features) | platform decoders |
 | [`trend-media`](adapters/media/) | One way to open any of the above, with seeking and preview sessions | the three decoders |
+| [`trend-gpu`](adapters/gpu/) | Optional: the encoders, picture fitting and 3D on the graphics card, giving the same results as the CPU (see [CPU and GPU](docs/gpu.md)) | `wgpu` |
 
 Nothing in the core depends on any other crate here, and you never need an optional crate to
 use the core.
