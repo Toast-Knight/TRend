@@ -2,7 +2,10 @@
 
 All notable changes to TRend are documented here.
 
-## Unreleased
+## 1.1.0 - 2026-12-16
+
+Android video, and a tidier Android build. Everything here adds to 1.0; nothing was removed or
+changed in meaning.
 
 ### Android
 

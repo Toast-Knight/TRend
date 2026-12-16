@@ -14,7 +14,7 @@ section.
 
 ```powershell
 .\scripts\validate-repository.ps1 -IncludeLinux -IncludeAndroid
-.\scripts\validate-release.ps1 -Tag v1.0.0
+.\scripts\validate-release.ps1 -Tag v1.1.0
 ```
 
 4. Commit the release state and push it normally so CI passes.
@@ -31,8 +31,8 @@ written for an earlier 1.x waits for 2.0.0. The C interface has a version of its
 Create and push an annotated tag only after the commit passes CI:
 
 ```powershell
-git tag -a v1.0.0 -m "TRend 1.0.0"
-git push origin v1.0.0
+git tag -a v1.1.0 -m "TRend 1.1.0"
+git push origin v1.1.0
 ```
 
 The release workflow validates the tag, versions, changelog, formatting, tests,

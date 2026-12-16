@@ -19,12 +19,12 @@ default = ["terminal"]
 terminal = ["trend-term/terminal"]
 
 [dependencies]
-trend = { version = "1.0.0", path = "../.." }
+trend = { version = "1.1.0", path = "../.." }
 # For the event types the widgets read, and (with the `terminal` feature) for `App`, which runs
 # the terminal for you.
-trend-term = { version = "1.0.0", path = "../term", default-features = false }
+trend-term = { version = "1.1.0", path = "../term", default-features = false }
 # The built-in pixel font: for `Ui::big_text`, and for a scaled interface, whose text is drawn.
-trend-text = { version = "1.0.0", path = "../text" }
+trend-text = { version = "1.1.0", path = "../text" }
 
 [[example]]
 name = "gallery"

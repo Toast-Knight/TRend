@@ -24,7 +24,7 @@ mov = ["trend-video/mov"]
 android = ["webm", "mkv", "mov", "trend-video/android"]
 
 [dependencies]
-trend = { version = "1.0.0", path = "../.." }
-trend-animation = { version = "1.0.0", path = "../animation" }
-trend-image = { version = "1.0.0", path = "../image" }
-trend-video = { version = "1.0.0", path = "../video" }
+trend = { version = "1.1.0", path = "../.." }
+trend-animation = { version = "1.1.0", path = "../animation" }
+trend-image = { version = "1.1.0", path = "../image" }
+trend-video = { version = "1.1.0", path = "../video" }

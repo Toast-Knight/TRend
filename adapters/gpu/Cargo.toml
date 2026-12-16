@@ -1,6 +1,6 @@
 [package]
 name = "trend-gpu"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Optional graphics card drawing for TRend: encoding, picture fitting and 3D on the GPU, matching the CPU's results"
@@ -16,10 +16,10 @@ include = ["/src/**", "/examples/**", "/README.md", "/LICENSE", "/NOTICE"]
 all-features = true
 
 [dependencies]
-trend = { version = "1.0.0", path = "../.." }
+trend = { version = "1.1.0", path = "../.." }
 wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "vulkan", "metal", "dx12", "gles"] }
 pollster = "0.4"
-trend-3d = { version = "1.0.0", path = "../3d", optional = true }
+trend-3d = { version = "1.1.0", path = "../3d", optional = true }
 
 [features]
 default = []

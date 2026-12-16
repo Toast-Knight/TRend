@@ -24,13 +24,13 @@ avi = ["trend-media/avi"]
 mov = ["trend-media/mov"]
 
 [dependencies]
-trend = { version = "1.0.0", path = "../.." }
-trend-ui = { version = "1.0.0", path = "../ui" }
+trend = { version = "1.1.0", path = "../.." }
+trend-ui = { version = "1.1.0", path = "../ui" }
 # Decoding: pictures from bytes, the first frame of anything, playback of animations and video.
-trend-image = { version = "1.0.0", path = "../image" }
-trend-media = { version = "1.0.0", path = "../media" }
+trend-image = { version = "1.1.0", path = "../image" }
+trend-media = { version = "1.1.0", path = "../media" }
 # The 3D zone.
-trend-3d = { version = "1.0.0", path = "../3d" }
+trend-3d = { version = "1.1.0", path = "../3d" }
 
 [dev-dependencies]
-trend-term = { version = "1.0.0", path = "../term" }
+trend-term = { version = "1.1.0", path = "../term" }

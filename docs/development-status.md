@@ -1,6 +1,6 @@
 # Project status
 
-TRend is at version **1.0.0**, its first stable release. It follows semantic versioning: 1.x
+TRend is at version **1.1.0**. It follows semantic versioning: 1.x
 releases add things and fix bugs without breaking code written for 1.0, and anything that would
 break it waits for 2.0. The core and the ten optional crates, `trend-gpu` among them, are on
 [crates.io](https://crates.io/crates/trend); `trend-audio` is not yet.

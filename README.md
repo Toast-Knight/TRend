@@ -41,7 +41,7 @@ steps through three cell encoders.*
 | **Runs in** | Windows Terminal and any modern Unix terminal. Truecolor looks best; 256 colours, 16 colours and monochrome all work. |
 | **Draws with** | Half blocks, quadrants, sextants, Braille dots, or plain ASCII shading. |
 | **Written in** | Rust 1.88 or newer. The core has zero dependencies, and there is a C ABI for other languages. |
-| **Where it stands** | Version 1.0, on crates.io. It follows semantic versioning: 1.x releases add things and fix bugs without breaking code written for 1.0. |
+| **Where it stands** | Version 1.1, on crates.io. It follows semantic versioning: 1.x releases add things and fix bugs without breaking code written for 1.0. |
 
 <sub><code>[ 01 // START ]</code></sub>
 

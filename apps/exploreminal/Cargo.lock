@@ -1760,18 +1760,18 @@ dependencies = [
 
 [[package]]
 name = "trend"
-version = "1.0.0"
+version = "1.1.0"
 
 [[package]]
 name = "trend-3d"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "trend",
 ]
 
 [[package]]
 name = "trend-animation"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "gif",
  "image-webp",
@@ -1787,7 +1787,7 @@ dependencies = [
 
 [[package]]
 name = "trend-gpu"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "pollster",
  "trend",
@@ -1797,7 +1797,7 @@ dependencies = [
 
 [[package]]
 name = "trend-image"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "image",
  "image-webp",
@@ -1808,7 +1808,7 @@ dependencies = [
 
 [[package]]
 name = "trend-media"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "trend",
  "trend-animation",
@@ -1818,7 +1818,7 @@ dependencies = [
 
 [[package]]
 name = "trend-term"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "crossterm",
  "trend",
@@ -1826,14 +1826,14 @@ dependencies = [
 
 [[package]]
 name = "trend-text"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "trend",
 ]
 
 [[package]]
 name = "trend-ui"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "trend",
  "trend-term",
@@ -1842,7 +1842,7 @@ dependencies = [
 
 [[package]]
 name = "trend-video"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "libvpx-native-sys",
  "matroska-demuxer",

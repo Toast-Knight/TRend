@@ -1620,7 +1620,7 @@ dependencies = [
 
 [[package]]
 name = "trend"
-version = "1.0.0"
+version = "1.1.0"
 
 [[package]]
 name = "trend-audio"
@@ -1644,7 +1644,7 @@ dependencies = [
 
 [[package]]
 name = "trend-gpu"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "pollster",
  "trend",
@@ -1653,7 +1653,7 @@ dependencies = [
 
 [[package]]
 name = "trend-term"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "crossterm",
  "trend",
@@ -1661,14 +1661,14 @@ dependencies = [
 
 [[package]]
 name = "trend-text"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "trend",
 ]
 
 [[package]]
 name = "trend-ui"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "trend",
  "trend-term",

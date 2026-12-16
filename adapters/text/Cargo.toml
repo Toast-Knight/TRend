@@ -13,4 +13,4 @@ readme = "README.md"
 include = ["/src/**", "/examples/**", "/README.md", "/LICENSE", "/NOTICE"]
 
 [dependencies]
-trend = { version = "1.0.0", path = "../.." }
+trend = { version = "1.1.0", path = "../.." }
